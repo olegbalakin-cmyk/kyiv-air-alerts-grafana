@@ -38,7 +38,13 @@ permissions:
 
 jobs:
   monthly_offline:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/research/casualty-kyiv-official-collector-20261128'
+    if: >-
+      ${{ github.ref == 'refs/heads/research/casualty-kyiv-official-collector-20261128' &&
+          (github.event_name == 'push' ||
+           (github.event_name == 'workflow_dispatch' &&
+            github.actor == 'olegbalakin-cmyk' &&
+            github.triggering_actor == 'olegbalakin-cmyk' &&
+            inputs.article_go == 'OFF')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:

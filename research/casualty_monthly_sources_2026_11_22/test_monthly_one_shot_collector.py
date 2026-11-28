@@ -126,15 +126,18 @@ class OfflineCollectorTests(unittest.TestCase):
     def test_rejects_unsafe_urls(self):
         hosts = set(self.manifest["allowed_hosts"])
         for url in [
-            "http://suspilne.media/",
+            "http://kyiv.npu.gov.ua/",
             "https://127.0.0.1/",
-            "https://suspilne.media.evil.test/",
-            "https://user:pass@suspilne.media/",
-            "https://suspilne.media:444/",
-            "https://suspilne.media/#fragment",
-            "https://suspilne.media/\nsecret",
-            "https://suspilne.media\\@evil.test/",
-            "https://suspilne.media./",
+            "https://kyiv.npu.gov.ua.evil.test/",
+            "https://user:pass@kyiv.npu.gov.ua/",
+            "https://kyiv.npu.gov.ua:444/",
+            "https://kyiv.npu.gov.ua:443/",
+            "https://kyiv.npu.gov.ua/?extra=1",
+            "https://KYIV.NPU.GOV.UA/",
+            "https://kyiv.npu.gov.ua/#fragment",
+            "https://kyiv.npu.gov.ua/\nsecret",
+            "https://kyiv.npu.gov.ua\\@evil.test/",
+            "https://kyiv.npu.gov.ua./",
         ]:
             with self.subTest(url=url):
                 with self.assertRaises(m.Blocked):
@@ -145,7 +148,7 @@ class OfflineCollectorTests(unittest.TestCase):
             (m.socket.AF_INET, m.socket.SOCK_STREAM, 6, "", ("10.0.0.1", 443))
         ]):
             with self.assertRaises(m.Blocked):
-                m._public_addresses("suspilne.media", m.time.monotonic() + 2)
+                m._public_addresses("kyiv.npu.gov.ua", m.time.monotonic() + 2)
 
     def test_atomic_spent_ref_fail_closed_and_replay_blocked(self):
         attempts = set()
