@@ -4,7 +4,7 @@ name: Test WIP monitors (existing offline test workflow)
 on:
   push:
     branches:
-      - research-casualty-monthly-collector-2026-11-22
+      - research/casualty-kyiv-official-collector-20261128
     paths:
       - "research/casualty_monthly_sources_2026_11_22/**"
       - ".github/workflows/test-explosion-monitor-wip.yml"
@@ -38,7 +38,7 @@ permissions:
 
 jobs:
   monthly_offline:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/research-casualty-monthly-collector-2026-11-22'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/research/casualty-kyiv-official-collector-20261128'
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:
@@ -63,7 +63,7 @@ jobs:
   monthly_one_shot:
     if: >-
       ${{ github.event_name == 'workflow_dispatch' &&
-          github.ref == 'refs/heads/research-casualty-monthly-collector-2026-11-22' &&
+          github.ref == 'refs/heads/research/casualty-kyiv-official-collector-20261128' &&
           github.actor == 'olegbalakin-cmyk' &&
           github.triggering_actor == 'olegbalakin-cmyk' &&
           github.run_attempt == 1 &&
@@ -109,8 +109,9 @@ jobs:
           digest=json.loads((out/'sha256_manifest.json').read_text())
           assert hashlib.sha256(data).hexdigest()==digest['capture_report.json']
           p=json.loads(data)
-          assert p['target_count']==27 and p['attempted_gets']==27
-          assert p['budget']==27 and p['rss_gets']==0
+          assert p['target_count']==19 and p['attempted_gets']==19
+          assert p['budget']==19 and p['rss_gets']==0
+          assert p['source_manifest_sha256']=='042ef2a9efbca24eea9ec8c280b2c8bd0e6a8feba52fa1425b8be432f3483a89'
           assert p['production_writes']==p['wip_writes']==p['automatic_credits']==0
           assert p['promotion']=='OFF'
           assert p['source_full_text_saved']==(p['successful_gets']>0)
@@ -126,7 +127,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: casualty-monthly-23city-one-shot
+          name: casualty-kyiv-official-19-one-shot
           path: /tmp/casualty-monthly-oneshot
           retention-days: 30
           if-no-files-found: warn
