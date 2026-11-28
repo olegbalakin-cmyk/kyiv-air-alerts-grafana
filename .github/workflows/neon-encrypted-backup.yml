@@ -33,8 +33,7 @@ jobs:
     needs: offline
     if: >-
       github.ref == 'refs/heads/main' &&
-      vars.NEON_BACKUP_ENABLED == 'true' &&
-      (github.event_name == 'schedule' ||
+      ((github.event_name == 'schedule' && vars.NEON_BACKUP_ENABLED == 'true') ||
        (github.event_name == 'workflow_dispatch' && inputs.live_backup && github.actor == 'olegbalakin-cmyk'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
