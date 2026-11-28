@@ -15,12 +15,14 @@ import os
 import queue
 import re
 import socket
+import signal
 import ssl
 import subprocess
 import sys
 import threading
 import time
 import zlib
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -32,13 +34,17 @@ from private_body_archive import PrivateBodyArchive, ArchiveError
 
 HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "approved_sources_manifest.json"
-RESEARCH_REF = "refs/heads/research-casualty-monthly-collector-2026-11-22"
+RESEARCH_REF = "refs/heads/research/casualty-kyiv-official-collector-20261128"
+EXPECTED_GO_ID = "casualty-kyiv-sepoct-20261128-003"
+SOURCE_MANIFEST_SHA256 = "042ef2a9efbca24eea9ec8c280b2c8bd0e6a8feba52fa1425b8be432f3483a89"
+REQUEST_MANIFEST_SHA256 = "4e8e072316fdf64e7906e52470c896266b5be18388295d63f4af023daee55f91"
+EXPECTED_HOSTS = ["dnipr.kyivcity.gov.ua","health.kyivcity.gov.ua","kyiv.npu.gov.ua","kyivcity.gov.ua","ukraine.un.org"]
 REPO = "olegbalakin-cmyk/kyiv-air-alerts-grafana"
 ACTOR = "olegbalakin-cmyk"
-MAX_GETS = 50
+MAX_GETS = 19
 MAX_BYTES = 2 * 1024 * 1024
 CONNECT_TIMEOUT = 8.0
-TOTAL_TIMEOUT = 20.0
+TOTAL_TIMEOUT = 15.0
 TAG_PREFIX = "refs/tags/casualty-monthly-go-consumed/"
 UTC = timezone.utc
 GRANT_KEYS = {
@@ -83,8 +89,8 @@ def safe_https_url(url: str, allowed_hosts: set[str]) -> tuple[str, str]:
         raise Blocked("INVALID_URL") from exc
     if (p.scheme != "https" or host not in allowed_hosts or
             p.username is not None or p.password is not None or
-            p.fragment or port not in (None, 443) or
-            p.netloc.lower() not in (host, host + ":443") or
+            p.fragment or p.query or port is not None or
+            p.netloc != host or
             not re.fullmatch(r"[a-z0-9.-]+", host) or
             host.startswith(".") or host.endswith(".")):
         raise Blocked("URL_OUTSIDE_EXACT_HTTPS_ALLOWLIST")
@@ -100,26 +106,28 @@ def safe_https_url(url: str, allowed_hosts: set[str]) -> tuple[str, str]:
 
 def load_manifest(path: Path = MANIFEST) -> tuple[dict, bytes]:
     raw = path.read_bytes()
+    if sha256(raw) != SOURCE_MANIFEST_SHA256:
+        raise Blocked("SOURCE_MANIFEST_NOT_EXACT_PIN")
     document = json.loads(raw)
     if (set(document) != {
             "go_id", "month", "prior_month", "owner_go", "get_budget",
             "promote", "site_prod_write", "allowed_hosts", "cities", "targets"
     } or document["get_budget"] != MAX_GETS or
+            document["go_id"] != EXPECTED_GO_ID or
+            document["owner_go"] != "REQUEST_ONLY_NOT_GRANTED" or
             document["promote"] is not False or
             document["site_prod_write"] is not False):
         raise Blocked("MANIFEST_SCHEMA_OR_SAFETY_MISMATCH")
     hosts = document["allowed_hosts"]
-    if (not isinstance(hosts, list) or not hosts or
-            len(set(hosts)) != len(hosts) or
-            any(not re.fullmatch(r"[a-z0-9.-]+", h) for h in hosts)):
+    if (not isinstance(hosts, list) or hosts != EXPECTED_HOSTS or
+            len(set(hosts)) != len(hosts)):
         raise Blocked("INVALID_ALLOWED_HOSTS")
     if (document["month"] != "2026-10" or
             document["prior_month"] != "2026-09" or
-            len(document["cities"]) != 23 or
-            len(set(document["cities"])) != 23):
+            document["cities"] != ["kyiv"]):
         raise Blocked("MONTH_OR_CITY_COVERAGE_DRIFT")
     targets = document["targets"]
-    if (not isinstance(targets, list) or not 1 <= len(targets) <= MAX_GETS):
+    if (not isinstance(targets, list) or len(targets) != MAX_GETS):
         raise Blocked("INVALID_TARGET_COUNT")
     urls = set()
     for index, target in enumerate(targets, 1):
@@ -127,7 +135,7 @@ def load_manifest(path: Path = MANIFEST) -> tuple[dict, bytes]:
                 target["id"] != f"s{index:02d}" or
                 target["city_slug"] not in document["cities"] or
                 not isinstance(target["label"], str) or
-                not isinstance(target["scope"], str) or
+                target["scope"] not in {"city-local-review-only", "monthly-all-weapons-review-only"} or
                 target["url"] in urls):
             raise Blocked("TARGET_SCHEMA_OR_DUPLICATE")
         safe_https_url(target["url"], set(hosts))
@@ -312,42 +320,65 @@ def _decode_cap(raw: bytes, coding: str) -> bytes:
     return out
 
 
+@contextmanager
+def _wall_deadline(seconds: float):
+    """Absolute wall clock deadline on the POSIX Actions runner, not per read."""
+    if (threading.current_thread() is not threading.main_thread() or
+            not hasattr(signal, "setitimer") or not hasattr(signal, "ITIMER_REAL")):
+        raise Blocked("ABSOLUTE_TIMEOUT_UNAVAILABLE")
+    if any(signal.getitimer(signal.ITIMER_REAL)):
+        raise Blocked("EXISTING_TIMER_BLOCKED")
+    old = signal.getsignal(signal.SIGALRM)
+
+    def timeout(_signum, _frame):
+        raise Blocked("TOTAL_TIMEOUT")
+
+    signal.signal(signal.SIGALRM, timeout)
+    try:
+        signal.setitimer(signal.ITIMER_REAL, seconds)
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
+
+
 def fetch_once(url: str, allowed_hosts: set[str]) -> dict:
     """Only invoked after an atomic spent-tag; no redirects or retries."""
-    host, path = safe_https_url(url, allowed_hosts)
-    deadline = time.monotonic() + TOTAL_TIMEOUT
-    conn = PublicPinnedHTTPS(host, deadline)
-    try:
-        conn.request("GET", path, headers={
-            "User-Agent": "air-alerts-casualty-monthly-research/1.0",
-            "Accept": "text/html,application/xhtml+xml,application/pdf",
-            "Accept-Encoding": "gzip,deflate,identity",
-            "Connection": "close",
-        })
-        rem = deadline - time.monotonic()
-        if rem <= 0:
-            raise Blocked("TOTAL_TIMEOUT")
-        if conn.sock is not None:
-            conn.sock.settimeout(min(CONNECT_TIMEOUT, rem))
-        response = conn.getresponse()
-        status = int(response.status)
-        if 300 <= status < 400:
-            raise Blocked("REDIRECT_BLOCKED_STATUS_" + str(status))
-        if status != 200:
-            raise Blocked("HTTP_STATUS_" + str(status))
-        content_type = response.getheader("Content-Type", "").split(";")[0].strip().lower()
-        if content_type not in {"text/html", "application/xhtml+xml", "application/pdf"}:
-            raise Blocked("UNSUPPORTED_CONTENT_TYPE")
-        raw = _read_cap(response, conn, deadline)
-        decoded = _decode_cap(raw, response.getheader("Content-Encoding", ""))
-        return {
-            "http_status": status, "content_type": content_type,
-            "raw_bytes": len(raw), "decoded_bytes": len(decoded),
-            "raw_sha256": sha256(raw), "decoded_sha256": sha256(decoded),
-            "_raw": raw, "_decoded": decoded,
-        }
-    finally:
-        conn.close()
+    with _wall_deadline(TOTAL_TIMEOUT):
+        host, path = safe_https_url(url, allowed_hosts)
+        deadline = time.monotonic() + TOTAL_TIMEOUT
+        conn = PublicPinnedHTTPS(host, deadline)
+        try:
+            conn.request("GET", path, headers={
+                "User-Agent": "air-alerts-casualty-monthly-research/1.0",
+                "Accept": "text/html,application/xhtml+xml,application/pdf",
+                "Accept-Encoding": "gzip,deflate,identity",
+                "Connection": "close",
+            })
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                raise Blocked("TOTAL_TIMEOUT")
+            if conn.sock is not None:
+                conn.sock.settimeout(min(CONNECT_TIMEOUT, rem))
+            response = conn.getresponse()
+            status = int(response.status)
+            if 300 <= status < 400:
+                raise Blocked("REDIRECT_BLOCKED_STATUS_" + str(status))
+            if status != 200:
+                raise Blocked("HTTP_STATUS_" + str(status))
+            content_type = response.getheader("Content-Type", "").split(";")[0].strip().lower()
+            if content_type not in {"text/html", "application/xhtml+xml", "application/pdf"}:
+                raise Blocked("UNSUPPORTED_CONTENT_TYPE")
+            raw = _read_cap(response, conn, deadline)
+            decoded = _decode_cap(raw, response.getheader("Content-Encoding", ""))
+            return {
+                "http_status": status, "content_type": content_type,
+                "raw_bytes": len(raw), "decoded_bytes": len(decoded),
+                "raw_sha256": sha256(raw), "decoded_sha256": sha256(decoded),
+                "_raw": raw, "_decoded": decoded,
+            }
+        finally:
+            conn.close()
 
 
 class ShortEvidence(HTMLParser):
@@ -443,16 +474,21 @@ def capture(env: dict, *, manifest_path: Path = MANIFEST,
         raise Blocked("OUTPUT_MUST_BE_ISOLATED_TMP")
     # Archive MUST be ready before the one-shot GO tag and before publisher GET.
     try:
+        if ((out_dir / "capture_report.json").exists() or
+                (out_dir / "sha256_manifest.json").exists()):
+            raise ArchiveError("ARCHIVE_OUTPUT_NOT_EMPTY")
         archive = PrivateBodyArchive(
             out_dir / "private-archive",
             env.get("CASUALTY_MONTHLY_ARCHIVE_KEY_B64", ""),
             checkout_root=HERE.parents[1],
         )
-    except ArchiveError as exc:
+        if (archive.root / "evidence_index.json").exists() or any(archive.records.iterdir()):
+            raise ArchiveError("ARCHIVE_OUTPUT_NOT_EMPTY")
+    except Exception as exc:
         raise Blocked("ENCRYPTED_ARCHIVE_NOT_READY:" + str(exc)) from exc
     spent_ref = claim_once(grant, head, env, create_ref=tag_claim)
     report = {
-        "kind": "CASUALTY_MONTHLY_23CITY_REVIEW_ONLY",
+        "kind": "CASUALTY_KYIV_OFFICIAL_19_REVIEW_ONLY",
         "go_id": grant["owner_go_id"], "grant_sha256": digest,
         "head": head, "source_manifest_sha256": sha256(raw),
         "spent_tag": spent_ref, "attempted_gets": 0,
@@ -465,6 +501,8 @@ def capture(env: dict, *, manifest_path: Path = MANIFEST,
     attempted = set()
     try:
         for target in manifest["targets"]:
+            if (now or datetime.now(UTC)) >= time_utc(grant["expires_at"]):
+                raise Blocked("GRANT_EXPIRED_BEFORE_NEXT_GET")
             url = target["url"]
             if url in attempted or report["attempted_gets"] >= grant["get_budget"]:
                 raise Blocked("DUPLICATE_URL_OR_BUDGET_EXCEEDED")
@@ -475,23 +513,39 @@ def capture(env: dict, *, manifest_path: Path = MANIFEST,
                     "status": "PENDING", "deaths_auto_credit": 0}
             try:
                 reply = transport(url, set(manifest["allowed_hosts"]))
-                if "_decoded" not in reply or "_raw" not in reply:
-                    raise ArchiveError("TRANSPORT_FULL_BODY_MISSING")
-                decoded = reply.pop("_decoded")
-                raw_body = reply.pop("_raw")
-                if (reply.get("raw_sha256") != sha256(raw_body) or
-                        reply.get("decoded_sha256") != sha256(decoded)):
-                    raise ArchiveError("TRANSPORT_DIGEST_MISMATCH")
-                receipt = archive.store(
-                    target_id=target["id"], url=url,
-                    content_type=reply["content_type"],
-                    raw=raw_body, decoded=decoded,
-                    captured_at=datetime.now(UTC).isoformat(),
-                )
+                # After a response, ANY validation, disk, encryption or replay
+                # failure must stop subsequent publisher GETs (not only ArchiveError).
+                try:
+                    if set(reply) != {"http_status", "content_type", "raw_bytes",
+                                      "decoded_bytes", "raw_sha256", "decoded_sha256",
+                                      "_raw", "_decoded"} or reply["http_status"] != 200:
+                        raise ArchiveError("TRANSPORT_RESPONSE_SCHEMA")
+                    decoded = reply.pop("_decoded")
+                    raw_body = reply.pop("_raw")
+                    if (not isinstance(raw_body, bytes) or not isinstance(decoded, bytes) or
+                            reply["raw_bytes"] != len(raw_body) or
+                            reply["decoded_bytes"] != len(decoded) or
+                            reply["raw_sha256"] != sha256(raw_body) or
+                            reply["decoded_sha256"] != sha256(decoded)):
+                        raise ArchiveError("TRANSPORT_DIGEST_OR_LENGTH_MISMATCH")
+                    receipt = archive.store(
+                        target_id=target["id"], url=url,
+                        content_type=reply["content_type"],
+                        raw=raw_body, decoded=decoded,
+                        captured_at=datetime.now(UTC).isoformat(),
+                    )
+                    restored = archive.verify(receipt)
+                    if restored["raw"] != raw_body or restored["decoded"] != decoded:
+                        raise ArchiveError("REPLAY_BYTES_MISMATCH")
+                except Exception as exc:
+                    raise ArchiveError("ARCHIVE_OR_REPLAY_FAILURE") from exc
                 item.update(reply)
-                item.update(brief_evidence(decoded, reply["content_type"]))
                 item["archive_receipt"] = receipt
                 item["status"] = "HTTP200_REVIEW_ONLY"
+                try:
+                    item.update(brief_evidence(decoded, reply["content_type"]))
+                except Exception:
+                    item["review_note"] = "SEALED_BODY_NEEDS_REVIEW"
             except ArchiveError as exc:
                 # Archive failure is fatal: NEVER proceed to another publisher GET
                 # when a successful body could be discarded unsealed.
