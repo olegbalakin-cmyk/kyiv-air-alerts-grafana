@@ -52,6 +52,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: 15327289566
+          merge-multiple: true
           run-id: 46302821430
           github-token: ${{ github.token }}
           path: archived-c2
