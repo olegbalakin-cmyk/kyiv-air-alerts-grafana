@@ -1,0 +1,72 @@
+name: Kyiv precision actual writer integration OFF
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'research/kyiv_precision_267/collector_integration.py'
+      - '.github/workflows/kyiv-precision-267-integration.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integration:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/issue-267-kyiv-precision-off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: scratch-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b795d89cf31c1b8e12ffec04a6cb0a41c26b8c7
+          path: collector
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b94ad01427213eb92d5eac627f5ec50f532fde73
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82a7cc775ed2f2a6fd0134440db709690f0c04d1
+          path: reader
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 05f6376f90b10c74af7e0819dffee6d50be4c718
+          path: integration
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15327289566
+          merge-multiple: true
+          run-id: 46302821430
+          github-token: ${{ github.token }}
+          path: archived-c2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r collector/kyiv-air-alerts-grafana/requirements-db-phase1.txt
+      - name: Existing collector fallback regression
+        run: python -m unittest discover -s collector/kyiv-air-alerts-grafana/tests -p test_update_fallback.py -v
+      - name: Actual writer and exact C2 selection on scratch database
+        run: python research/kyiv_precision_267/collector_integration.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kyiv-collector-integration-proof
+          path: kyiv-collector-integration-proof.json
+          if-no-files-found: error
+          retention-days: 7
