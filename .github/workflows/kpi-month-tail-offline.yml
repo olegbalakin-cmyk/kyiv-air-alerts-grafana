@@ -1,0 +1,43 @@
+name: Late-month KPI offline regression
+on:
+  push:
+    branches: [fix/kpi-month-tail-20261130]
+permissions:
+  contents: read
+jobs:
+  offline-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check syntax and month-boundary regressions
+        run: |
+          set -euo pipefail
+          node --check kyiv-air-alerts-grafana/pages-preview/app.js
+          node --check kyiv-air-alerts-grafana/pages-preview/kpi-range.js
+          node --test tests/test_kpi_month_tail.cjs
+          node kyiv-air-alerts-grafana/tests/test_kpi_interval_windows.js
+          node kyiv-air-alerts-grafana/tests/test_all_time_period.js
+          node kyiv-air-alerts-grafana/tests/test_historical_max.js
+          node kyiv-air-alerts-grafana/tests/test_live_history_binding.js
+      - name: Replay 23 cities from the exact published Nov30 generation
+        run: |
+          set -euo pipefail
+          test "$(git hash-object kyiv-air-alerts-grafana/data/dashboard_data.json)" = 31f6cd34bb296cf1fee796f972948aa75ba83779
+          git show b94ad01427213eb92d5eac627f5ec50f532fde73:kyiv-air-alerts-grafana/pages-preview/kpi-range.js > original-kpi-range.cjs
+          node tests/kpi_month_tail_snapshot_probe.cjs \
+            kyiv-air-alerts-grafana/data/dashboard_data.json \
+            kyiv-air-alerts-grafana/data/site_derived.json \
+            kpi-month-tail-proof.json original-kpi-range.cjs
+          echo OFFLINE_ONLY_NO_NETLIFY_NO_NEON_NO_DATA_PUBLICATION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kpi-month-tail-offline-proof
+          path: kpi-month-tail-proof.json
+          if-no-files-found: error

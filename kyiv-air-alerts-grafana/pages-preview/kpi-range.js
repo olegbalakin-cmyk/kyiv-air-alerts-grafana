@@ -59,6 +59,41 @@
     }
     return {from,to,kind:"custom",days:spanDays(from,to)};
   }
+  function verifiedPartialMonth(city, history) {
+    if (!history || history.status !== "verified" || !validDay(history.start) ||
+        !validDay(history.end)) return "";
+    const length = spanDays(history.start, history.end);
+    if (length < 1 || length > 36600 || ["counts", "daily_total_alert_duration_seconds",
+      "daily_started_alert_duration_seconds"].some(k =>
+        !Array.isArray(history[k]) || history[k].length !== length)) return "";
+    const month = history.end.slice(0, 7), start = month + "-01";
+    if (start < history.start) return "";
+    const rows = (city?.monthly || []).filter(row =>
+      (row.month || String(row.time || "").slice(0, 7)) === month);
+    if (rows.length !== 1) return "";
+    const row = rows[0];
+    if (row.is_partial_period !== true || row.partial_through !== history.end) return "";
+    // A 29–31-day month outlives daily28. Certify its completed prefix
+    // against the same-generation monthly totals before using older days.
+    const left = spanDays(history.start, start) - 1;
+    const days = spanDays(start, history.end);
+    let count = 0, seconds = 0, started = 0;
+    for (let i = left; i < left + days; i++) {
+      const n = history.counts[i], t = history.daily_total_alert_duration_seconds[i];
+      const s = history.daily_started_alert_duration_seconds[i];
+      if (!Number.isInteger(n) || n < 0 || !Number.isFinite(t) || t < 0 ||
+          !Number.isFinite(s) || s < 0) return "";
+      count += n; seconds += t; started += s;
+    }
+    const roundedMatch = (actual, published) => Number.isFinite(published) &&
+      Math.abs(actual - published) <= 0.00050000001;
+    if (count !== row.alerts_started || !Number.isFinite(row.total_alert_duration_seconds) ||
+        Math.abs(seconds - row.total_alert_duration_seconds) > 0.000001 ||
+        !roundedMatch(seconds / days / 3600, row.avg_daily_alert_hours) ||
+        (count ? !roundedMatch(started / count / 60, row.avg_alert_duration_min)
+          : started !== 0 || row.avg_alert_duration_min != null)) return "";
+    return start;
+  }
   function preciseHistoricalKpis(city,history,from,to) {
     if(!history||history.status!=="verified"||!validDay(from)||!validDay(to)||
        from>to||from<history.start||!validDay(history.end))return null;
@@ -68,6 +103,7 @@
     if(keys.some(k=>!Array.isArray(history[k])||history[k].length!==n))return null;
     const verifiedMonths=new Set(history.verified_metric_months||[]);
     const verifiedDays=new Set(history.verified_metric_days||[]);
+    const partialMonthStart=verifiedPartialMonth(city,history);
     const recent=new Map();
     for(const row of city?.daily28||[]) {
       if(!validDay(row.date))continue;
@@ -79,7 +115,8 @@
       let count,time,started;
       const row=recent.get(date);
       if(date<=history.end) {
-        if(!verifiedMonths.has(date.slice(0,7))&&!verifiedDays.has(date))return null;
+        if(!verifiedMonths.has(date.slice(0,7))&&!verifiedDays.has(date)&&
+           !(partialMonthStart&&date>=partialMonthStart))return null;
         const i=spanDays(history.start,date)-1;
         count=history.counts[i];time=history.daily_total_alert_duration_seconds[i];
         started=history.daily_started_alert_duration_seconds[i];
@@ -150,7 +187,7 @@
     }).map(row => row.month || String(row.time || "").slice(0, 7));
     return [...months, ...days.map(row => row.date)];
   }
-  function calculate(city, from, to) {
+  function calculate(city, from, to, history = null) {
     const result = {
       from, to, complete: false, alerts: null, hours: null, avgDuration: null,
       maxDay: null, maxDayDate: "", hasMonthly: false, partialThrough: "",
@@ -184,6 +221,7 @@
       exactDaily.push(row);
     }
     const allDaily = exactDaily.length === expected;
+    const partialMonthStart = verifiedPartialMonth(city, history);
     const slices = [];
     if (allDaily) {
       for (const row of exactDaily) slices.push({ row, monthly: false, days: 1 });
@@ -196,6 +234,12 @@
             monthlyValid(row, month, latestDay)) {
           slices.push({ row, monthly: true, days: Number(end.slice(-2)) });
           date = plusDay(end);
+        } else if (date === partialMonthStart && history.end <= to) {
+          // Preserve older monthly-only coverage when the daily index starts
+          // later. This prefix is complete through its stated day, not month end.
+          slices.push({ row, monthly: true, days: spanDays(date, history.end),
+            seconds: row.total_alert_duration_seconds });
+          date = plusDay(history.end);
         } else {
           const exact = dayRow(date);
           if (!exact) return result; // Never prorate a month or extrapolate a missing day.
@@ -209,8 +253,8 @@
       const { row, monthly, days } = entry;
       const n = Number(row.alerts_started);
       alerts += n;
-      hours += monthly ? Number(row.avg_daily_alert_hours) * days
-        : Number(row.total_alert_duration_hours);
+      hours += entry.seconds != null ? entry.seconds / 3600 : monthly
+        ? Number(row.avg_daily_alert_hours) * days : Number(row.total_alert_duration_hours);
       if (n) durationNumerator += n * (monthly
         ? Number(row.avg_alert_duration_min) : dailyMean(row));
       result.hasMonthly ||= monthly;
@@ -239,3 +283,4 @@
   }
   return {calculate, bounds, validDay, monthEnd, historicalMax,periodKpiWindow,preciseHistoricalKpis};
 });
+
