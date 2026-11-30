@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -24,12 +24,14 @@ jobs:
           node --test tests/test_kpi_month_tail.cjs
           node kyiv-air-alerts-grafana/tests/test_kpi_interval_windows.js
           node kyiv-air-alerts-grafana/tests/test_all_time_period.js
+          node kyiv-air-alerts-grafana/tests/test_city_period_kpi_sync.js
           node kyiv-air-alerts-grafana/tests/test_historical_max.js
           node kyiv-air-alerts-grafana/tests/test_live_history_binding.js
       - name: Replay 23 cities from the exact published Nov30 generation
         run: |
           set -euo pipefail
           test "$(git hash-object kyiv-air-alerts-grafana/data/dashboard_data.json)" = 31f6cd34bb296cf1fee796f972948aa75ba83779
+          git fetch --no-tags --depth=1 origin b94ad01427213eb92d5eac627f5ec50f532fde73
           git show b94ad01427213eb92d5eac627f5ec50f532fde73:kyiv-air-alerts-grafana/pages-preview/kpi-range.js > original-kpi-range.cjs
           node tests/kpi_month_tail_snapshot_probe.cjs \
             kyiv-air-alerts-grafana/data/dashboard_data.json \
