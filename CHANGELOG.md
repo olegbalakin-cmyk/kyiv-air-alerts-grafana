@@ -33,6 +33,9 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01 — late-month KPI fix, DRAFT only
+- PR #269 HEAD `0834ee26e145b4a3b43f5db015fcb2db1b4fceed`; Actions #46374648011 PASS (24 boundary tests, 276 UA/EN renderer cases, 23 cities), artifact #15355384030 hash verified. Partial-month prefix reconciled against monthly count/time/mean; older monthly coverage preserved. UI/release preflights PASS, release skipped. No browser QA or production publication; next task is UI review/release.
+
 ### NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01 — six archived leaves removed by owner
 - Owner manually removed six archived Neon leaves: br-small-wind-b5yah69o, br-quiet-tooth-b51ewryz, br-polished-haze-b5u6rpiz, br-icy-forest-b5mfyezq, br-quiet-hat-b5z5hdqu, br-misty-darkness-b5wkoiyk. Independent list_branches on green-cake-44216048 confirms 3 remaining: live br-bold-mode-b5rub8pq and ancestors br-young-feather-b5q19nli / br-wandering-sunset-b5835alw. Prior production reader #46123335756 targets live branch. Seven slots free under 10-branch limit. No production branch or pipeline change. Independent encrypted backup not yet configured; native snapshot rejected on non-root live branch.
 
