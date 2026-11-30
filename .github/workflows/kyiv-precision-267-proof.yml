@@ -1,0 +1,49 @@
+name: Kyiv precision 267 isolated proof
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'research/kyiv_precision_267/**'
+      - '.github/workflows/kyiv-precision-267-proof.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-proof:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/issue-267-kyiv-precision-off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: scratch-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Extract immutable baseline only
+        run: |
+          git fetch --no-tags --depth=1 origin b94ad01427213eb92d5eac627f5ec50f532fde73
+          git show FETCH_HEAD:kyiv-air-alerts-grafana/data/alerts_combined.json > /tmp/kyiv-baseline.json
+          test "$(git hash-object /tmp/kyiv-baseline.json)" = 9ef952636dffb4c67abbffc73523b8f1f826cf31
+      - name: Offline regression
+        working-directory: research/kyiv_precision_267
+        run: python -m unittest -v
+      - name: Bounded public source and scratch PostgreSQL
+        run: |
+          command -v psql
+          python research/kyiv_precision_267/source_probe.py --baseline /tmp/kyiv-baseline.json --postgres --output /tmp/kyiv-proof.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kyiv-precision-off-proof
+          path: /tmp/kyiv-proof.json
+          if-no-files-found: error
+          retention-days: 7
