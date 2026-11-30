@@ -180,6 +180,11 @@ def load_historical_base(
             raise ValueError("invalid municipal snapshot")
         if any(not isinstance(r, dict) or r.get("CATUTTC") != "UA80000000000093317" or r.get("type") != "Повітряна тривога" or not isinstance(r.get("uid"), str) for r in payload):
             raise ValueError("invalid municipal scope")
+        if any(not r["uid"].isdigit() or any(
+            not isinstance(r.get(k), str) or not re.fullmatch(
+                r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?", r[k])
+            for k in ("dateTimeStart", "dateTimeEnd")) for r in payload):
+            raise ValueError("invalid municipal timestamp or UID")
         if len({r["uid"] for r in payload}) != len(payload):
             raise ValueError("duplicate municipal UID")
         official = parse_official(payload)
@@ -271,6 +276,8 @@ def merge_sources(historical: list[Alert], live: list[Alert]) -> tuple[list[Aler
     additions = [a for a in live if a.start.astimezone(UTC) > cutoff]
     merged = historical + additions
     merged.sort(key=lambda a: a.start.astimezone(UTC))
+    if any(a.end.astimezone(UTC) > b.start.astimezone(UTC) for a,b in zip(merged, merged[1:])):
+        raise ValueError("merged Kyiv history overlaps")
     return merged, len(additions)
 
 
@@ -533,6 +540,9 @@ def main() -> None:
     live_latest_event = max((x[0] for x in live_events), default=None)
 
     now_local = datetime.now(TZ)
+    municipal_lag_seconds = max(0, (max(a.end.astimezone(UTC) for a in alerts)-official_latest_end.astimezone(UTC)).total_seconds())
+    if municipal_lag_seconds > 9*86400:
+        print("::warning::Kyiv municipal history lags latest completed alert by >9 days", file=sys.stderr)
     meta = {
         "official_json_url": OFFICIAL_JSON_URL,
         "live_history_url": LIVE_HISTORY_URL,
@@ -540,7 +550,8 @@ def main() -> None:
         "historical_base_completed_alerts": len(historical),
         "municipal_source_available": historical_mode == "municipal_open_data",
         "municipal_source_warning": municipal_warning,
-        "municipal_latest_completed_lag_seconds": max(0, (max(a.end.astimezone(UTC) for a in alerts)-official_latest_end.astimezone(UTC)).total_seconds()),
+        "municipal_latest_completed_lag_seconds": municipal_lag_seconds,
+        "municipal_freshness_warning": municipal_lag_seconds > 9*86400,
         "minute_fallback_completed_alerts": sum(a.source == "kyiv_digital_live" for a in alerts),
         "official_completed_alerts": len(official),
         "live_completed_alerts_parsed": len(live_alerts),
