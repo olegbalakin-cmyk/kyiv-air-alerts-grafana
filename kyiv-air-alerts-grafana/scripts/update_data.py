@@ -24,7 +24,7 @@ from urllib3.util.retry import Retry
 
 OFFICIAL_JSON_URL = (
     "https://data.kyivcity.gov.ua/dataset/"
-    "statystyka-povitrianykh-tryvoh-u-misti-kyievi-dep-municipal/"
+    "statystyka-povitrianykh-tryvoh-u-misti-kyievi/"
     "resource/5e4fb8a8-f0c8-4a12-885f-192d1f0dba75/data/download"
 )
 LIVE_HISTORY_URL = "https://kyiv.digital/storage/air-alert/stats.html"
@@ -129,32 +129,67 @@ def parse_committed_alerts(payload: object) -> list[Alert]:
     return out
 
 
+def reconcile_municipal(committed: list[Alert], official: list[Alert]) -> list[Alert]:
+    """Preserve accepted exact intervals and reconcile only unique minute pairs."""
+    def token(a):
+        return (a.start.astimezone(UTC), a.end.astimezone(UTC))
+    def bucket(a):
+        return tuple(d.replace(second=0, microsecond=0) for d in token(a))
+    def local(a):
+        return tuple(d.astimezone(TZ).replace(tzinfo=None) for d in token(a))
+    def validate(rows):
+        rows = sorted(rows, key=token)
+        if not rows or any(token(a)[1] > token(b)[0] for a,b in zip(rows, rows[1:])):
+            raise ValueError("empty or overlapping history")
+        return rows
+    committed = validate(committed)
+    prior = {local(a): a for a in committed if a.source == "official_json"}
+    if not prior or not set(prior).issubset({local(a) for a in official}):
+        raise ValueError("municipal snapshot regressed or revised accepted history")
+    official = validate([prior.get(local(a), a) for a in official])
+    for a in official:
+        if local(a) not in prior:
+            for d in local(a):
+                candidates = {d.replace(tzinfo=TZ, fold=f).astimezone(UTC) for f in (0,1)}
+                if len({x for x in candidates if x.astimezone(TZ).replace(tzinfo=None)==d}) != 1:
+                    raise ValueError("unresolved municipal DST boundary")
+    last = min(bucket(committed[-1])[0], bucket(official[-1])[0])
+    old = [a for a in committed if bucket(a)[0] <= last]
+    new = [a for a in official if bucket(a)[0] <= last]
+    if len({bucket(a) for a in old}) != len(old) or [bucket(a) for a in old] != [bucket(a) for a in new]:
+        raise ValueError("municipal covered sequence changed; review required")
+    for a,b in zip(old,new):
+        if a.source == "official_json":
+            if token(a) != token(b):
+                raise ValueError("accepted exact boundary changed")
+        elif a.source != "kyiv_digital_live" or any(d.second or d.microsecond for d in token(a)):
+            raise ValueError("unverified minute fallback")
+    return validate(official + [a for a in committed if bucket(a)[0] > bucket(official[-1])[0]])
+
+
 def load_historical_base(
     session: requests.Session, fallback_path: Path | None = None
 ) -> tuple[list[Alert], str, str | None]:
     fallback_path = fallback_path or (DATA_DIR / "alerts_combined.json")
+    committed = parse_committed_alerts(json.loads(fallback_path.read_text(encoding="utf-8")))
     try:
         response = session.get(OFFICIAL_JSON_URL, timeout=30)
         response.raise_for_status()
-        official = parse_official(response.json())
-        if not official:
-            raise ValueError("Municipal source produced no completed alerts")
-        return official, "municipal_open_data", None
+        payload = response.json()
+        if not isinstance(payload, list) or not payload:
+            raise ValueError("invalid municipal snapshot")
+        if any(not isinstance(r, dict) or r.get("CATUTTC") != "UA80000000000093317" or r.get("type") != "Повітряна тривога" or not isinstance(r.get("uid"), str) for r in payload):
+            raise ValueError("invalid municipal scope")
+        if len({r["uid"] for r in payload}) != len(payload):
+            raise ValueError("duplicate municipal UID")
+        official = parse_official(payload)
+        if len(official) != len(payload):
+            raise ValueError("municipal parser lost rows")
+        return reconcile_municipal(committed, official), "municipal_open_data", None
     except (requests.RequestException, ValueError) as exc:
-        try:
-            committed_payload = json.loads(fallback_path.read_text(encoding="utf-8"))
-            committed = parse_committed_alerts(committed_payload)
-        except (OSError, json.JSONDecodeError, ValueError) as fallback_exc:
-            raise RuntimeError(
-                "Kyiv municipal historical source is unavailable and the committed "
-                "alerts_combined.json fallback is not valid"
-            ) from fallback_exc
-
-        warning = (
-            "WARNING: Kyiv municipal historical source unavailable "
-            f"({type(exc).__name__}: {exc}); retaining {len(committed)} committed "
-            f"alerts from {fallback_path.name} and continuing with live sources."
-        )
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        detail = f"HTTP {status}" if status is not None else type(exc).__name__
+        warning = f"WARNING: Kyiv municipal historical source unavailable or unverified ({detail}); retaining {len(committed)} committed alerts"
         print(warning, file=sys.stderr)
         return committed, "committed_alerts_combined_fallback", warning
 
@@ -505,6 +540,8 @@ def main() -> None:
         "historical_base_completed_alerts": len(historical),
         "municipal_source_available": historical_mode == "municipal_open_data",
         "municipal_source_warning": municipal_warning,
+        "municipal_latest_completed_lag_seconds": max(0, (max(a.end.astimezone(UTC) for a in alerts)-official_latest_end.astimezone(UTC)).total_seconds()),
+        "minute_fallback_completed_alerts": sum(a.source == "kyiv_digital_live" for a in alerts),
         "official_completed_alerts": len(official),
         "live_completed_alerts_parsed": len(live_alerts),
         "live_alerts_added_after_official_cutoff": live_added,
