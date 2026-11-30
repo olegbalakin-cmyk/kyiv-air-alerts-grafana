@@ -162,9 +162,48 @@ def main():
         new_ids={r["legacy_episode_id"] for r in after_rows}
         assert len(old_ids)==len(before_rows) and len(new_ids)==len(after_rows)
         assert all(r["city_key"]=="kyiv" for r in after_rows if r["legacy_episode_id"] not in old_ids)
-        # The accepted frozen B2 display intervals must remain selected.
+        # B2's 184 exact intervals must remain unchanged. Its 14 minute-only
+        # display intervals are *not* immutable ground truth. Produce an explicit
+        # OFF-only supersession review, without changing the production reader.
         frozen=load(READER/"scripts/neon_shadow_c6_assets/frozen_october_382_198_bundle.json")
-        assert {token(r) for r in frozen["combined"]} <= selected_tokens
+        frozen_exact=[r for r in frozen["combined"] if r["source"]=="official_json"]
+        frozen_minute=[r for r in frozen["combined"] if r["source"]=="kyiv_digital_live"]
+        assert len(frozen_exact)==184 and len(frozen_minute)==14
+        assert len({token(r) for r in frozen["combined"]})==198
+        assert {token(r) for r in frozen["combined"]} <= {alert_token(a) for a in before}
+        assert {token(r) for r in frozen_exact} <= selected_tokens
+        old_lookup={(aware(p["old_start"]),aware(p["old_end"])):p for p in oracle["pairs"]}
+        assert len(old_lookup)==len(oracle["pairs"])
+        frozen_review=[]
+        for old in frozen_minute:
+            t=token(old)
+            p=old_lookup[t]
+            target=(aware(p["new_start"]),aware(p["new_end"]))
+            assert all(a.replace(second=0,microsecond=0)==b.replace(second=0,microsecond=0)
+                       for a,b in zip(t,target))
+            parents=[r for r in frozen["source_rows"]
+                     if r["source_kind"]=="kyiv_digital_live" and token(r)==t]
+            assert len(parents)==1
+            parent=parents[0]["uid"]
+            assert not any(r["parent_uid"]==parent for r in frozen["expected_relationships"]["classifications_rows"])
+            assert not any(r["parent_uid"]==parent for r in frozen["expected_relationships"]["event_rows"])
+            assert target in selected_tokens
+            if target!=t:
+                assert t not in selected_tokens
+            frozen_review.append({"historical_uid":parent,"old_start":t[0].isoformat(),
+                "old_end":t[1].isoformat(),"new_start":target[0].isoformat(),
+                "new_end":target[1].isoformat(),"municipal_uid":p["municipal_uid"],
+                "raw_start":p["raw_start"],"raw_end":p["raw_end"],"source_sha256":oracle["source_sha256"],
+                "changed":target!=t})
+        assert len({(r["new_start"],r["new_end"]) for r in frozen_review})==14
+        assert len({r["municipal_uid"] for r in frozen_review})==14
+        # A distinct production reader policy is required for these mappings.
+        # The archived B2 evidence, frozen UID set and relationship rules stay intact.
+        print("FROZEN_B2_MINUTE_REVIEW "+json.dumps(frozen_review,sort_keys=True))
+        (ROOT/"kyiv-frozen-b2-review.json").write_text(json.dumps({
+            "publication_allowed":False,"frozen_exact_unchanged":184,
+            "review_required":True,"source_sha256":oracle["source_sha256"],
+            "pairs":frozen_review},indent=2)+"\n")
         spec=importlib.util.spec_from_file_location("pinned_selector",READER/"scripts/c6_exact_canonical_selection.py")
         mod=importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
@@ -195,7 +234,9 @@ def main():
             "source_count":oracle["source_count"],"source_cutoff":oracle["source_cutoff"],
             "kyiv_before":len(before),"kyiv_after":len(history),"matched":oracle["matched"],
             "signed_seconds_on_matched":oracle["signed_seconds"],"other_22_city_payloads_unchanged":True,
-            "frozen_b2_display_intervals_preserved":len(frozen["combined"]),
+            "frozen_b2_exact_intervals_preserved":len(frozen_exact),
+            "frozen_b2_minute_upgrade_candidates":frozen_review,
+            "frozen_b2_production_reader_policy":"PENDING; no automatic rebind",
             "actual_writer_initial_rows":p1["episodes_inserted"],"actual_writer_new_rows":p2["episodes_inserted"],
             "actual_writer_replay_writes":p3["writes"],"actual_selector":evidence,
             "isolated_exact_pin_sha256":pin,"actual_collector":"PASS",
