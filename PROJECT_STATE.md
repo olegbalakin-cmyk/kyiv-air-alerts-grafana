@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-11-28. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted transition: **NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01**; previous **C6-SEVASTOPOL-BOUNDARY-ACTIVATED-2026-11-28-01**. Historical details below.
+**Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
+Latest accepted transition: **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**; previous **NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01**. Historical details below.
 
 ## Working instructions
 
@@ -14,6 +14,7 @@ Latest accepted transition: **NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01**; prev
 
 ## Current tracks and open release gates
 
+- **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
 - **Neon capacity/backup:** 3/10 branches remain (live + 2 ancestors); six archived leaves removed by owner. Independent encrypted backup pending; PITR 6h; native snapshot rejected for live non-root branch. No branch consolidation or recovery test yet.
 - **Sevastopol C6 boundary fix:** PRs #261/#260 merged; exact pinned collector active for next cycle; offline PASS, physical publication pending. Last successful C6 #46123335756, failed #46151335220. No Netlify deploy.
@@ -40,6 +41,9 @@ Latest accepted transition: **NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01**; prev
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01 — DRAFT UI fix, not deployed
+- Nov30: early November leaves daily28 before the month closes; valid history is rejected and KPIs blank. Draft PR #269 `0834ee26e145b4a3b43f5db015fcb2db1b4fceed` reconciles partial-month counts/seconds/mean; preserves older monthly coverage. Actions #46374648011 PASS (24 boundary tests, 276 UA/EN renderer cases, 23 cities); artifact #15355384030 SHA256 `11a2397db277a82313572c89501ff27478e23d8ea0b8e668ef1b6c86f86f5ae9` verified. Existing UI/release preflights #46374655946/#46374655932 PASS; release SKIPPED. No browser QA, production merge/deploy, data or Neon mutation. Next: review and release UI fix separately.
+
 ## NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01 — capacity recovered, backup pending
 - Owner manually removed six archived Neon leaves: br-small-wind-b5yah69o, br-quiet-tooth-b51ewryz, br-polished-haze-b5u6rpiz, br-icy-forest-b5mfyezq, br-quiet-hat-b5z5hdqu, br-misty-darkness-b5wkoiyk. Independent list_branches on green-cake-44216048 confirms 3 remaining: live br-bold-mode-b5rub8pq and ancestors br-young-feather-b5q19nli / br-wandering-sunset-b5835alw. Prior production reader #46123335756 targets live branch. Seven slots free under 10-branch limit. No production branch or pipeline change. Independent encrypted backup not yet configured; native snapshot rejected on non-root live branch.
 
