@@ -9,6 +9,7 @@ from collections import defaultdict
 import hashlib
 import json
 import re
+from .c6_kyiv_precision_compat import REVIEWED
 
 OLD_COLLECTOR = "45d4c3b656b91f927dc519cffdbd09f09ed00392"
 NEW_COLLECTOR = "1bbee82e2c15c011a3bb0f3ac7574bda551daa73"
@@ -120,7 +121,8 @@ def validate(before, same_run, final, *, collector_blob, report, receipt=None, r
         upgrades.append((t,target))
     require(len(selected)==len(old),"OLD_MEMBERSHIP_LOSS")
     additions=set(new)-selected
-    require(all(t[0]>max(v[0] for v in old) for t in additions),"UNREVIEWED_HISTORICAL_ADDITION")
+    last_start=max(t[0] for t in old)
+    require(all(t[0]>last_start for t in additions),"UNREVIEWED_HISTORICAL_ADDITION")
     exact_needed={target for _,target in upgrades}|{t for t in additions if new[t]=="official_json"}
     if collector_blob==OLD_COLLECTOR:
         require(not upgrades,"LEGACY_INTERVAL_LOSS")
@@ -142,6 +144,12 @@ def validate(before, same_run, final, *, collector_blob, report, receipt=None, r
             require(valid=={utc},"AMBIGUOUS_LOCAL_WITNESS")
         witnesses[t]=source[local(t)]
     require(len(set(witnesses.values()))==len(witnesses),"MUNICIPAL_UID_REUSED")
+    reviewed={ (at(os),at(oe)): ((at(ns),at(ne)),mid)
+              for _,os,oe,ns,ne,mid in REVIEWED }
+    for previous,target in upgrades:
+        if previous in reviewed:
+            require(reviewed[previous]==(target,witnesses[target]),
+                    "FROZEN_MUNICIPAL_WITNESS_CHANGED")
     require(isinstance(lineage,list),"PHYSICAL_LINEAGE_MISSING")
     observed={}
     physical=set()

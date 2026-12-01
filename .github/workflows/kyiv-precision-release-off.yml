@@ -1,0 +1,66 @@
+name: Kyiv precision release guard OFF
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/c6_kyiv_precision_*.py'
+      - 'scripts/c6_neon_auto_git.py'
+      - 'tests/test_c6_kyiv_precision_release.py'
+      - 'tests/kyiv_release_source_proof.py'
+      - '.github/workflows/kyiv-precision-release-off.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  guard:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/issue-267-kyiv-c6-off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: New guard and actual local Git publisher
+        run: python -m unittest discover -s tests -p test_c6_kyiv_precision_release.py -v
+      - name: Existing publisher and race regressions
+        run: |
+          python -m unittest discover -s tests -p test_c6_neon_auto_git.py -v
+          python -m unittest discover -s tests -p test_c6_ui_race_recovery.py -v
+          python -m unittest discover -s tests -p test_c6_neon_release_binding.py -v
+          python -m unittest discover -s tests -p test_c6_manual_catchup.py -v
+      - uses: actions/checkout@v4
+        with:
+          ref: 0ea3df8b5f8a22cec43fdc0e579c89d715ace1d6
+          path: collector
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6a62342b1fd1c7c16a911a60d4cf8dda0c9dd650
+          path: old-site
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82a7cc775ed2f2a6fd0134440db709690f0c04d1
+          path: reader
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15465850720
+          run-id: 46601227574
+          merge-multiple: true
+          github-token: ${{ github.token }}
+          path: c2-latest
+      - run: python -m pip install -r collector/kyiv-air-alerts-grafana/requirements-db-phase1.txt
+      - name: Actual collector fallback regression
+        run: python collector/kyiv-air-alerts-grafana/tests/test_update_fallback.py
+      - name: Live public municipal GET plus archived HTML, real collector receipt, exact pin and gate
+        run: PYTHONPATH=. python tests/kyiv_release_source_proof.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kyiv-release-source-proof
+          path: kyiv-release-source-proof.json
+          if-no-files-found: error
+          retention-days: 7

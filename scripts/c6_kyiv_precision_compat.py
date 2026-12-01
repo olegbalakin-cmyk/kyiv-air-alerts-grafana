@@ -9,7 +9,10 @@ This code has no database write, source fetch, or publication capability.
 import argparse
 from pathlib import Path
 import hashlib
-from c6_pr93_generator_compat import patched_bytes, git_blob
+if __package__:
+    from .c6_pr93_generator_compat import patched_bytes, git_blob
+else:
+    from c6_pr93_generator_compat import patched_bytes, git_blob
 
 COLLECTOR_BLOB = "349c410845b815f8da1799b7fb811531e772e986"
 OLD_COLLECTOR_BLOB = "45d4c3b656b91f927dc519cffdbd09f09ed00392"
@@ -212,7 +215,7 @@ def patch_reader(raw, parser_raw, bridge_raw, collector_raw):
         raise ValueError("KYIV_GENERATOR_BASE_SHA_MISMATCH")
     # The prior source-level proof pin is verified first; only the receipt-producing
     # successor is added. The ordinary old collector stays compatible.
-    replace_once(new, new[:-1]+' or\\n'+
+    replace_once(new, new[:-1]+' or\n'+
          '            (path == "scripts/update_data.py" and expected == "cebc2b455fb08ee16e03b9e4fcdb17aa2d9d6833" and actual == "'+EVIDENCE_COLLECTOR_BLOB+'"))')
     # Preserve original historical proof unchanged. Current display membership is
     # a separate field; only exact verified current rows may replace the 14.
