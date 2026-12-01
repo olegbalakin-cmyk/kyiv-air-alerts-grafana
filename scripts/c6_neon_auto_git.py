@@ -22,6 +22,7 @@ from pathlib import Path
 from scripts import c6_neon_git_candidate as candidate
 from scripts import c6_neon_publication_gate as proof_gate
 from scripts import c6_neon_release_binding as release
+from scripts import c6_kyiv_precision_gate as kyiv_precision
 
 PREFIX = "kyiv-air-alerts-grafana/data/"
 GRAFANA = "kyiv-air-alerts-grafana/grafana/dashboard.json"
@@ -566,17 +567,9 @@ def publish(checkout, delta, prepared, proof, *, repository,
                        if path in hashes else checkout / path)
             require(c2_file.read_bytes() == (final_data / path).read_bytes(),
                     "SAME_RUN_AUXILIARY_MISMATCH")
-        old_kyiv = candidate.intervals(load(
-            checkout / candidate.FILES["alerts_combined.json"]))
-        c2_kyiv = (Path(delta) / "files" /
-                   candidate.FILES["alerts_combined.json"]
-                   if candidate.FILES["alerts_combined.json"] in hashes
-                   else checkout / candidate.FILES["alerts_combined.json"])
-        final_kyiv = candidate.intervals(load(
-            final_data / candidate.FILES["alerts_combined.json"]))
-        require(old_kyiv and old_kyiv <= final_kyiv
-                and candidate.intervals(load(c2_kyiv)) <= final_kyiv,
-                "KYIV_HISTORICAL_INTERVAL_LOSS")
+        collector_blob=git(checkout,"rev-parse",input_sha+":kyiv-air-alerts-grafana/scripts/update_data.py")
+        precision_result=kyiv_precision.verify_files(checkout,delta,final_data,proof,hashes,report,collector_blob)
+        print("KYIV_PRECISION_CONTINUITY "+json.dumps(precision_result,sort_keys=True))
         # Optional same-run C2 source-at-capture sidecar. A stale or missing
         # input never fabricates an open/cleared state. A malformed present
         # sidecar hard-blocks publication rather than contaminating the Git
