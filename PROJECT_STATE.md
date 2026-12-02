@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted transition: **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**; previous **NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01**. Historical details below.
+**Date:** 2026-12-02. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
+Latest accepted transition: **C6-KYIV-PRECISION-LIVE-2026-12-02-01**; previous **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**. Historical details below.
 
 ## Working instructions
 
@@ -16,8 +16,8 @@ Latest accepted transition: **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**; pr
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
-- **Neon capacity/backup:** 3/10 branches remain (live + 2 ancestors); six archived leaves removed by owner. Independent encrypted backup pending; PITR 6h; native snapshot rejected for live non-root branch. No branch consolidation or recovery test yet.
-- **Sevastopol C6 boundary fix:** PRs #261/#260 merged; exact pinned collector active for next cycle; offline PASS, physical publication pending. Last successful C6 #46123335756, failed #46151335220. No Netlify deploy.
+- **Neon backup:** 4/10 branches; pre-#267 clone `br-weathered-bonus-b5nw661h` readback PASS. PITR 6h; native snapshot unavailable on live non-root. Independent backup/restore and consolidation pending.
+- **Sevastopol #261/#260:** active; 23-city physical publication #46928611222 PASS. Kyiv #267 LIVE via #271, 230 refinements; [proof](docs/kyiv-267-live.md).
 - **Scheduled C2/C6:** backup scheduler PR #224 merged; owner PAT saved as Netlify secret, backup enabled in isolated deploy `6b02b299b68451c6ef022581` READY (cron :47 UTC hourly). Seven actual checks verified; fallback dispatch pending. #44850889425 last confirmed data publish; #44905215404 writer/readback PASS but Git-only publish blocked after concurrent UI PR #219. PR #221 merged `main@8eba3cd7`, UI-only race recovery offline 8+12 tests PASS (#44950124198), no Netlify. Physical repeat-cycle proof pending; `C6_STABILIZATION=OPEN`; 4h cron delivery unreliable (`C6_SCHEDULE_RELIABILITY=OPEN`).
 - **UI/SEO LIVE:** PR #194 bilingual archive/trends (936 sitemap URLs); Netlify locked, #43875088810 PASS. Monthly cron OFF.
 
@@ -29,7 +29,7 @@ Latest accepted transition: **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**; pr
 
 ## Concrete next tasks
 
-0. Verify next real C6 run with the new Sevastopol parser: all 23 receipts, writer/readback, Git-only publish and zero Netlify. Do not mark physical proof PASS before evidence.
+0. Verify repeat Kyiv #267 cycle; preserve 230 successors and old parents; remaining 13 minute rows await municipal source. No Netlify deploy.
 1. Verify actual Netlify `c6-backup` scheduled invocation and, once both age gates permit, one owner-actor `c6_run_now` C2→Neon→Git-only publish. Production Netlify must remain locked; GitHub cron remains active but unreliable. Verify next physical 23-city C2→Git cycles after UI-race fix PR #221: writer, 21/21 continuity, reader, Git-only publication and zero Netlify. A change in data/non-UI files blocks stale publication; next scheduled cycle or separately owner-triggered `c6_run_now` collects anew. Keep stabilization OPEN.
 2. Monitor Active23 current-day rows after subsequent Git-only cycles, including URL rollover, 23-city parity, stale unclosed cap, clear behavior and trend; no regular Netlify deploys.
 3. DST: no further activation/promotion. Preserve the source UTC fix and exact C2 canonical selector; in the next **scheduled** 23-city proof, verify the same eight witnesses and that three stale UIDs remain absent from calculations. Do not delete physical Neon evidence or enable the superseded research selector in PR #182.
@@ -41,6 +41,9 @@ Latest accepted transition: **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**; pr
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## C6-KYIV-PRECISION-LIVE-2026-12-02-01 — physical Git-only PASS
+- #46928611222: 230/230 exact successors, +3 new, 23 cities, 0 Netlify. [Full evidence and rollback](docs/kyiv-267-live.md).
+
 ## UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01 — DRAFT UI fix, not deployed
 - Nov30: early November leaves daily28 before the month closes; valid history is rejected and KPIs blank. Draft PR #269 `0834ee26e145b4a3b43f5db015fcb2db1b4fceed` reconciles partial-month counts/seconds/mean; preserves older monthly coverage. Actions #46374648011 PASS (24 boundary tests, 276 UA/EN renderer cases, 23 cities); artifact #15355384030 SHA256 `11a2397db277a82313572c89501ff27478e23d8ea0b8e668ef1b6c86f86f5ae9` verified. Existing UI/release preflights #46374655946/#46374655932 PASS; release SKIPPED. No browser QA, production merge/deploy, data or Neon mutation. Next: review and release UI fix separately.
 
