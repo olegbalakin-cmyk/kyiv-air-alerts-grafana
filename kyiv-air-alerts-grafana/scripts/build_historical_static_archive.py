@@ -53,6 +53,10 @@ MONTHS_UK = ("", "січень", "лютий", "березень", "квітен
              "липень", "серпень", "вересень", "жовтень", "листопад", "грудень")
 MONTHS_EN = ("", "January", "February", "March", "April", "May", "June",
              "July", "August", "September", "October", "November", "December")
+MONTHS_UK_LOCATIVE = ("", "січні", "лютому", "березні", "квітні", "травні", "червні",
+                      "липні", "серпні", "вересні", "жовтні", "листопаді", "грудні")
+CITY_UK_LOCATION = {"kyiv": "у Києві", "kharkiv": "у Харкові",
+                    "zaporizhzhia": "у Запоріжжі", "sevastopol": "у Севастополі"}
 
 CSS = """
 :root{color-scheme:dark}
@@ -117,6 +121,45 @@ def geographic(slug: str, lang: str, source_type: str) -> str:
             raise ValueError("Missing source district name: " + slug)
         return f"{city_uk} ({raion_uk})" if lang == "uk" else f"{city_en} ({raion_en})"
     raise ValueError("Unexpected source type: " + source_type)
+
+
+def uk_location(slug: str, source_type: str) -> str:
+    """Keep the district explicit in any independently quoted answer."""
+    if source_type == "exact_city":
+        return CITY_UK_LOCATION[slug]
+    city, _, raion, _ = CITIES[slug]
+    if source_type != "raion_proxy" or not raion or not raion.endswith("ий район"):
+        raise ValueError("Unexpected Ukrainian district name: " + slug)
+    return f"у {raion.removesuffix('ий район')}ому районі ({city})"
+
+
+def uk_start_noun(count: int) -> str:
+    if 11 <= count % 100 <= 14:
+        return "початків повітряних тривог"
+    if count % 10 == 1:
+        return "початок повітряної тривоги"
+    if 2 <= count % 10 <= 4:
+        return "початки повітряних тривог"
+    return "початків повітряних тривог"
+
+
+def monthly_title_and_answer(slug: str, lang: str, scope: str, record: dict) -> tuple[str, str]:
+    month = int(record["ym"][-2:])
+    year, count = record["year"], record["count"]
+    duration = fmt_time(record["seconds"], lang)
+    if lang == "uk":
+        location = uk_location(slug, scope)
+        title = (f"Статистика повітряних тривог {location} за "
+                 f"{MONTHS_UK[month]} {year} року: кількість і тривалість")
+        answer = (f"У {MONTHS_UK_LOCATIVE[month]} {year} року {location} зафіксовано "
+                  f"{count} {uk_start_noun(count)}. Сумарний час під тривогою — {duration}.")
+    else:
+        label = geographic(slug, lang, scope)
+        title = f"Air raid alert statistics for {label}, {MONTHS_EN[month]} {year}: count and duration"
+        noun = "air raid alert" if count == 1 else "air raid alerts"
+        answer = (f"In {MONTHS_EN[month]} {year}, {count} {noun} started in {label}. "
+                  f"Total time under alert: {duration}.")
+    return title, answer
 
 
 def scope_notice(slug: str, lang: str, source_type: str) -> str:
@@ -226,8 +269,8 @@ def page(lang: str, route: str, title: str, description: str,
     source = "Дані та код" if lang == "uk" else "Data and code"
     note = ("Історичні завершені місяці, не поточний статус тривоги."
             if lang == "uk" else "Completed historical months, not live alert status.")
-    head = (f'<header><a href="/">{html(back)}</a><nav>'
-            f'<a href="/stats/">UA</a> · <a href="/en/stats/">EN</a></nav></header>')
+    head = (f'<header><a href="{"/" if lang == "uk" else "/en/"}">{html(back)}</a><nav>'
+            f'<a href="{uk}" lang="uk">UA</a> · <a href="{en}" lang="en">EN</a></nav></header>')
     foot = (f'<footer><span>{html(source)}: <a href="{GIT_SOURCE}">Git JSON</a></span>'
             f'<span>{html(note)}</span></footer>')
     crumb = f'<p class="muted"><a href="{archive_route}">{html(archive)}</a></p>'
@@ -374,12 +417,26 @@ def generate(source_path: Path, output_dir: Path) -> dict:
                       f'<div class="summary"><div class="stat">{html("Місяців" if lang=="uk" else "Months")}<strong>{len(months)}</strong></div>'
                       f'<div class="stat">{html("Тривог почалося" if lang=="uk" else "Alert starts")}<strong>{count}</strong></div>'
                       f'<div class="stat">{html("Час під тривогою" if lang=="uk" else "Time under alert")}<strong>{html(fmt_time(seconds,lang))}</strong></div></div>']
-            for year in sorted(available_years, reverse=True):
-                year_route = routes(lang, slug, str(year))
-                blocks.append(f'<h2><a href="{year_route}">{year}</a></h2>')
-                blocks.append('<ul class="monthlinks">' + "".join(
-                    f'<li><a href="{routes(lang,slug,m["ym"])}">{html(MONTHS_UK[int(m["ym"][-2:])] if lang=="uk" else MONTHS_EN[int(m["ym"][-2:])])}</a></li>'
-                    for m in available_years[year]) + "</ul>")
+            # One crawlable table containing every verified month; retain links
+            # to the existing year and month pages, without estimating gaps.
+            blocks.append("<h2>" + ("Статистика за місяцями" if lang == "uk"
+                                    else "Monthly air raid alert statistics") + "</h2>")
+            blocks.append('<nav class="yearlinks" aria-label="' +
+                          ("Річні сторінки" if lang == "uk" else "Year pages") + '">' +
+                          "".join(f'<a href="{routes(lang,slug,str(year))}">{year}</a>'
+                                  for year in sorted(available_years, reverse=True)) + "</nav>")
+            city_rows = []
+            for record in reversed(months):
+                ym = record["ym"]
+                month_names = MONTHS_UK if lang == "uk" else MONTHS_EN
+                month_label = f'{month_names[int(ym[-2:])]} {record["year"]}'
+                city_rows.append(
+                    f'<tr data-city-month="{ym}"><th scope="row"><a href="{routes(lang,slug,ym)}">'
+                    f'{html(month_label)}</a></th><td data-city-count="{record["count"]}">{record["count"]}</td>'
+                    f'<td data-city-seconds="{record["seconds"]:.6f}">{html(fmt_time(record["seconds"],lang))}</td></tr>')
+            city_cols = (["Місяць і рік", "Початків тривог", "Час під тривогою"] if lang == "uk"
+                         else ["Month and year", "Alert starts", "Time under alert"])
+            blocks.append(table(city_cols, city_rows))
             blocks.extend([methods(lang), "<h2>" + ("Джерела" if lang == "uk" else "Sources") + "</h2>",
                            source_info(slug, lang),
                            f'<p class="muted">{html("Зріз даних" if lang=="uk" else "Data snapshot")}: '
@@ -424,16 +481,9 @@ def generate(source_path: Path, output_dir: Path) -> dict:
                 count_years += 1
             for record in months:
                 ym = record["ym"]
-                calendar_month = int(ym[-2:])
-                date_label = ((f"{MONTHS_UK[calendar_month]} {record['year']}" if lang == "uk" else
-                               f"{MONTHS_EN[calendar_month]} {record['year']}"))
-                title = (f"Повітряні тривоги: {label}, {date_label}" if lang == "uk"
-                         else f"Air alerts: {label}, {date_label}")
-                description = (f"Тривоги та час під тривогою в {label} за {ym}. "
-                               "Лише підтверджений повний календарний місяць."
-                               if lang == "uk" else
-                               f"Alert starts and time under alert in {label}, {ym}. "
-                               "Verified full calendar month only.")
+                title, answer = monthly_title_and_answer(slug, lang, scope, record)
+                # Same text for search snippets and the visible answer.
+                description = answer
                 count_text = ("Тривог почалося" if lang == "uk" else "Alert starts")
                 time_text = ("Час під тривогою" if lang == "uk" else "Time under alert")
                 avg_text = ("Середня повна тривалість" if lang == "uk" else "Mean full duration")
@@ -448,7 +498,8 @@ def generate(source_path: Path, output_dir: Path) -> dict:
                                  f'<td>{d["count"]}</td><td data-seconds="{d["seconds"]:.6f}">{html(fmt_time(d["seconds"],lang))}</td></tr>')
                 cols = (["Дата", "Початків тривог", "Час під тривогою"] if lang == "uk"
                         else ["Date", "Alert starts", "Time under alert"])
-                body = (f"<h1>{html(title)}</h1><p class=\"notice\">{html(scope_note)}</p>" +
+                body = (f"<h1>{html(title)}</h1><p class=\"month-answer\">{html(answer)}</p>"
+                        f"<p class=\"notice\">{html(scope_note)}</p>" +
                         summary + "<h2>" + ("Денні значення" if lang=="uk" else "Daily figures") + "</h2>" +
                         table(cols, daily) + methods(lang) +
                         f'<p><a href="{routes(lang,slug,str(record["year"]))}">{html("Повернутися до року" if lang=="uk" else "Back to year")}</a>'

@@ -1,0 +1,53 @@
+name: SEO discoverability offline QA (no deploy)
+on:
+  push:
+    branches: [dev/seo-discoverability-2026-12-03]
+  pull_request:
+    branches: [site-prod]
+    paths:
+      - "kyiv-air-alerts-grafana/scripts/build_historical_static_archive.py"
+      - "tests/test_seo_archive_discoverability.py"
+      - ".github/workflows/seo-discoverability-offline.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Export verified same-generation historical index from Git
+        run: |
+          set -euo pipefail
+          python3 kyiv-air-alerts-grafana/scripts/export_verified_neon_historical_kpi.py --dashboard kyiv-air-alerts-grafana/data/dashboard_data.json --output /tmp/seo-historical-index.json
+          cp /tmp/seo-historical-index.json historical-daily-kpi.json
+      - name: Test full bilingual archive and every verified month
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_seo_*archive*.py' -v
+      - name: Assemble offline production build and sample proof
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess, tomllib
+          from pathlib import Path
+          command = tomllib.loads(Path("netlify.toml").read_text())["build"]["command"]
+          subprocess.run(["bash", "-e", "-o", "pipefail", "-c", command], check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seo-discoverability-offline-proof
+          path: |
+            _site/static-archive-manifest.json
+            _site/sitemap.xml
+            _site/robots.txt
+            _site/stats/kyiv/index.html
+            _site/stats/kyiv/2026-08/index.html
+            _site/en/stats/kyiv/index.html
+            _site/en/stats/kyiv/2026-08/index.html
+            _site/stats/odesa/2026-08/index.html
+            _site/en/stats/odesa/2026-08/index.html
+          if-no-files-found: error
