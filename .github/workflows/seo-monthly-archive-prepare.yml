@@ -1,0 +1,50 @@
+name: Monthly static archive preparation (read-only, no deploy)
+
+on:
+  push:
+    branches: [dev/seo-monthly-archive-2026-12-04]
+    paths:
+      - 'ops/seo_monthly_archive.py'
+      - 'tests/test_seo_monthly_archive.py'
+      - '.github/workflows/seo-monthly-archive-prepare.yml'
+  workflow_dispatch:
+  # Dormant on this draft branch. Only starts after separately approved main merge.
+  schedule:
+    - cron: '23 8 3-10 * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-monthly-prepare-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/dev/seo-monthly-archive-2026-12-04' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Unit gates (no network, no deploy)
+        run: python3 -m unittest discover -s tests -p test_seo_monthly_archive.py -v
+      - name: Read verified production generation from site-prod
+        uses: actions/checkout@v4
+        with:
+          ref: site-prod
+          path: production-source
+          persist-credentials: false
+      - name: Verify all 23 completed months and build local candidate
+        run: python3 ops/seo_monthly_archive.py --source production-source --proof monthly-proof
+      - name: Store immutable proof and optional complete static bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-monthly-archive-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            monthly-proof/
+            production-source/_site/
+          if-no-files-found: warn
+          retention-days: 30
