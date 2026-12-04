@@ -1,0 +1,123 @@
+name: Combined UI review on GitHub Pages (no Netlify)
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths:
+      - ".github/workflows/pages-combined-review-20261204.yml"
+      - "docs/test-previews/build_combined_review.py"
+      - "docs/test-previews/smoke_combined_review.cjs"
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.actor == 'olegbalakin-cmyk' && startsWith(github.event.head_commit.message, 'Publish combined UI review to GitHub Pages 2026-12-04')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: control
+      - uses: actions/checkout@v4
+        with:
+          ref: f3f19f38d82a49a3f884db7964b71007ce11ae5d
+          persist-credentials: false
+          path: candidate
+      - uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pages-duration-prototype-live-proof
+          run-id: 47301864569
+          github-token: ${{ github.token }}
+          path: previous-proof
+      - name: Preserve ten files from independently verified Pages deployment
+        env:
+          PUBLIC_BASE: https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/
+        run: |
+          set -euo pipefail
+          mkdir -p _site proof
+          for name in index.html styles.css app.js features.json explorations-test.html explorations-test-data.json share-card.png kyiv-threat-mix-data.json data.json air-alerts-duration-test.html; do
+            curl -fsSL --retry 2 --connect-timeout 10 --max-time 90 "$PUBLIC_BASE$name" -o "_site/$name"
+            test -s "_site/$name"
+          done
+          (cd _site && sha256sum -c ../previous-proof/expected-published-sha256.txt)
+          (cd _site && sha256sum *) > proof/previous-public-sha256.txt
+          touch _site/.nojekyll
+      - name: Install pinned chart and browser-test dependencies
+        run: npm install --prefix /tmp/preview-tools --no-package-lock --no-audit --no-fund chart.js@4.4.7 playwright@1.56.1
+      - name: Assemble frozen test copy with exact approved draft changes
+        run: |
+          set -euo pipefail
+          cd candidate
+          python3 ../control/docs/test-previews/build_combined_review.py ../control ../_site/review-2026-12-04 /tmp/preview-tools ../proof
+      - name: Browser QA before any Pages publication
+        env:
+          PREVIEW_TOOLS: /tmp/preview-tools
+        run: |
+          set -euo pipefail
+          export PREVIEW_PROOF="$PWD/proof"
+          mkdir -p /tmp/review-http
+          ln -s "$PWD/_site" /tmp/review-http/kyiv-air-alerts-grafana
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory /tmp/review-http >/tmp/review-server.log 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node control/docs/test-previews/smoke_combined_review.cjs
+          (cd _site && sha256sum -c ../proof/previous-public-sha256.txt)
+          (cd _site && sha256sum index.html styles.css app.js features.json explorations-test.html explorations-test-data.json share-card.png kyiv-threat-mix-data.json data.json air-alerts-duration-test.html review-2026-12-04/index.html review-2026-12-04/en/index.html review-2026-12-04/app.js review-2026-12-04/data.json review-2026-12-04/site_derived.json review-2026-12-04/historical-daily-kpi.json review-2026-12-04/stats/kyiv/index.html review-2026-12-04/stats/kyiv/2026-08/index.html review-2026-12-04/en/stats/kyiv/2026-08/index.html) > proof/expected-published-sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined-review-offline-proof
+          path: proof/
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          retention-days: 7
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}review-2026-12-04/
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - uses: actions/download-artifact@v4
+        with:
+          name: combined-review-offline-proof
+          path: proof
+      - name: Verify published review and unchanged previous site
+        env:
+          PUBLIC_BASE: https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/
+        run: |
+          set -euo pipefail
+          mkdir -p live
+          while read -r hash file; do
+            mkdir -p "live/$(dirname "$file")"
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsSL --connect-timeout 10 --max-time 90 "$PUBLIC_BASE$file?verify=$GITHUB_SHA" -o "live/$file" && printf '%s  %s\n' "$hash" "live/$file" | sha256sum -c -; then
+                break
+              fi
+              test "$attempt" -lt 6
+              sleep 3
+            done
+          done < proof/expected-published-sha256.txt
+          (cd live && sha256sum -c ../proof/expected-published-sha256.txt)
+          echo COMBINED_PAGES_REVIEW_LIVE_PASS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combined-review-live-proof
+          path: proof/
+          if-no-files-found: error
