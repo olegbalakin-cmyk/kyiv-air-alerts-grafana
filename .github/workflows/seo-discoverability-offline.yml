@@ -7,6 +7,9 @@ on:
     paths:
       - "kyiv-air-alerts-grafana/scripts/build_historical_static_archive.py"
       - "tests/test_seo_archive_discoverability.py"
+      - "tests/test_seo_month_comparisons_archive.py"
+      - "tests/test_seo_open_data_archive.py"
+      - "tests/test_seo_full_history_archive.py"
       - ".github/workflows/seo-discoverability-offline.yml"
 permissions:
   contents: read
@@ -44,6 +47,10 @@ jobs:
             _site/static-archive-manifest.json
             _site/sitemap.xml
             _site/robots.txt
+            _site/stats/air-alerts-monthly.csv
+            _site/stats/air-alerts-daily.csv
+            _site/stats/open-data/index.html
+            _site/en/stats/open-data/index.html
             _site/stats/kyiv/index.html
             _site/stats/kyiv/2026-08/index.html
             _site/en/stats/kyiv/index.html

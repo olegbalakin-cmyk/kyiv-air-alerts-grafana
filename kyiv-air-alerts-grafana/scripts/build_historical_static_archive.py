@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import csv
 import hashlib
 import json
 import math
@@ -21,6 +22,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 SITE = "https://ukraine-air-alerts.netlify.app"
 GIT_SOURCE = SITE + "/historical-daily-kpi.json"
+CSV_ROUTES = {"monthly": "/stats/air-alerts-monthly.csv", "daily": "/stats/air-alerts-daily.csv"}
 
 # Ukrainian/English city names, followed by the exact administrative raion
 # used when the source row is a raion proxy. City series must have no raion.
@@ -273,7 +275,13 @@ def page(lang: str, route: str, title: str, description: str,
             f'<a href="{uk}" lang="uk">UA</a> · <a href="{en}" lang="en">EN</a></nav></header>')
     foot = (f'<footer><span>{html(source)}: <a href="{GIT_SOURCE}">Git JSON</a></span>'
             f'<span>{html(note)}</span></footer>')
-    crumb = f'<p class="muted"><a href="{archive_route}">{html(archive)}</a></p>'
+    data_label = "Відкриті дані" if lang == "uk" else "Open data"
+    month_csv = "CSV за місяцями" if lang == "uk" else "Monthly CSV"
+    day_csv = "CSV за добами" if lang == "uk" else "Daily CSV"
+    crumb = (f'<p class="muted"><a href="{archive_route}">{html(archive)}</a> · '
+             f'<a href="{routes(lang, "open-data")}">{html(data_label)}</a> · '
+             f'<a href="{CSV_ROUTES["monthly"]}">{html(month_csv)}</a> · '
+             f'<a href="{CSV_ROUTES["daily"]}">{html(day_csv)}</a></p>')
     return ('<!doctype html>\n<html lang="' + lang + '"><head>\n' +
             "\n".join(metadata) + '\n</head><body>\n' + head +
             '\n<main>' + crumb + body + '</main>\n' + foot + '\n</body></html>\n')
@@ -427,6 +435,123 @@ def write_site(out: Path, entries: list[dict], lang: str, route: str,
     entries.append({"loc": SITE + route, "lastmod": modified})
 
 
+def export_open_csv(city_data: dict, out: Path, generated_at: str) -> dict:
+    """A shared bilingual CSV pair, derived only from verified archive records.
+    
+    Never synthesize rows for gaps or expose raw events. All duration columns
+    use the source's seconds rather than the rounded HTML hour/minute labels.
+    """
+    prefix = ["city_key", "city_uk", "city_en", "source_type", "district_uk", "district_en"]
+    metrics = ["alert_starts", "time_under_alert_seconds", "started_alerts_full_duration_seconds",
+               "timezone", "source_generated_at"]
+    metadata = {}
+    for kind, route in CSV_ROUTES.items():
+        dest = out / route.lstrip("/")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        count = 0
+        with dest.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            period = ["month", "days_covered"] if kind == "monthly" else ["date"]
+            writer.writerow(prefix + period + metrics)
+            for slug, series in sorted(city_data.items()):
+                city_uk, city_en, district_uk, district_en = CITIES[slug]
+                identity = [slug, city_uk, city_en, series["type"], district_uk or "", district_en or ""]
+                for record in series["months"]:
+                    if kind == "monthly":
+                        writer.writerow(identity + [record["ym"], len(record["days"]), record["count"],
+                                        record["seconds"], record["started"], "Europe/Kyiv", generated_at])
+                        count += 1
+                    else:
+                        for day in record["days"]:
+                            writer.writerow(identity + [day["day"], day["count"], day["seconds"],
+                                            day["started"], "Europe/Kyiv", generated_at])
+                            count += 1
+        data = dest.read_bytes()
+        metadata[kind] = {"path": route, "rows": count, "bytes": len(data),
+                          "sha256": hashlib.sha256(data).hexdigest(),
+                          "encoding": "UTF-8", "delimiter": ","}
+    return metadata
+
+
+def write_open_data_page(out: Path, entries: list[dict], lang: str, csv_meta: dict,
+                         generated_at: str, source_blob: str) -> None:
+    route = routes(lang, "open-data")
+    uk = lang == "uk"
+    title = ("Відкриті дані про повітряні тривоги у 23 містах України — CSV" if uk else
+             "Open data on air alerts in 23 Ukrainian cities — CSV downloads")
+    desc = ("Місячні та щоденні дані за перевірені повні місяці для 23 міських і районних рядів. "
+            "Кількість початків тривог і час під тривогою в секундах." if uk else
+            "Monthly and daily data for verified full months across 23 city and district series. "
+            "Alert starts and time under alert in seconds.")
+    caution = ("CSV містять лише дати, що входять до перевірених завершених місяців HTML-архіву. "
+               "Поточний незавершений місяць, непідтверджені періоди та окремі епізоди тривог не включено. "
+               "Відсутній рядок не означає нуль. Чотири ряди є міськими, решта 19 — районними. "
+               "Періоди покриття різні: див. зведені таблиці міст." if uk else
+               "The CSVs contain dates in the verified completed months of the HTML archive only. "
+               "They exclude the current incomplete month, unverified periods and individual alert episodes. "
+               "A missing row is not a zero. Four series are city-level and the other 19 are district-level. "
+               "Coverage varies: see the city summary tables.")
+    labels = {"monthly": ("Місячні підсумки", "Monthly totals"),
+              "daily": ("Щоденні дані", "Daily figures")}
+    descriptions = {
+        "monthly": ("Один рядок на місто/район і місяць; days_covered — кількість календарних діб.",
+                    "One row per city/district series and month; days_covered is the number of calendar days."),
+        "daily": ("Один рядок на місто/район і календарну добу, зокрема доби з нульовими значеннями.",
+                  "One row per city/district series and calendar day, including verified zero-valued days.")}
+    downloads = []
+    for kind, item in csv_meta.items():
+        name = labels[kind][0 if uk else 1]
+        detail = descriptions[kind][0 if uk else 1]
+        downloads.append(
+            f'<h3>{html(name)}</h3><p><a href="{item["path"]}" download>{html("Завантажити CSV" if uk else "Download CSV")}'
+            f' — {html(name)}</a> · {item["rows"]} {"рядків" if uk else "rows"}. {html(detail)}</p>'
+            f'<p class="muted">SHA-256: <code>{item["sha256"]}</code></p>')
+    fields = [
+        ("city_key", "Стабільний ідентифікатор ряду.", "Stable series identifier."),
+        ("city_uk, city_en", "Назва міста українською та англійською.", "City name in Ukrainian and English."),
+        ("source_type", "exact_city — окремий міський ряд; raion_proxy — районний ряд.",
+         "exact_city — separate city series; raion_proxy — district series."),
+        ("district_uk, district_en", "Назви району для районного ряду; порожні для міського.",
+         "District names for a district series; empty for a city series."),
+        ("month / date", "Місяць YYYY-MM або календарна дата YYYY-MM-DD.", "Month YYYY-MM or calendar date YYYY-MM-DD."),
+        ("days_covered", "Кількість діб у перевіреному місяці; лише місячний CSV.",
+         "Number of days in the verified month; monthly CSV only."),
+        ("alert_starts", "Кількість тривог, що почалися в періоді.", "Alerts starting in the period."),
+        ("time_under_alert_seconds", "Фактичний час під тривогою в періоді, секунди.",
+         "Actual time under alert within the period, in seconds."),
+        ("started_alerts_full_duration_seconds", "Сума повної тривалості тривог, що почалися в періоді, секунди. "
+         "Може включати час за межами періоду; це не час під тривогою в періоді.",
+         "Sum of full durations of alerts starting in the period, in seconds. "
+         "May extend beyond the period; not the same as time under alert within the period."),
+        ("timezone", "Часова зона календарних періодів: Europe/Kyiv.", "Calendar period timezone: Europe/Kyiv."),
+        ("source_generated_at", "Час формування перевіреного зрізу.", "Verified source snapshot timestamp."),
+    ]
+    field_rows = [f'<tr><th scope="row"><code>{html(field)}</code></th><td>{html(u if uk else e)}</td></tr>'
+                  for field, u, e in fields]
+    format_note = ("Формат CSV: UTF-8, роздільник — кома, десятковий роздільник — крапка. "
+                   "Набори спільні для української й англійської сторінок. Час у секундах не округлено до хвилин."
+                   if uk else
+                   "CSV format: UTF-8, comma delimiter, decimal point. Both language pages link to the same files. "
+                   "Seconds are not rounded to minutes.")
+    snapshot_label = "Зріз даних" if uk else "Data snapshot"
+    body = (f'<h1>{html(title)}</h1><p>{html(desc)}</p><p class="notice">{html(caution)}</p>'
+            f'<h2>{html("Завантаження" if uk else "Downloads")}</h2>' + "".join(downloads) +
+            f'<p>{html(format_note)}</p><h2>{html("Опис полів" if uk else "Field definitions")}</h2>' +
+            table(["Поле", "Опис"] if uk else ["Field", "Definition"], field_rows) +
+            methods(lang) +
+            f'<p><a href="{routes(lang)}">{html("Покриття за містами та джерела" if uk else "City coverage and sources")}</a></p>'
+            f'<p>{html(snapshot_label)}: <time datetime="{html(generated_at)}">{html(generated_at)}</time>. '
+            f'Git blob: <code>{html(source_blob)}</code>. '
+            f'<a href="{GIT_SOURCE}">Git JSON</a> · <a href="/static-archive-manifest.json">Manifest</a></p>')
+    schema = {"@context": "https://schema.org", "@type": "Dataset",
+              "name": title, "description": desc, "url": SITE + route, "inLanguage": lang,
+              "dateModified": generated_at[:10], "isBasedOn": GIT_SOURCE,
+              "distribution": [{"@type": "DataDownload", "name": labels[kind][0 if uk else 1],
+                                "encodingFormat": "text/csv", "contentUrl": SITE + item["path"]}
+                               for kind, item in csv_meta.items()]}
+    write_site(out, entries, lang, route, title, desc, body, generated_at[:10], schema)
+
+
 def generate(source_path: Path, output_dir: Path) -> dict:
     raw = source_path.read_bytes()
     git_sha = hashlib.sha1((f"blob {len(raw)}\0").encode("ascii") + raw).hexdigest()
@@ -438,7 +563,9 @@ def generate(source_path: Path, output_dir: Path) -> dict:
                {"loc": SITE + "/en/", "lastmod": source_date}]
     count_months = sum(len(row["months"]) for row in city_data.values())
     count_years = 0
+    csv_meta = export_open_csv(city_data, output_dir, generated_at)
     for lang in ("uk", "en"):
+        write_open_data_page(output_dir, entries, lang, csv_meta, generated_at, git_sha)
         # Sitewide archive index, with 23 verified series.
         index_rows = []
         for slug in source["meta"]["verified_cities"]:
@@ -599,12 +726,9 @@ def generate(source_path: Path, output_dir: Path) -> dict:
     (output_dir / "sitemap.xml").write_text(sitemap, encoding="utf-8")
     (output_dir / "robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: " + SITE +
                                            "/sitemap.xml\n", encoding="utf-8")
-    if len(entries) != 2 + 2 + 2 * len(CITIES) + count_years + 2 * count_months - 2:
-        # Simpler expected inventory: home locales (2), archive indices (2),
-        # city pages (46), year pages (count_years both languages), month pages (784).
-        expected = 4 + 2 * len(CITIES) + count_years + 2 * count_months
-        if len(entries) != expected:
-            raise ValueError(f"Unexpected URL inventory: {len(entries)} != {expected}")
+    expected = 6 + 2 * len(CITIES) + count_years + 2 * count_months
+    if len(entries) != expected:
+        raise ValueError(f"Unexpected URL inventory: {len(entries)} != {expected}")
     manifest = {
         "schema": "verified-air-alert-html-archive-v1",
         "source_git_blob": git_sha,
@@ -617,6 +741,8 @@ def generate(source_path: Path, output_dir: Path) -> dict:
         "month_pages_both_languages": 2 * count_months,
         "city_pages_both_languages": 2 * len(CITIES),
         "archive_index_pages": 2,
+        "open_data_pages_both_languages": 2,
+        "open_data_csv": csv_meta,
         "sitemap_url_count": len(entries),
         "per_city_months": {slug: len(item["months"]) for slug, item in city_data.items()},
         "generated_only_from_verified_full_months": True,

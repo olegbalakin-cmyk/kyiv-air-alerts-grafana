@@ -60,7 +60,7 @@ class StaticFullHistoryTests(unittest.TestCase):
                 b"blob " + str(len(SOURCE.read_bytes())).encode() + b"\x00" + SOURCE.read_bytes()
             ).hexdigest())
             self.assertEqual(result["sitemap_url_count"],
-                             4 + 46 + result["year_pages_both_languages"] + 2*self.expected)
+                             4 + 46 + result["open_data_pages_both_languages"] + result["year_pages_both_languages"] + 2*self.expected)
             urls = ET.parse(output / "sitemap.xml")
             namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
             links = [node.text for node in urls.findall(f".//{namespace}loc")]
