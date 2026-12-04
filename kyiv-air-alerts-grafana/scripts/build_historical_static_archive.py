@@ -285,6 +285,81 @@ def table(columns: list[str], rows: list[str]) -> str:
            "\n".join(rows) + '</tbody></table></div>'
 
 
+def comparison_periods(ym: str) -> tuple[tuple[str, str], ...]:
+    """Exact calendar months, not the nearest available earlier records."""
+    first = month_dates(ym)[0]
+    return (("previous-month", (first - timedelta(days=1)).strftime("%Y-%m")),
+            ("previous-year", f"{first.year - 1:04d}-{first.month:02d}"))
+
+
+def comparison_delta(current: float, baseline: float, lang: str,
+                     duration: bool = False) -> str:
+    """Compare unrounded totals; never divide by a zero baseline."""
+    delta = current - baseline
+    if abs(delta) < 1e-8:
+        delta = 0
+    sign = "+" if delta > 0 else "−" if delta < 0 else ""
+    if duration:
+        amount = ("менше 1 хв" if lang == "uk" else "under 1 min") if 0 < abs(delta) < 30 else fmt_time(abs(delta), lang)
+    else:
+        amount = str(int(abs(delta)))
+    if baseline == 0:
+        percent = "нульова база" if lang == "uk" else "zero baseline"
+    else:
+        pct = abs(delta) / baseline * 100
+        if 0 < pct < 0.05:
+            percent = sign + ("менше 0,1%" if lang == "uk" else "under 0.1%")
+        else:
+            number = f"{pct:.1f}"
+            percent = sign + (number.replace(".", ",") if lang == "uk" else number) + "%"
+    return f"{sign}{amount} ({percent})"
+
+
+def month_comparison(slug: str, lang: str, record: dict, by_month: dict) -> str:
+    """Visible static comparisons using only verified months of the same series."""
+    labels = {"previous-month": ("Попередній місяць", "Previous month"),
+              "previous-year": ("Аналогічний місяць торік", "Same month last year")}
+    rows = []
+    for kind, ym in comparison_periods(record["ym"]):
+        label = labels[kind][0 if lang == "uk" else 1]
+        name = (MONTHS_UK if lang == "uk" else MONTHS_EN)[int(ym[-2:])] + " " + ym[:4]
+        reference = by_month.get(ym)
+        prefix = f'<tr data-comparison="{kind}" data-reference-month="{ym}"'
+        if reference is None:
+            missing = "Немає повних перевірених даних" if lang == "uk" else "No verified full-month data"
+            rows.append(prefix + f' data-status="unavailable"><th scope="row">{html(label)}<br>'
+                        f'{html(name)}</th><td colspan="4">{html(missing)}</td></tr>')
+            continue
+        dc = record["count"] - reference["count"]
+        ds = record["seconds"] - reference["seconds"]
+        count_change = comparison_delta(record["count"], reference["count"], lang)
+        time_change = comparison_delta(record["seconds"], reference["seconds"], lang, duration=True)
+        rows.append(prefix + f' data-status="verified"><th scope="row">{html(label)}<br>'
+                    f'<a href="{routes(lang, slug, ym)}">{html(name)}</a></th>'
+                    f'<td data-baseline-count="{reference["count"]}">{reference["count"]}</td>'
+                    f'<td data-delta-count="{dc}">{html(count_change)}</td>'
+                    f'<td data-baseline-seconds="{reference["seconds"]:.6f}">'
+                    f'{html(fmt_time(reference["seconds"], lang))}</td>'
+                    f'<td data-delta-seconds="{ds:.6f}">{html(time_change)}</td></tr>')
+    if lang == "uk":
+        heading = "Порівняння з попереднім місяцем і минулим роком"
+        columns = ["Період порівняння", "Початків тривог", "Зміна кількості",
+                   "Час під тривогою", "Зміна часу"]
+        note = ("Зміна = підсумок обраного місяця мінус підсумок місяця порівняння. "
+                "Відсотки розраховано від місяця порівняння; за нульової бази відсоткова "
+                "зміна не визначена. Порівнюються місячні підсумки без поправки на кількість діб.")
+    else:
+        heading = "Comparison with the previous month and the same month last year"
+        columns = ["Comparison period", "Alert starts", "Change in count",
+                   "Time under alert", "Change in time"]
+        note = ("Change = selected month's total minus the comparison month's total. "
+                "Percentages use the comparison month as the baseline; percentage change "
+                "is undefined for a zero baseline. Monthly totals are not adjusted for month length.")
+    return (f'<section class="month-comparisons" aria-labelledby="month-comparisons-title">'
+            f'<h2 id="month-comparisons-title">{html(heading)}</h2>' +
+            table(columns, rows) + f'<p class="muted">{html(note)}</p></section>')
+
+
 def stats(months: list[dict]) -> tuple[int, float]:
     return sum(m["count"] for m in months), math.fsum(m["seconds"] for m in months)
 
@@ -396,6 +471,7 @@ def generate(source_path: Path, output_dir: Path) -> dict:
             scope = item["type"]
             label = geographic(slug, lang, scope)
             months = item["months"]
+            by_month = {record["ym"]: record for record in months}
             available_years = defaultdict(list)
             for record in months:
                 available_years[record["year"]].append(record)
@@ -500,7 +576,8 @@ def generate(source_path: Path, output_dir: Path) -> dict:
                         else ["Date", "Alert starts", "Time under alert"])
                 body = (f"<h1>{html(title)}</h1><p class=\"month-answer\">{html(answer)}</p>"
                         f"<p class=\"notice\">{html(scope_note)}</p>" +
-                        summary + "<h2>" + ("Денні значення" if lang=="uk" else "Daily figures") + "</h2>" +
+                        summary + month_comparison(slug, lang, record, by_month) +
+                        "<h2>" + ("Денні значення" if lang=="uk" else "Daily figures") + "</h2>" +
                         table(cols, daily) + methods(lang) +
                         f'<p><a href="{routes(lang,slug,str(record["year"]))}">{html("Повернутися до року" if lang=="uk" else "Back to year")}</a>'
                         f' · <a href="/">{html("Інтерактивні графіки" if lang=="uk" else "Interactive charts")}</a></p>' +

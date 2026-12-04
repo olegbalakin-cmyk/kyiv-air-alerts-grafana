@@ -4,6 +4,7 @@ Owner requested release preparation only, no Netlify deployments until credits r
 
 ## Scope
 - Both languages, all verified full months, 23 city/district series: search-specific titles, visible factual answer and matching meta description; city landing pages contain a linked monthly table across years.
+- Monthly detail pages also include static previous-calendar-month and same-calendar-month-last-year comparisons for alert starts and actual time under alert, in both languages. Show the comparator's totals and signed absolute/percentage change from that comparator; only verified full months of the same series may be linked or compared. Missing periods are explicitly unavailable, zero baselines have no percentage, and monthly totals are not adjusted for month length. This does not change archive-refresh automation.
 - Preserve city/district scope, verified coverage, actual time under alert, start counts, canonical/hreflang, sitemap URL inventory, provenance and source generation. No change to calculation, source collectors, Neon, casualty track, publication schedules or existing Netlify deployment.
 - Keep the existing guarded Netlify production workflow. Regenerate from the latest verified same-generation dashboard at owner-approved release time. Review overlap with the separate late-month KPI fix before choosing release composition.
 
