@@ -40,6 +40,9 @@ jobs:
           command = tomllib.loads(Path("netlify.toml").read_text())["build"]["command"]
           subprocess.run(["bash", "-e", "-o", "pipefail", "-c", command], check=True)
           PY
+          cmp kyiv-air-alerts-grafana/pages-preview/googlee4178c8bc4038601.html _site/googlee4178c8bc4038601.html
+          echo '0d5236de50dda6a745efed53e3ae94bfb3905a9f884dc183fd43a4556eaa3ff2  _site/googlee4178c8bc4038601.html' | sha256sum -c -
+          echo GOOGLE_VERIFICATION_FILE_BYTE_EXACT_PASS
       - uses: actions/upload-artifact@v4
         with:
           name: seo-discoverability-offline-proof
@@ -47,6 +50,7 @@ jobs:
             _site/static-archive-manifest.json
             _site/sitemap.xml
             _site/robots.txt
+            _site/googlee4178c8bc4038601.html
             _site/stats/air-alerts-monthly.csv
             _site/stats/air-alerts-daily.csv
             _site/stats/open-data/index.html
