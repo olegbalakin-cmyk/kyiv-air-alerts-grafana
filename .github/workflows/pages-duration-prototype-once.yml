@@ -1,0 +1,112 @@
+name: Add duration prototype to existing GitHub Pages (no Netlify)
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths:
+      - ".github/workflows/pages-duration-prototype-once.yml"
+      - "docs/test-previews/air-alerts-duration-test.html"
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.actor == 'olegbalakin-cmyk' && startsWith(github.event.head_commit.message, 'Publish duration prototype to GitHub Pages 2026-12-04')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Require only two test changes and exact approved HTML
+        run: |
+          set -euo pipefail
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD | sort)" = "$(printf '%s\n' '.github/workflows/pages-duration-prototype-once.yml' 'docs/test-previews/air-alerts-duration-test.html' | sort)"
+          printf '%s  %s\n' 'badeac3b1212c189c4e94746a9338331b66d4aeedbdbf79af51a0a6c7268f633' 'docs/test-previews/air-alerts-duration-test.html' | sha256sum -c -
+          grep -q 'name="robots" content="noindex,nofollow"' 'docs/test-previews/air-alerts-duration-test.html'
+      - name: Configure existing Pages project
+        uses: actions/configure-pages@v5
+      - name: Preserve exact previous public preview files; fail closed on missing or unexpected version
+        env:
+          PUBLIC_BASE: https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/
+        run: |
+          set -euo pipefail
+          mkdir -p _site proof
+          for name in index.html styles.css app.js features.json explorations-test.html explorations-test-data.json share-card.png kyiv-threat-mix-data.json data.json; do
+            curl -fsSL --retry 2 --connect-timeout 10 --max-time 90 "$PUBLIC_BASE$name" -o "_site/$name"
+            test -s "_site/$name"
+          done
+          # Previous successful Pages deployment 38454432601 checked out this exact commit.
+          # Its complete inventory and attack_events=false are independently verified.
+          git fetch --no-tags --depth=1 origin 9e35735c31604b4ec4e8385c5747c865fc95bc98
+          for name in index.html styles.css app.js features.json explorations-test.html; do
+            git show "9e35735c31604b4ec4e8385c5747c865fc95bc98:kyiv-air-alerts-grafana/pages-preview/$name" | cmp - "_site/$name"
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("_site")
+          assert json.loads((p/"features.json").read_text())["attack_events"] is False
+          dashboard=json.loads((p/"data.json").read_text())
+          assert len(dashboard["multicity_meta"]["production_city_keys"])==23
+          exploration=json.loads((p/"explorations-test-data.json").read_text())
+          assert len(exploration["cities"])==23
+          assert isinstance(json.loads((p/"kyiv-threat-mix-data.json").read_text())["rows"],list)
+          assert (p/"share-card.png").read_bytes()[:8]==b"\x89PNG\r\n\x1a\n"
+          PY
+          (cd _site && sha256sum *) > proof/previous-public-sha256.txt
+          touch _site/.nojekyll
+          cp 'docs/test-previews/air-alerts-duration-test.html' _site/air-alerts-duration-test.html
+          (cd _site && sha256sum -c ../proof/previous-public-sha256.txt)
+          (cd _site && sha256sum *) > proof/expected-published-sha256.txt
+          echo "PAGES_ADDITIVE_BUILD_PASS: preserved 9 files, added one prototype, no Netlify"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages-duration-prototype-expected
+          path: proof/
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          retention-days: 7
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}air-alerts-duration-test.html
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - uses: actions/download-artifact@v4
+        with:
+          name: pages-duration-prototype-expected
+          path: proof
+      - name: Independently read published prototype and preserved pages
+        env:
+          PUBLIC_BASE: https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/
+        run: |
+          set -euo pipefail
+          mkdir -p live
+          while read -r hash file; do
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsSL --connect-timeout 10 --max-time 90 "${PUBLIC_BASE}${file}?verify=${GITHUB_SHA}" -o "live/$file" && printf '%s  %s\n' "$hash" "live/$file" | sha256sum -c -; then
+                break
+              fi
+              test "$attempt" -lt 6
+              sleep 3
+            done
+          done < proof/expected-published-sha256.txt
+          (cd live && sha256sum -c ../proof/expected-published-sha256.txt)
+          echo "PAGES_DURATION_PROTOTYPE_LIVE_PASS: 10/10 exact files; no Netlify deployment"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages-duration-prototype-live-proof
+          path: proof/
+          if-no-files-found: error
