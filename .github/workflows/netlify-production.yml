@@ -284,11 +284,13 @@ jobs:
           python3 kyiv-air-alerts-grafana/scripts/build_bilingual_html.py --source kyiv-air-alerts-grafana/pages-preview/index.html --output-dir _site
           python3 -m unittest discover -s tests -p test_seo_full_history_archive.py -v
           python3 kyiv-air-alerts-grafana/scripts/build_historical_static_archive.py --source historical-daily-kpi.json --output-dir _site
+          cp kyiv-air-alerts-grafana/pages-preview/googlee4178c8bc4038601.html _site/googlee4178c8bc4038601.html
+          cmp kyiv-air-alerts-grafana/pages-preview/googlee4178c8bc4038601.html _site/googlee4178c8bc4038601.html
           test -s _site/en/index.html
           grep -q 'rel="canonical" href="https://ukraine-air-alerts.netlify.app/en/"' _site/en/index.html
           grep -q 'hreflang="uk"' _site/index.html
           grep -q 'hreflang="en"' _site/en/index.html
-          test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 15
+          test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 16
           test -s _site/stats/index.html
           test -s _site/en/stats/index.html
           test -s _site/stats/kyiv/2026-10/index.html
@@ -310,7 +312,8 @@ jobs:
           ns="{http://www.sitemaps.org/schemas/sitemap/0.9}"
           urls=ET.parse("_site/sitemap.xml").findall(".//"+ns+"loc")
           assert len(urls)==manifest["sitemap_url_count"], "SEO_SITEMAP_COUNT"
-          assert len(urls)==4+46+manifest["year_pages_both_languages"]+manifest["month_pages_both_languages"], "SEO_ROUTE_COUNT"
+          assert manifest["open_data_pages_both_languages"]==2, "SEO_OPEN_DATA_PAGE_COUNT"
+          assert len(urls)==4+46+manifest["open_data_pages_both_languages"]+manifest["year_pages_both_languages"]+manifest["month_pages_both_languages"], "SEO_ROUTE_COUNT"
           assert Path("_site/index.html").read_text().count('id="staticStatsFooterLink"')==1
           assert Path("_site/en/index.html").read_text().count('id="staticStatsFooterLink"')==1
           print("SEO_PRODUCTION_STATIC_PARITY_PASS",len(urls),manifest["verified_full_months"],blob)
