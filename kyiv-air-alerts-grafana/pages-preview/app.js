@@ -2851,7 +2851,7 @@ function renderSelectedCityKpis(city, key, from, to, chartPeriod = null, active2
     : {from,to,kind:"custom",days:0};
   const index = state.historicalDaily?.cities?.[key];
   const kpi = window.KpiRange.preciseHistoricalKpis(city,index,range.from,range.to)
-    || window.KpiRange.calculate(city,range.from,range.to);
+    || window.KpiRange.calculate(city,range.from,range.to,index);
   const historicMax = kpi.complete ? window.KpiRange.historicalMax(index, range.from, range.to, city.daily28 || []) : null;
   if (historicMax) {
     kpi.maxDay = historicMax.max;
