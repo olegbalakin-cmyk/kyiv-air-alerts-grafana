@@ -11,7 +11,14 @@ const context = {
   location: { search: "?lang=uk" },
   localStorage: { getItem() { return null; } },
 };
+// Load the real browser overlay modules. This October fixture has no active23
+// capture, so the real evaluator must return no overlay.
+context.window = {};
 vm.createContext(context);
+for (const name of ["active-23-provisional.js", "active-23-chart-overlay.js"]) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../pages-preview", name), "utf8"), context);
+}
+assert.equal(typeof context.window.Active23ChartOverlay.forChart, "function");
 vm.runInContext(code.slice(0, code.indexOf(marker)), context);
 const evalJS = expression => vm.runInContext(expression, context);
 const asDate = (start, offset) => {
