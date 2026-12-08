@@ -64,7 +64,15 @@ try:
             page.locator("#citySelect").select_option("kyiv")
             page.screenshot(path=str(out / f"{lang}-dashboard.png"))
             page.goto(base + path + "stats/kyiv/2026-11/")
-            assert page.locator("[data-month-count][data-month-seconds]").count() > 0
+            assert page.locator("html").get_attribute("lang") == lang
+            count = page.locator(".summary strong[data-month-count]")
+            seconds = page.locator(".summary strong[data-month-seconds]")
+            assert count.count() == seconds.count() == 1
+            assert count.is_visible() and seconds.is_visible()
+            month = next(m for m in dashboard["cities"]["kyiv"]["monthly"] if m["month"] == "2026-11")
+            assert month.get("is_partial_period") is not True
+            assert int(count.get_attribute("data-month-count")) == month["alerts_started"]
+            assert abs(float(seconds.get_attribute("data-month-seconds")) - month["total_alert_duration_seconds"]) <= 0.01
             page.screenshot(path=str(out / f"{lang}-november.png"))
             ctx.close()
         browser.close()
