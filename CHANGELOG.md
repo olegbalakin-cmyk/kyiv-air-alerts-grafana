@@ -33,6 +33,9 @@ Newest first. [Current state](PROJECT_STATE.md); [verified archive](docs/coordin
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### UI-DEC8-AUDIT-PASS-01
+- #48021238226 PASS.
+
 ### UI-DEC8-PUBLISHED-LOCKED-01
 - #275 live/locked; HTML audit pending.
 
