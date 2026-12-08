@@ -1,0 +1,96 @@
+name: Archive coordination docs and record monthly activation
+on:
+  push:
+    branches: [audit/dec8-coordination-archive]
+permissions:
+  contents: read
+jobs:
+  archive-docs:
+    if: github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0880a059b14cbe7c12f1172fe89b7b96166673e5
+          fetch-depth: 0
+      - name: Archive exact prior roots before accepting new transition
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "0880a059b14cbe7c12f1172fe89b7b96166673e5"
+          test "$(git ls-remote origin refs/heads/docs/kyiv-267-live-2026-12-02 | cut -f1)" = "0880a059b14cbe7c12f1172fe89b7b96166673e5"
+          python3 scripts/coordination_docs.py archive --dry-run --json-output /tmp/coordination-dry-run.json
+          python3 scripts/coordination_docs.py archive --source-ref 0880a059b14cbe7c12f1172fe89b7b96166673e5 --date 2026-12-08
+      - name: Record activated monthly schedule and proof without rewriting archived history
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          s=Path("PROJECT_STATE.md")
+          c=Path("CHANGELOG.md")
+          state=s.read_text()
+          log=c.read_text()
+          old="**UI-DEC8-AUDIT-PASS-01**; previous **UI-DEC8-PUBLISHED-LOCKED-01**"
+          assert old in state
+          state=state.replace(old,"**SEO-MONTHLY-AUTO-ACTIVATED-2026-12-08-01**; previous **UI-DEC8-AUDIT-PASS-01**",1)
+          old="- **UI/SEO LIVE:** PR #194 bilingual archive/trends (936 sitemap URLs); Netlify locked, #43875088810 PASS. Monthly cron OFF."
+          assert old in state
+          state=state.replace(old,"- **Monthly archive AUTO ENABLED:** #274 merged; main #48036201885 SUCCESS, live November NO_CHANGE, simulated 46 pages PASS. Scheduled days 3–10 at 08:23 UTC; new month only; historical revision/unknown drift blocked. First real new-month publication pending. [proof](docs/seo-monthly-archive-activation-2026-12-08.md)")
+          old="4. UI/SEO: Google/Bing verification and sitemap; monthly automation separate GO. No regular deploys."
+          assert old in state
+          state=state.replace(old,"4. UI/SEO: Google/Bing verification and sitemap. Verify first scheduled monthly run, then first real closed month publication in January 2027; no other regular Netlify deploys.")
+          checkpoint="SEO-MONTHLY-AUTO-ACTIVATED-2026-12-08-01"
+          marker="<!-- coordination:history:start -->\n"
+          assert state.count(marker)==1 and log.count(marker)==1
+          state=state.replace(marker,marker+f"## {checkpoint} — schedule enabled, first new month pending\n- #274 main@f93aff96; #48036201885 SUCCESS. Live NO_CHANGE and simulated 46-page build PASS. [Full proof and safeguards](docs/seo-monthly-archive-activation-2026-12-08.md).\n\n")
+          log=log.replace(marker,marker+f"### {checkpoint} — enabled\n- #274, #48036201885 PASS; live November already complete, zero deploy. First real new month pending. [Proof](docs/seo-monthly-archive-activation-2026-12-08.md).\n\n")
+          s.write_text(state)
+          c.write_text(log)
+          Path("docs/seo-monthly-archive-activation-2026-12-08.md").write_text("""# SEO-MONTHLY-AUTO-ACTIVATED-2026-12-08-01
+          
+          Owner GO 2026-12-08. PR #274 exact tested head b7ff13e69f6eda6d79f18df6e76a1f8b2779e24c merged main f93aff96e2525675923c586c0600848c0f55601a.
+          
+          - Development #48035919129 SUCCESS, artifact #16156421516 SHA256 e99ff5fa737997e4fa1308614c009987c0b80a9e867b3733b95126dd39f14327.
+          - Main #48036201885 SUCCESS, artifact #16156383890 SHA256 4b322f28e8d8c63b11a048922dabbe8742873fed3e815e5587fc5ec45be2eb96. Both 22 unit tests + 10 archive tests PASS. Simulated prior baseline 392 -> 415, all 23 November city-months/46 pages and CSV/sitemap PASS; actual published November 415 -> 415 NO_CHANGE; publish step skipped. Logs and artifact metadata verified. No production deployment by this workflow.
+          - Current Netlify 6b17c12162032dc4df20ecc1 READY/locked reconfirmed. C6, Neon, casualty/backfill and site-prod not changed.
+          - Schedule 08:23 UTC days 3-10 monthly, default main; explicit SEO_MONTHLY_AUTO_PUBLISH=true. Push/manual read-only. Same production concurrency; first-attempt schedule only. Previous completed Kyiv month must cover all 23; exact +23 months; 48h source freshness, full build and exact live baseline checks. Old-month revisions, backlog, incomplete data, unapproved frontend changes block. Pin matches audited Dec8 source; repin with separately reviewed frontend release. Existing guarded Netlify publisher rechecks and relocks. No repeat if month already published. No automatic retroactive revision.
+          - First actual scheduled run and physical new-month publication not yet observed. Next scheduled check December 9; first expected eligible new month December 2026, January 3-10, 2027. GitHub cron execution not guaranteed; blocked state is not publication. Next: verify scheduler and first real publication. Disable automatic publishing via SEO_MONTHLY_AUTO_PUBLISH=false if necessary.
+          
+          See [implementation and contract](seo-monthly-archive-2026-12-04.md).
+          """.replace("\n          ","\n"))
+          PY
+      - name: Verify docs and immutable archives
+        run: |
+          set -euo pipefail
+          python3 scripts/coordination_docs.py check --json-output /tmp/coordination-size-report.json
+          python3 scripts/coordination_docs.py verify --base-ref f93aff96e2525675923c586c0600848c0f55601a --json-output /tmp/coordination-integrity-report.json
+          python3 -m unittest discover -s tests -p test_coordination_docs.py -v
+      - name: Commit only docs to existing documentation PR
+        run: |
+          set -euo pipefail
+          git add PROJECT_STATE.md CHANGELOG.md docs/coordination-archive docs/seo-monthly-archive-activation-2026-12-08.md
+          python3 - <<'PY'
+          import subprocess
+          paths=subprocess.check_output(["git","diff","--cached","--name-only"],text=True).splitlines()
+          assert len(paths)>=4 and all(p in {"PROJECT_STATE.md","CHANGELOG.md","docs/seo-monthly-archive-activation-2026-12-08.md"} or p.startswith("docs/coordination-archive/") for p in paths), paths
+          PY
+          test "$(git ls-remote origin refs/heads/docs/kyiv-267-live-2026-12-02 | cut -f1)" = "0880a059b14cbe7c12f1172fe89b7b96166673e5"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Archive coordination history and record monthly automation activation"
+          git push origin HEAD:refs/heads/docs/kyiv-267-live-2026-12-02
+          git rev-parse HEAD
+      - name: Dispatch read-only coordination CI on updated documentation branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run coordination-docs.yml --ref docs/kyiv-267-live-2026-12-02
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dec8-coordination-archive-proof
+          path: /tmp/coordination-*.json
+          if-no-files-found: warn
