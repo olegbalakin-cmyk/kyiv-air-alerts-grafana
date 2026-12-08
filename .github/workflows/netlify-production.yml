@@ -72,7 +72,7 @@ on:
 
 concurrency:
   group: netlify-production-site
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -277,18 +277,23 @@ jobs:
 
       - name: Build static frontend
         run: |
-          rm -rf _site
-          mkdir -p _site
-          cp kyiv-air-alerts-grafana/pages-preview/index.html kyiv-air-alerts-grafana/pages-preview/styles.css kyiv-air-alerts-grafana/pages-preview/app.js kyiv-air-alerts-grafana/pages-preview/features.json kyiv-air-alerts-grafana/pages-preview/chart-share.js kyiv-air-alerts-grafana/pages-preview/brand-mark.svg kyiv-air-alerts-grafana/pages-preview/brand-horizontal-uk-dark.svg kyiv-air-alerts-grafana/pages-preview/brand-horizontal-en-dark.svg kyiv-air-alerts-grafana/pages-preview/favicon.svg kyiv-air-alerts-grafana/pages-preview/favicon-32.png _site/
-          cp kyiv-air-alerts-grafana/pages-preview/kpi-range.js historical-daily-kpi.json _site/
-          python3 kyiv-air-alerts-grafana/scripts/build_bilingual_html.py --source kyiv-air-alerts-grafana/pages-preview/index.html --output-dir _site
-          python3 -m unittest discover -s tests -p test_seo_full_history_archive.py -v
-          python3 kyiv-air-alerts-grafana/scripts/build_historical_static_archive.py --source historical-daily-kpi.json --output-dir _site
+          python3 -m unittest discover -s tests -p 'test_seo_*archive*.py' -v
+          python3 - <<'PY'
+          import subprocess, tomllib
+          from pathlib import Path
+          config=tomllib.loads(Path("netlify.toml").read_text())["build"]
+          assert config["publish"]=="_site"
+          subprocess.run(["bash","-e","-o","pipefail","-c",config["command"]],check=True)
+          PY
+          cmp kyiv-air-alerts-grafana/pages-preview/googlee4178c8bc4038601.html _site/googlee4178c8bc4038601.html
+          for asset in weekday-distribution.js weekday-ui.js weekday-dayparts.json active-23-provisional.js active-23-chart-overlay.js; do
+            cmp "kyiv-air-alerts-grafana/pages-preview/$asset" "_site/$asset"
+          done
           test -s _site/en/index.html
           grep -q 'rel="canonical" href="https://ukraine-air-alerts.netlify.app/en/"' _site/en/index.html
           grep -q 'hreflang="uk"' _site/index.html
           grep -q 'hreflang="en"' _site/en/index.html
-          test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 15
+          test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 22
           test -s _site/stats/index.html
           test -s _site/en/stats/index.html
           test -s _site/stats/kyiv/2026-10/index.html
@@ -310,7 +315,8 @@ jobs:
           ns="{http://www.sitemaps.org/schemas/sitemap/0.9}"
           urls=ET.parse("_site/sitemap.xml").findall(".//"+ns+"loc")
           assert len(urls)==manifest["sitemap_url_count"], "SEO_SITEMAP_COUNT"
-          assert len(urls)==4+46+manifest["year_pages_both_languages"]+manifest["month_pages_both_languages"], "SEO_ROUTE_COUNT"
+          assert manifest["open_data_pages_both_languages"]==2, "SEO_OPEN_DATA_PAGE_COUNT"
+          assert len(urls)==4+46+manifest["open_data_pages_both_languages"]+manifest["year_pages_both_languages"]+manifest["month_pages_both_languages"], "SEO_ROUTE_COUNT"
           assert Path("_site/index.html").read_text().count('id="staticStatsFooterLink"')==1
           assert Path("_site/en/index.html").read_text().count('id="staticStatsFooterLink"')==1
           print("SEO_PRODUCTION_STATIC_PARITY_PASS",len(urls),manifest["verified_full_months"],blob)
@@ -320,6 +326,14 @@ jobs:
             test "$(sha256sum _site/historical-daily-kpi.json | cut -d ' ' -f1)" = "${{ inputs.approved_kpi_sha256 }}"
           fi
 
+      - name: Combined current generation and browser release gates
+        if: ${{ !inputs.neon_release_mode }}
+        run: |
+          set -euo pipefail
+          node --test tests/test_kpi_month_tail.cjs
+          node tests/kpi_month_tail_snapshot_probe.cjs kyiv-air-alerts-grafana/data/dashboard_data.json kyiv-air-alerts-grafana/data/site_derived.json /tmp/combined-kpi-proof.json
+          python3 -m pip install playwright
+          python3 tests/big_release_browser_qa.py
       - name: Deploy production to Netlify
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
@@ -369,12 +383,19 @@ jobs:
         run: |
           set -euo pipefail
           SITE="https://ukraine-air-alerts.netlify.app"
-          for asset in kpi-range.js historical-daily-kpi.json app.js; do
+          for asset in kpi-range.js historical-daily-kpi.json app.js weekday-distribution.js weekday-ui.js weekday-dayparts.json active-23-provisional.js active-23-chart-overlay.js googlee4178c8bc4038601.html; do
             curl --fail --show-error --silent --location --retry 10 --retry-delay 3 \
               --retry-all-errors "$SITE/$asset?v=20261022-hotfix" -o "/tmp/production-$asset"
           done
           cmp kyiv-air-alerts-grafana/pages-preview/kpi-range.js /tmp/production-kpi-range.js
           cmp kyiv-air-alerts-grafana/pages-preview/app.js /tmp/production-app.js
+          for asset in weekday-distribution.js weekday-ui.js weekday-dayparts.json active-23-provisional.js active-23-chart-overlay.js googlee4178c8bc4038601.html; do
+            cmp "_site/$asset" "/tmp/production-$asset"
+          done
+          for asset in sitemap.xml static-archive-manifest.json stats/air-alerts-monthly.csv stats/air-alerts-daily.csv; do
+            curl --fail --show-error --silent --location --retry 4 "$SITE/$asset" -o /tmp/served-archive-asset
+            cmp "_site/$asset" /tmp/served-archive-asset
+          done
           if [[ "${{ inputs.neon_release_mode }}" == "true" ]]; then
             cmp historical-daily-kpi.json /tmp/production-historical-daily-kpi.json
           fi

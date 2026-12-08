@@ -1,0 +1,71 @@
+name: December combined release offline and browser QA
+on:
+  push:
+    branches: [release/big-package-2026-12-08]
+  pull_request:
+    branches: [site-prod]
+    paths:
+      - ".github/workflows/december-combined-release-qa.yml"
+      - "tests/big_release_browser_qa.py"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Current generation and late-month regressions
+        run: |
+          set -euo pipefail
+          node --check kyiv-air-alerts-grafana/pages-preview/app.js
+          node --check kyiv-air-alerts-grafana/pages-preview/kpi-range.js
+          node --test tests/test_kpi_month_tail.cjs
+          node kyiv-air-alerts-grafana/tests/test_city_period_kpi_sync.js
+          node kyiv-air-alerts-grafana/tests/test_kpi_interval_windows.js
+          node kyiv-air-alerts-grafana/tests/test_all_time_period.js
+          node kyiv-air-alerts-grafana/tests/test_live_history_binding.js
+          node kyiv-air-alerts-grafana/tests/test_historical_max.js
+          node --test tests/test_active23_live_ui.cjs tests/test_active23_daily28_url.cjs tests/test_weekday_distribution.cjs
+          node tests/kpi_month_tail_snapshot_probe.cjs kyiv-air-alerts-grafana/data/dashboard_data.json kyiv-air-alerts-grafana/data/site_derived.json /tmp/combined-kpi-proof.json
+      - name: Build identical release bundle from verified 23-city generation
+        run: |
+          set -euo pipefail
+          tmp_dir=$(mktemp -d)
+          python3 kyiv-air-alerts-grafana/scripts/export_verified_neon_historical_kpi.py --dashboard kyiv-air-alerts-grafana/data/dashboard_data.json --output "$tmp_dir/historical-daily-kpi.json"
+          mv "$tmp_dir/historical-daily-kpi.json" historical-daily-kpi.json
+          rmdir "$tmp_dir"
+          python3 -m unittest discover -s tests -p 'test_seo_*archive*.py' -v
+          python3 -m unittest discover -s kyiv-air-alerts-grafana/tests -p test_one_shot_locked_netlify_deploy.py -v
+          python3 - <<'PY'
+          import subprocess,tomllib
+          from pathlib import Path
+          c=tomllib.loads(Path("netlify.toml").read_text())["build"]
+          assert c["publish"]=="_site"
+          subprocess.run(["bash","-e","-o","pipefail","-c",c["command"]],check=True)
+          PY
+          test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 22
+          for asset in weekday-distribution.js weekday-ui.js weekday-dayparts.json active-23-provisional.js active-23-chart-overlay.js googlee4178c8bc4038601.html; do
+            cmp "kyiv-air-alerts-grafana/pages-preview/$asset" "_site/$asset"
+          done
+      - name: Real browser, UA desktop and EN mobile, all 23 cities
+        run: |
+          python3 -m pip install playwright
+          python3 tests/big_release_browser_qa.py
+      - name: Archive proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: december-combined-release-proof
+          path: |
+            /tmp/combined-kpi-proof.json
+            /tmp/combined-browser-proof/
+            _site/static-archive-manifest.json
+            _site/sitemap.xml
+          if-no-files-found: warn
