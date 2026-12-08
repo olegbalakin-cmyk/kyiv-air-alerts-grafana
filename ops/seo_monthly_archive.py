@@ -170,7 +170,7 @@ def prepare(source, proof, as_of):
     if captured >= as_of.replace(day=1) and not absent and report["decision"] != "NO_CHANGE":
         shutil.copyfile(proof / INDEX, source / INDEX)
         subprocess.run(["python3", "-m", "unittest", "discover", "-s", "tests",
-                        "-p", "test_seo_full_history_archive.py", "-v"], cwd=source, check=True)
+                        "-p", "test_seo_*archive*.py", "-v"], cwd=source, check=True)
         recipe = tomllib.loads((source / "netlify.toml").read_text())["build"]
         require(recipe["publish"] == "_site", "UNEXPECTED_PUBLISH_DIR")
         subprocess.run(["bash", "-e", "-o", "pipefail", "-c", recipe["command"]],
@@ -192,6 +192,10 @@ def prepare(source, proof, as_of):
                         and 'data-month-seconds="' in page, "MISSING_MONTH_PAGE:" + path)
                 require(f'data-month-count="{months[slug][target]["count"]}"' in page,
                         "MONTH_PAGE_COUNT:" + path)
+                require(f'data-month-seconds="{months[slug][target]["seconds"]:.6f}"' in page,
+                        "MONTH_PAGE_SECONDS:" + path)
+                require(f'rel="canonical" href="{SITE}/{path}"' in page,
+                        "MONTH_PAGE_CANONICAL:" + path)
                 require(page.count('<tr><th scope="row"><time datetime=') ==
                         len(builder.month_dates(target)), "MONTH_PAGE_DAYS:" + path)
         report["built_sitemap_urls"] = len(locations)

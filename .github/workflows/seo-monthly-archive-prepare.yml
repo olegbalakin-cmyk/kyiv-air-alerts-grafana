@@ -1,43 +1,69 @@
-name: Monthly static archive preparation (read-only, no deploy)
-
+name: Monthly static archive — verified preparation and guarded publication
 on:
   push:
-    branches: [dev/seo-monthly-archive-2026-12-04]
+    branches: [main, dev/seo-monthly-archive-2026-12-04]
     paths:
-      - 'ops/seo_monthly_archive.py'
-      - 'tests/test_seo_monthly_archive.py'
+      - 'ops/seo_monthly_*'
+      - 'tests/test_seo_monthly_*'
       - '.github/workflows/seo-monthly-archive-prepare.yml'
   workflow_dispatch:
-  # Dormant on this draft branch. Only starts after separately approved main merge.
   schedule:
     - cron: '23 8 3-10 * *'
 
 permissions:
   contents: read
 
+# Serialize with all production releases. No cancellation during unlock/relock.
 concurrency:
-  group: seo-monthly-prepare-${{ github.ref }}
+  group: netlify-production-site
   cancel-in-progress: false
 
+env:
+  # Owner GO 2026-12-08: monthly additions only; no historical revision promotion.
+  # Set false to disable promotion without disabling the read-only schedule.
+  SEO_MONTHLY_AUTO_PUBLISH: 'true'
+
 jobs:
-  prepare:
+  prepare-and-publish:
     if: github.ref == 'refs/heads/dev/seo-monthly-archive-2026-12-04' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Unit gates (no network, no deploy)
-        run: python3 -m unittest discover -s tests -p test_seo_monthly_archive.py -v
+        run: python3 -m unittest discover -s tests -p 'test_seo_monthly_*.py' -v
+      - name: Immutable release fixture for new-month integration proof
+        if: github.event_name == 'push'
+        uses: actions/checkout@v4
+        with:
+          ref: 8ef5053c2f7cc6c8d5b127ec9608fb994c7b69ac
+          path: simulation-source
+          persist-credentials: false
+      - name: Simulate the missing-month build with actual verified data (no deployment)
+        if: github.event_name == 'push'
+        run: python3 ops/seo_monthly_simulate.py simulation-source simulation-proof
       - name: Read verified production generation from site-prod
         uses: actions/checkout@v4
         with:
           ref: site-prod
           path: production-source
           persist-credentials: false
-      - name: Verify all 23 completed months and build local candidate
-        run: python3 ops/seo_monthly_archive.py --source production-source --proof monthly-proof
+      - name: Verify published baseline and prepare exactly one complete new month
+        id: prepare
+        run: python3 ops/seo_monthly_publish.py prepare --source production-source --proof monthly-proof
+      - name: Guarded monthly production publication (schedule only)
+        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && env.SEO_MONTHLY_AUTO_PUBLISH == 'true' && steps.prepare.outputs.decision == 'AUTO_READY'
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: python3 ops/seo_monthly_publish.py publish --source production-source --proof monthly-proof
       - name: Store immutable proof and optional complete static bundle
         if: always()
         uses: actions/upload-artifact@v4
@@ -45,6 +71,7 @@ jobs:
           name: seo-monthly-archive-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             monthly-proof/
+            simulation-proof/
             production-source/_site/
           if-no-files-found: warn
           retention-days: 30
