@@ -116,11 +116,11 @@ assert.match(code, /const labels = shared\.map\(x => period === "calendarWeekly"
 console.log("calendar week end/label/as-of/day divisor/23-city alignment/Sunday/date filters/chart tooltips PASS");
 
 const dateMarkup = fs.readFileSync(path.join(__dirname, "../pages-preview/index.html"), "utf8");
-for (const id of ["cityDateFrom","cityDateTo","compareDateFrom","compareDateTo","tableDateFrom","tableDateTo"]) {
+for (const id of ["cityDateFrom","cityDateTo","weekdayDateFrom","weekdayDateTo","compareDateFrom","compareDateTo","tableDateFrom","tableDateTo"]) {
   assert.match(dateMarkup, new RegExp(`id="${id}"[^>]*inputmode="text"`), id + " must allow punctuation on iOS");
-  assert.ok(dateMarkup.includes(`data-date-for="${id}"`), id + " must have a native picker");
+  assert.equal((dateMarkup.match(new RegExp(`data-date-for="${id}"`, "g")) || []).length, 1, id + " must have exactly one native picker");
 }
-assert.equal((dateMarkup.match(/class="date-picker-native"/g) || []).length, 6);
+assert.equal((dateMarkup.match(/class="date-picker-native"/g) || []).length, 8);
 assert.ok(!dateMarkup.includes('inputmode="numeric"'), "numeric keyboard cannot enter a separator on iPhone");
 for (const [raw, boundary, expected] of [
   ["2026-10-20", "from", "2026-10-20"],
