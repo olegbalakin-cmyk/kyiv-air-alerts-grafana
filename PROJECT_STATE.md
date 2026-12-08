@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-02. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted transition: **C6-KYIV-PRECISION-LIVE-2026-12-02-01**; previous **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**. Historical details below.
+**Date:** 2026-12-08. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
+Latest accepted transition: **UI-DEC8-COMBINED-QA-PASS-01**; previous **C6-KYIV-PRECISION-LIVE-2026-12-02-01**. Historical details below.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted transition: **C6-KYIV-PRECISION-LIVE-2026-12-02-01**; previous *
 
 ## Current tracks and open release gates
 
-- **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
+- **Combined UI/SEO #275:** 276 KPI + 138 browser PASS; owner GO. Not live. Re-export fresh data and run locked one-shot; monthly automation separate. [proof](docs/dec8-release-qa.md)
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
 - **Neon backup:** 4/10 branches; pre-#267 clone `br-weathered-bonus-b5nw661h` readback PASS. PITR 6h; native snapshot unavailable on live non-root. Independent backup/restore and consolidation pending.
 - **Sevastopol #261/#260:** active; 23-city physical publication #46928611222 PASS. Kyiv #267 LIVE via #271, 230 refinements; [proof](docs/kyiv-267-live.md).
@@ -33,7 +33,7 @@ Latest accepted transition: **C6-KYIV-PRECISION-LIVE-2026-12-02-01**; previous *
 1. Verify actual Netlify `c6-backup` scheduled invocation and, once both age gates permit, one owner-actor `c6_run_now` C2→Neon→Git-only publish. Production Netlify must remain locked; GitHub cron remains active but unreliable. Verify next physical 23-city C2→Git cycles after UI-race fix PR #221: writer, 21/21 continuity, reader, Git-only publication and zero Netlify. A change in data/non-UI files blocks stale publication; next scheduled cycle or separately owner-triggered `c6_run_now` collects anew. Keep stabilization OPEN.
 2. Monitor Active23 current-day rows after subsequent Git-only cycles, including URL rollover, 23-city parity, stale unclosed cap, clear behavior and trend; no regular Netlify deploys.
 3. DST: no further activation/promotion. Preserve the source UTC fix and exact C2 canonical selector; in the next **scheduled** 23-city proof, verify the same eight witnesses and that three stale UIDs remain absent from calculations. Do not delete physical Neon evidence or enable the superseded research selector in PR #182.
-4. UI/SEO: archive and trend LIVE, Netlify locked. Investigate strict HTML post-smoke #43874825782 without unnecessary deploy. Monthly automation requires separate owner GO; preserve four-hour Git updates.
+4. UI/SEO: #275 final release pending; merge only verified UI delta and rebuild from latest site-prod. Verify live pages, CSV, sitemap, lock. Monthly automation separate GO. No regular deploys.
 5. Verify weekday split after next scheduled 23-city Git-only refresh; preserve release-manifest binding, zero Netlify auto-deploy and percentage denominators per weekday bar. Investigate Netlify-injected HTML strict byte-comparison smoke without redeploy.
 6. Mark C6 stabilization CLOSED only after repeat-cycle proof; keep casualty/backfill separate.
 7. Prepare encrypted independent PostgreSQL 18 logical backup, dedicated read-only role, owner-managed GitHub secret and offline-held encryption key; verify isolated restore and free-tier transfer/storage budget before activation. Keep live branch and both ancestors untouched.
@@ -41,6 +41,9 @@ Latest accepted transition: **C6-KYIV-PRECISION-LIVE-2026-12-02-01**; previous *
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## UI-DEC8-COMBINED-QA-PASS-01 — not deployed
+- #275, #48018548819 PASS; [proof](docs/dec8-release-qa.md).
+
 ## C6-KYIV-PRECISION-LIVE-2026-12-02-01 — physical Git-only PASS
 - #46928611222: 230/230 exact successors, +3 new, 23 cities, 0 Netlify. [Full evidence and rollback](docs/kyiv-267-live.md).
 
