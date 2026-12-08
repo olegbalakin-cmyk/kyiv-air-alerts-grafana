@@ -1,0 +1,346 @@
+name: Owner-approved December combined release one-shot locked Netlify
+on:
+  push:
+    branches: [site-prod]
+    paths:
+      - ".github/workflows/dec8-production-once.yml"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: netlify-production-site
+  cancel-in-progress: false
+jobs:
+  release:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/site-prod' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && github.event.before == '2de5320ff36cba66e3553e7c42f917c7d35c4a78' && github.event.head_commit.message == 'Publish approved December combined release 2026-12-08 once [skip netlify]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact owner-approved source and one-file trigger
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "2de5320ff36cba66e3553e7c42f917c7d35c4a78"
+          test "$GITHUB_ACTOR" = "olegbalakin-cmyk"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = ".github/workflows/dec8-production-once.yml"
+          while read -r expected path; do
+            test "$(git hash-object "$path")" = "$expected" || { echo "::error::PROVEN_BLOB_MISMATCH:$path"; exit 1; }
+          done <<'APPROVED_BLOBS'
+          41d4e4c5cce3a39d690618398b23daf240e20c34 .github/workflows/december-combined-release-qa.yml
+          546333a9637bc91d0452c0fdc2f5b311ae2d8ad0 .github/workflows/kpi-month-tail-offline.yml
+          7364a4ee31c901daf7e013175309e10e78ad9599 .github/workflows/netlify-production.yml
+          989c28110fedbe419ded8f1e4a74bf8ffbe20685 .github/workflows/seo-archive-release-preflight.yml
+          15dfbe8dcbd008945b8ecd7d45e7c757290912f9 .github/workflows/seo-discoverability-offline.yml
+          e73271012118482b694dc185d3aae93f6697eddc docs/seo-discoverability-release-2026-12-03.md
+          05657e900c97501b4a689221307dba4abe8ba63e docs/ui-kpi-month-tail-2026-11-30.json
+          27d2373bf224d3165f82340728c9dab997ad5f1a kyiv-air-alerts-grafana/pages-preview/app.js
+          050bf834c4f187c25fb945a99b524bb6a5db874e kyiv-air-alerts-grafana/pages-preview/googlee4178c8bc4038601.html
+          f162e6cd1af99e982e59f5821cdeafb936eb3d8c kyiv-air-alerts-grafana/pages-preview/index.html
+          0a8d7752b5100b9d545679cf8514f2a23a14e483 kyiv-air-alerts-grafana/pages-preview/kpi-range.js
+          68467cd8a6a48bc22c9275cb9934d2b51913bef7 kyiv-air-alerts-grafana/scripts/build_historical_static_archive.py
+          0c0696eb6b7410a3aa6b0cde095878e316b723d8 kyiv-air-alerts-grafana/tests/test_city_period_kpi_sync.js
+          335752b58e4f1d67b71c00741e86cd3231148f53 netlify.toml
+          646ab8b14c790fe3f8f513de32f93d81ae830fb8 tests/big_release_browser_qa.py
+          8b88a7df82288522e9370a41bd6f2a56b3a6740c tests/kpi_month_tail_snapshot_probe.cjs
+          a036488615dba451f7bef76f88f34b02c440ba17 tests/test_kpi_month_tail.cjs
+          cafd22bef99d584fb0e6bf1361ddeac561424563 tests/test_seo_archive_discoverability.py
+          6c8311e7c8866bc10edae7ce6c93197a4578b447 tests/test_seo_full_history_archive.py
+          491863341164a726ae551b9b16bfd584f22c3cac tests/test_seo_month_comparisons_archive.py
+          73f1153c3045efdd5536671c1e6a472d6972418d tests/test_seo_open_data_archive.py
+          71e4274bbec78d3b8db7e91fe58afd93205c41e0 kyiv-air-alerts-grafana/scripts/one_shot_locked_netlify_deploy.py
+          1ef67e28e00ce0dd566561ed43f093d1dd34aa7c kyiv-air-alerts-grafana/scripts/export_verified_neon_historical_kpi.py
+          5693a4e69d3cb4100e7b6f3e3fbcbf09bd459487 kyiv-air-alerts-grafana/scripts/build_bilingual_html.py
+          712e89425cec9d1683b0a7ba117523072688374c kyiv-air-alerts-grafana/pages-preview/active-23-chart-overlay.js
+          74300b66c9fefb1e322f672ffc385aa90aec3abb kyiv-air-alerts-grafana/pages-preview/active-23-provisional.js
+          bfe874d28d2f7533a1a2adbb4e7b816587db6807 kyiv-air-alerts-grafana/pages-preview/brand-horizontal-en-dark.svg
+          546a513ae2e859748c1aabd1df9b9d7d167cce77 kyiv-air-alerts-grafana/pages-preview/brand-horizontal-uk-dark.svg
+          4215f1c13a35b96c8bdad7e0d82d7dd5235c097c kyiv-air-alerts-grafana/pages-preview/brand-mark.svg
+          463a423e45b9717a25e5c87f79d0e7ba4a5aa145 kyiv-air-alerts-grafana/pages-preview/chart-share.js
+          27a5d2a2aff705e8a635d2d1144b608365842e69 kyiv-air-alerts-grafana/pages-preview/favicon-32.png
+          4215f1c13a35b96c8bdad7e0d82d7dd5235c097c kyiv-air-alerts-grafana/pages-preview/favicon.svg
+          ea6de3fca8c89c3964e43d27da232291f4342a31 kyiv-air-alerts-grafana/pages-preview/features.json
+          f334c5c7ac71a35536b80d5dca93e8015f45a1f7 kyiv-air-alerts-grafana/pages-preview/styles.css
+          d4af3e0c17bb9203b466d6f5d8c5b3b85cb31b26 kyiv-air-alerts-grafana/pages-preview/weekday-dayparts.json
+          d4aa4d6830b20c952a4f6376bf2f111f9ff43647 kyiv-air-alerts-grafana/pages-preview/weekday-distribution.js
+          9e8a9ce2401917aad9a8636560748de9895cdb3f kyiv-air-alerts-grafana/pages-preview/weekday-ui.js
+          APPROVED_BLOBS
+          echo DEC8_OWNER_GO_EXACT_APPROVED_BLOBS_PASS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify frontend-only production bundle
+        run: |
+          test -s kyiv-air-alerts-grafana/pages-preview/index.html
+          test -s kyiv-air-alerts-grafana/pages-preview/styles.css
+          test -s kyiv-air-alerts-grafana/pages-preview/app.js
+          test -s kyiv-air-alerts-grafana/pages-preview/features.json
+          grep -q 'raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/' kyiv-air-alerts-grafana/pages-preview/app.js
+          grep -q '"attack_events": false' kyiv-air-alerts-grafana/pages-preview/features.json
+          grep -q 'name="robots" content="index,follow,max-snippet:-1"' kyiv-air-alerts-grafana/pages-preview/index.html
+          grep -q 'rel="canonical" href="https://ukraine-air-alerts.netlify.app/"' kyiv-air-alerts-grafana/pages-preview/index.html
+          grep -q 'chart-share.js?v=20261019-share2-1' kyiv-air-alerts-grafana/pages-preview/index.html
+          node --check kyiv-air-alerts-grafana/pages-preview/chart-share.js
+          node --check kyiv-air-alerts-grafana/pages-preview/app.js
+          node --check kyiv-air-alerts-grafana/pages-preview/kpi-range.js
+          node kyiv-air-alerts-grafana/tests/test_chart_share.js
+          node kyiv-air-alerts-grafana/tests/test_calendar_week.js
+          node kyiv-air-alerts-grafana/tests/test_daily28_rollover.js
+          node kyiv-air-alerts-grafana/tests/test_dynamic_city_kpi.js
+          node kyiv-air-alerts-grafana/tests/test_historical_max.js
+          node kyiv-air-alerts-grafana/tests/test_city_period_kpi_sync.js
+          node kyiv-air-alerts-grafana/tests/test_kpi_interval_windows.js
+          node kyiv-air-alerts-grafana/tests/test_all_time_period.js
+          node kyiv-air-alerts-grafana/tests/test_live_history_binding.js
+          python3 kyiv-air-alerts-grafana/tests/test_bilingual_static_seo.py
+          for asset in brand-mark.svg brand-horizontal-uk-dark.svg brand-horizontal-en-dark.svg favicon.svg favicon-32.png; do
+            test -s "kyiv-air-alerts-grafana/pages-preview/$asset"
+          done
+
+      - name: Prepare immutable historical KPI bootstrap (Git-only default)
+        run: |
+          python -m pip install -r kyiv-air-alerts-grafana/requirements.txt
+          python kyiv-air-alerts-grafana/tests/test_monthly_seconds.py
+          python kyiv-air-alerts-grafana/scripts/export_verified_neon_historical_kpi.py \
+            --dashboard kyiv-air-alerts-grafana/data/dashboard_data.json \
+            --output /tmp/neon-verified-historical-daily-kpi.json
+          mv /tmp/neon-verified-historical-daily-kpi.json historical-daily-kpi.json
+          python - <<'PY'
+          import json
+          with open("historical-daily-kpi.json", encoding="utf-8") as f:
+              index = json.load(f)
+          assert index["meta"]["verified_count"] == 23
+          assert index["meta"]["expected_cities"] == 23
+          assert index["cities"]["kyiv"]["status"] == "verified"
+          print("Bootstrap index ready for 23 cities")
+          PY
+
+      - name: Build static frontend
+        run: |
+          python3 -m unittest discover -s tests -p 'test_seo_*archive*.py' -v
+          python3 - <<'PY'
+          import subprocess, tomllib
+          from pathlib import Path
+          config=tomllib.loads(Path("netlify.toml").read_text())["build"]
+          assert config["publish"]=="_site"
+          subprocess.run(["bash","-e","-o","pipefail","-c",config["command"]],check=True)
+          PY
+          cmp kyiv-air-alerts-grafana/pages-preview/googlee4178c8bc4038601.html _site/googlee4178c8bc4038601.html
+          for asset in weekday-distribution.js weekday-ui.js weekday-dayparts.json active-23-provisional.js active-23-chart-overlay.js; do
+            cmp "kyiv-air-alerts-grafana/pages-preview/$asset" "_site/$asset"
+          done
+          test -s _site/en/index.html
+          grep -q 'rel="canonical" href="https://ukraine-air-alerts.netlify.app/en/"' _site/en/index.html
+          grep -q 'hreflang="uk"' _site/index.html
+          grep -q 'hreflang="en"' _site/en/index.html
+          test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 22
+          test -s _site/stats/index.html
+          test -s _site/en/stats/index.html
+          test -s _site/stats/kyiv/2026-10/index.html
+          test -s _site/en/stats/lviv/2026-10/index.html
+          test -s _site/robots.txt
+          test -s _site/sitemap.xml
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          raw=Path("historical-daily-kpi.json").read_bytes()
+          blob=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\x00"+raw).hexdigest()
+          index=json.loads(raw)
+          manifest=json.loads(Path("_site/static-archive-manifest.json").read_text())
+          assert manifest["source_git_blob"]==blob, "SEO_SOURCE_GENERATION_DRIFT"
+          assert manifest["cities"]==23, "SEO_WRONG_CITY_COUNT"
+          assert manifest["verified_full_months"]==index["meta"]["verified_full_metric_months"], "SEO_MONTH_COUNT_DRIFT"
+          assert manifest["month_pages_both_languages"]==2*manifest["verified_full_months"], "SEO_MONTH_PAGE_COUNT"
+          ns="{http://www.sitemaps.org/schemas/sitemap/0.9}"
+          urls=ET.parse("_site/sitemap.xml").findall(".//"+ns+"loc")
+          assert len(urls)==manifest["sitemap_url_count"], "SEO_SITEMAP_COUNT"
+          assert manifest["open_data_pages_both_languages"]==2, "SEO_OPEN_DATA_PAGE_COUNT"
+          assert len(urls)==4+46+manifest["open_data_pages_both_languages"]+manifest["year_pages_both_languages"]+manifest["month_pages_both_languages"], "SEO_ROUTE_COUNT"
+          assert Path("_site/index.html").read_text().count('id="staticStatsFooterLink"')==1
+          assert Path("_site/en/index.html").read_text().count('id="staticStatsFooterLink"')==1
+          print("SEO_PRODUCTION_STATIC_PARITY_PASS",len(urls),manifest["verified_full_months"],blob)
+          PY
+          cmp historical-daily-kpi.json _site/historical-daily-kpi.json
+
+      - name: Combined current generation and browser release gates
+        run: |
+          set -euo pipefail
+          node --test tests/test_kpi_month_tail.cjs tests/test_active23_live_ui.cjs tests/test_active23_daily28_url.cjs tests/test_weekday_distribution.cjs
+          python3 -m unittest discover -s kyiv-air-alerts-grafana/tests -p test_one_shot_locked_netlify_deploy.py -v
+          node tests/kpi_month_tail_snapshot_probe.cjs kyiv-air-alerts-grafana/data/dashboard_data.json kyiv-air-alerts-grafana/data/site_derived.json /tmp/combined-kpi-proof.json
+          python3 -m pip install playwright
+          python3 tests/big_release_browser_qa.py
+      - name: Deploy production to Netlify
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          test -n "$NETLIFY_AUTH_TOKEN"
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0,"kyiv-air-alerts-grafana/scripts")
+          from one_shot_locked_netlify_deploy import verify_published_locked
+          assert verify_published_locked(os.environ["NETLIFY_AUTH_TOKEN"],"6b02d5edba0ff97b80b83052"), "PREVIOUS_LOCKED_DEPLOY_CHANGED_NO_RELEASE"
+          PY
+          python3 kyiv-air-alerts-grafana/scripts/one_shot_locked_netlify_deploy.py
+
+      - name: Lock exact new Netlify deploy without opening auto publishing
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, re, urllib.request
+          from pathlib import Path
+          site = "b5aafc46-7468-4070-baf1-db80a4d30501"
+          meta = json.loads(Path("netlify-production-deploy.json").read_text())
+          deploy_id = meta.get("deploy_id") or meta.get("id")
+          assert isinstance(deploy_id, str) and re.fullmatch(r"[a-zA-Z0-9-]{12,80}", deploy_id), "BAD_DEPLOY_ID"
+          token = os.environ["NETLIFY_AUTH_TOKEN"]
+          headers = {"Authorization": "Bearer " + token, "Accept": "application/json"}
+          def api(url, method="GET"):
+              request = urllib.request.Request("https://api.netlify.com/api/v1" + url,
+                                               headers=headers, method=method)
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  return json.load(response)
+          d = api("/deploys/" + deploy_id)
+          assert d["site_id"] == site and d["state"] == "ready", "DEPLOY_NOT_READY_OR_NOT_SITE"
+          # The one-shot publisher already relocked this exact new deploy;
+          # verify read-only rather than opening any additional lock transition.
+          locked = api("/deploys/" + deploy_id)
+          assert locked["id"] == deploy_id and locked["site_id"] == site and locked.get("locked") is True, "LOCK_WRONG_DEPLOY"
+          import time
+          for attempt in range(30):
+              current = api("/sites/" + site)
+              on_site = current.get("published_deploy") or {}
+              live = api("/deploys/" + deploy_id)
+              if on_site.get("id") == deploy_id and live.get("locked") is True:
+                  print("EXACT_BILINGUAL_NETLIFY_PUBLISHED_AND_LOCKED", deploy_id)
+                  break
+              time.sleep(2)
+          else:
+              raise AssertionError("NEW_DEPLOY_NOT_PUBLISHED_AND_LOCKED")
+          PY
+
+      - name: Verify production HTTP KPI assets after publication
+        run: |
+          set -euo pipefail
+          SITE="https://ukraine-air-alerts.netlify.app"
+          for asset in kpi-range.js historical-daily-kpi.json app.js weekday-distribution.js weekday-ui.js weekday-dayparts.json active-23-provisional.js active-23-chart-overlay.js googlee4178c8bc4038601.html; do
+            curl --fail --show-error --silent --location --retry 10 --retry-delay 3 \
+              --retry-all-errors "$SITE/$asset?v=20261208-dec8-combined" -o "/tmp/production-$asset"
+          done
+          cmp kyiv-air-alerts-grafana/pages-preview/kpi-range.js /tmp/production-kpi-range.js
+          cmp kyiv-air-alerts-grafana/pages-preview/app.js /tmp/production-app.js
+          for asset in weekday-distribution.js weekday-ui.js weekday-dayparts.json active-23-provisional.js active-23-chart-overlay.js googlee4178c8bc4038601.html; do
+            cmp "_site/$asset" "/tmp/production-$asset"
+          done
+          for asset in sitemap.xml static-archive-manifest.json stats/air-alerts-monthly.csv stats/air-alerts-daily.csv; do
+            curl --fail --show-error --silent --location --retry 4 "$SITE/$asset" -o /tmp/served-archive-asset
+            cmp "_site/$asset" /tmp/served-archive-asset
+          done
+          cmp historical-daily-kpi.json /tmp/production-historical-daily-kpi.json
+          python - <<'PY'
+          import json
+          with open("/tmp/production-historical-daily-kpi.json", encoding="utf-8") as f:
+              h=json.load(f)
+          assert h["meta"]["verified_count"] == 23, h["meta"]
+          assert len(h["cities"]) == 23
+          assert all(row["status"]=="verified" for row in h["cities"].values())
+          print("PASS: served production KPI JS and historical index, HTTP 200, 23/23 cities")
+          PY
+
+      - name: Verify both published Ukrainian and English static entrypoints
+        run: |
+          set -euo pipefail
+          SITE="https://ukraine-air-alerts.netlify.app"
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 2 "$SITE/" -o /tmp/served-uk.html
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 2 "$SITE/en/" -o /tmp/served-en.html
+          grep -q 'hreflang="uk"' /tmp/served-uk.html
+          grep -q 'hreflang="en"' /tmp/served-uk.html
+          grep -q 'rel="canonical" href="https://ukraine-air-alerts.netlify.app/en/"' /tmp/served-en.html
+          grep -q 'hreflang="uk"' /tmp/served-en.html
+          grep -q 'hreflang="en"' /tmp/served-en.html
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          for locale, expected_path, served_path in (
+              ('uk', '_site/index.html', '/tmp/served-uk.html'),
+              ('en', '_site/en/index.html', '/tmp/served-en.html'),
+          ):
+              expected = Path(expected_path).read_bytes()
+              served = Path(served_path).read_bytes()
+              if served != expected:
+                  prefix, suffix = expected.rsplit(b'</body>', 1)
+                  ending = b'</body>' + suffix
+                  assert served.startswith(prefix) and served.endswith(ending), (
+                      locale + ':HTML_UNEXPECTED_CHANGE')
+                  injected = served[len(prefix):-len(ending)]
+                  # Netlify injects an optional, single real-user-monitoring tag
+                  # before the closing body tag. No other HTML drift is allowed.
+                  assert re.fullmatch(
+                      rb'\s*<script async id="netlify-rum-container" '
+                      rb'src="/\.netlify/scripts/rum"[^>]*></script>\s*',
+                      injected,
+                  ), locale + ':UNKNOWN_HTML_INJECTION'
+              print(locale, 'PUBLISHED_HTML_EXACT_EXCEPT_NETLIFY_RUM_PASS')
+          PY
+
+      - name: Verify all 46 November pages and both open-data pages after publication
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, re, urllib.request, concurrent.futures
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          root=Path("_site")
+          site="https://ukraine-air-alerts.netlify.app"
+          dashboard=json.loads(Path("kyiv-air-alerts-grafana/data/dashboard_data.json").read_text())
+          cities=dashboard["multicity_meta"]["production_city_keys"]
+          assert len(cities)==23
+          def fetch(path):
+              request=urllib.request.Request(site+path+"?v=dec8-combined", headers={"User-Agent":"AirAlertsReleaseQA/1.0","Cache-Control":"no-cache"})
+              with urllib.request.urlopen(request,timeout=30) as resp:
+                  assert resp.status==200,path
+                  return resp.read().decode("utf-8")
+          def check(item):
+              city,lang=item
+              route=("/en" if lang=="en" else "")+"/stats/"+city+"/2026-11/"
+              body=fetch(route)
+              local=(root/route.strip("/")/"index.html").read_text()
+              month=next(m for m in dashboard["cities"][city]["monthly"] if m["month"]=="2026-11")
+              assert month.get("is_partial_period") is not True,city
+              count=re.search(r'data-month-count="(\d+)"',body)
+              secs=re.search(r'data-month-seconds="([\d.]+)"',body)
+              assert count and secs and int(count[1])==month["alerts_started"] and abs(float(secs[1])-month["total_alert_duration_seconds"])<=.01,route
+              assert '<html lang="'+lang+'"' in body and 'href="'+site+route+'"' in body,route
+              assert 'data-month-count="'+count[1]+'"' in local,route
+              return route
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              routes=list(pool.map(check,[(city,lang) for city in cities for lang in ("uk","en")]))
+          assert len(routes)==46
+          for prefix in ("","/en"):
+              html=fetch(prefix+"/stats/open-data/")
+              assert "air-alerts-monthly.csv" in html and "air-alerts-daily.csv" in html
+          print("LIVE_NOVEMBER_46_PAGES_EXACT_MONTH_TOTALS_PASS",len(routes))
+          PY
+      - name: Keep immutable release receipt and proofs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dec8-combined-one-shot-release-proof
+          path: |
+            netlify-production-deploy.json
+            /tmp/combined-kpi-proof.json
+            /tmp/combined-browser-proof/
+            _site/static-archive-manifest.json
+            _site/sitemap.xml
+          if-no-files-found: warn
