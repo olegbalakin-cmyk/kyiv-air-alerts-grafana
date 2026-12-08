@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/site-prod' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && github.event.before == '2de5320ff36cba66e3553e7c42f917c7d35c4a78' && github.event.head_commit.message == 'Publish approved December combined release 2026-12-08 once [skip netlify]' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/site-prod' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && github.event.before == 'f82eaf68c7c76a150ebce26e4803a8c7092c09ba' && github.event.head_commit.message == 'Publish approved December combined release 2026-12-08 after legacy test repair [skip netlify]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "2de5320ff36cba66e3553e7c42f917c7d35c4a78"
+          test "$(git rev-parse HEAD^)" = "f82eaf68c7c76a150ebce26e4803a8c7092c09ba"
           test "$GITHUB_ACTOR" = "olegbalakin-cmyk"
           test "$GITHUB_RUN_ATTEMPT" = 1
           test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = ".github/workflows/dec8-production-once.yml"
@@ -69,6 +69,8 @@ jobs:
           d4af3e0c17bb9203b466d6f5d8c5b3b85cb31b26 kyiv-air-alerts-grafana/pages-preview/weekday-dayparts.json
           d4aa4d6830b20c952a4f6376bf2f111f9ff43647 kyiv-air-alerts-grafana/pages-preview/weekday-distribution.js
           9e8a9ce2401917aad9a8636560748de9895cdb3f kyiv-air-alerts-grafana/pages-preview/weekday-ui.js
+          e8d6b68750a9f6acea9daa90fd55f85bdc8a1554 kyiv-air-alerts-grafana/tests/test_calendar_week.js
+          8e4c5d5eb3a1938e5326ca5cdf6f8e2149672126 kyiv-air-alerts-grafana/tests/test_dynamic_city_kpi.js
           APPROVED_BLOBS
           echo DEC8_OWNER_GO_EXACT_APPROVED_BLOBS_PASS
       - uses: actions/setup-python@v5
