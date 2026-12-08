@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/site-prod' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && github.event.before == 'f82eaf68c7c76a150ebce26e4803a8c7092c09ba' && github.event.head_commit.message == 'Publish approved December combined release 2026-12-08 after legacy test repair [skip netlify]' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/site-prod' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && github.event.before == '89cdd8c0258c4cc574cc91e5f5517b1b9fb36f2d' && github.event.head_commit.message == 'Publish approved December combined release 2026-12-08 after VM test repair [skip netlify]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "f82eaf68c7c76a150ebce26e4803a8c7092c09ba"
+          test "$(git rev-parse HEAD^)" = "89cdd8c0258c4cc574cc91e5f5517b1b9fb36f2d"
           test "$GITHUB_ACTOR" = "olegbalakin-cmyk"
           test "$GITHUB_RUN_ATTEMPT" = 1
           test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = ".github/workflows/dec8-production-once.yml"
@@ -71,6 +71,7 @@ jobs:
           9e8a9ce2401917aad9a8636560748de9895cdb3f kyiv-air-alerts-grafana/pages-preview/weekday-ui.js
           e8d6b68750a9f6acea9daa90fd55f85bdc8a1554 kyiv-air-alerts-grafana/tests/test_calendar_week.js
           8e4c5d5eb3a1938e5326ca5cdf6f8e2149672126 kyiv-air-alerts-grafana/tests/test_dynamic_city_kpi.js
+          1a03c660be106ba75004a7088b0dac0f9e07ad32 kyiv-air-alerts-grafana/tests/test_daily28_rollover.js
           APPROVED_BLOBS
           echo DEC8_OWNER_GO_EXACT_APPROVED_BLOBS_PASS
       - uses: actions/setup-python@v5
@@ -93,16 +94,19 @@ jobs:
           node --check kyiv-air-alerts-grafana/pages-preview/chart-share.js
           node --check kyiv-air-alerts-grafana/pages-preview/app.js
           node --check kyiv-air-alerts-grafana/pages-preview/kpi-range.js
-          node kyiv-air-alerts-grafana/tests/test_chart_share.js
-          node kyiv-air-alerts-grafana/tests/test_calendar_week.js
-          node kyiv-air-alerts-grafana/tests/test_daily28_rollover.js
-          node kyiv-air-alerts-grafana/tests/test_dynamic_city_kpi.js
-          node kyiv-air-alerts-grafana/tests/test_historical_max.js
-          node kyiv-air-alerts-grafana/tests/test_city_period_kpi_sync.js
-          node kyiv-air-alerts-grafana/tests/test_kpi_interval_windows.js
-          node kyiv-air-alerts-grafana/tests/test_all_time_period.js
-          node kyiv-air-alerts-grafana/tests/test_live_history_binding.js
-          python3 kyiv-air-alerts-grafana/tests/test_bilingual_static_seo.py
+          failures=0
+          run_test() { echo "CHECK: $*"; if "$@"; then echo "PASS: $*"; else echo "::error::FAIL: $*"; failures=$((failures+1)); fi; }
+          run_test node kyiv-air-alerts-grafana/tests/test_chart_share.js
+          run_test node kyiv-air-alerts-grafana/tests/test_calendar_week.js
+          run_test node kyiv-air-alerts-grafana/tests/test_daily28_rollover.js
+          run_test node kyiv-air-alerts-grafana/tests/test_dynamic_city_kpi.js
+          run_test node kyiv-air-alerts-grafana/tests/test_historical_max.js
+          run_test node kyiv-air-alerts-grafana/tests/test_city_period_kpi_sync.js
+          run_test node kyiv-air-alerts-grafana/tests/test_kpi_interval_windows.js
+          run_test node kyiv-air-alerts-grafana/tests/test_all_time_period.js
+          run_test node kyiv-air-alerts-grafana/tests/test_live_history_binding.js
+          run_test python3 kyiv-air-alerts-grafana/tests/test_bilingual_static_seo.py
+          test "$failures" -eq 0
           for asset in brand-mark.svg brand-horizontal-uk-dark.svg brand-horizontal-en-dark.svg favicon.svg favicon-32.png; do
             test -s "kyiv-air-alerts-grafana/pages-preview/$asset"
           done
