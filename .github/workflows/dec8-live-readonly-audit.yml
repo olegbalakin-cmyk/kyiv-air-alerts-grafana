@@ -1,0 +1,133 @@
+name: December release live read-only audit (no deploy)
+on:
+  push:
+    branches: [audit/dec8-live-2026-12-08]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ef5053c2f7cc6c8d5b127ec9608fb994c7b69ac
+          persist-credentials: false
+      - name: Rebuild exact published snapshot without deployment
+        run: |
+          set -euo pipefail
+          tmp_dir=$(mktemp -d)
+          python3 kyiv-air-alerts-grafana/scripts/export_verified_neon_historical_kpi.py --dashboard kyiv-air-alerts-grafana/data/dashboard_data.json --output "$tmp_dir/historical-daily-kpi.json"
+          mv "$tmp_dir/historical-daily-kpi.json" historical-daily-kpi.json
+          python3 - <<'PY'
+          import subprocess,tomllib
+          from pathlib import Path
+          config=tomllib.loads(Path("netlify.toml").read_text())["build"]
+          subprocess.run(["bash","-e","-o","pipefail","-c",config["command"]],check=True)
+          PY
+      - name: Compare exact published assets, both entrypoints and 46 November pages
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dec8-audit
+          python3 - <<'PY'
+          import concurrent.futures, difflib, hashlib, json, re, urllib.request
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlparse
+          from xml.etree import ElementTree as ET
+          root=Path("_site")
+          out=Path("/tmp/dec8-audit")
+          site="https://ukraine-air-alerts.netlify.app"
+          dashboard=json.loads(Path("kyiv-air-alerts-grafana/data/dashboard_data.json").read_text())
+          cities=dashboard["multicity_meta"]["production_city_keys"]
+          assert len(cities)==23
+          def get(route):
+              req=urllib.request.Request(site+route+"?v=dec8-audit",headers={"User-Agent":"AirAlertsReleaseQA/1.0","Cache-Control":"no-cache"})
+              with urllib.request.urlopen(req,timeout=30) as resp:
+                  assert resp.status==200,route
+                  return resp.read()
+          class SemanticHTML(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.tokens=[]; self.rum=0; self.skip=False
+              def handle_starttag(self,tag,attrs):
+                  attributes=dict(attrs)
+                  if tag=="script" and attributes.get("id")=="netlify-rum-container":
+                      src=urlparse(attributes.get("src",""))
+                      assert src.path=="/.netlify/scripts/rum" and not src.netloc and not src.scheme,attributes
+                      self.rum+=1; assert self.rum==1
+                      self.skip=True; return
+                  assert not self.skip
+                  self.tokens.append(("start",tag,sorted(attrs)))
+              def handle_endtag(self,tag):
+                  if self.skip:
+                      assert tag=="script"; self.skip=False; return
+                  self.tokens.append(("end",tag))
+              def handle_data(self,data):
+                  if self.skip:
+                      assert not data.strip(); return
+                  if data.strip():
+                      self.tokens.append(("text",data.strip().replace("\r\n","\n")))
+              def handle_decl(self,decl):
+                  self.tokens.append(("decl",decl))
+          def semantic(raw):
+              p=SemanticHTML(); p.feed(raw.decode("utf-8")); p.close()
+              assert not p.skip
+              return p
+          def compare_html(route):
+              local=root/route.strip("/")/"index.html"
+              expected=local.read_bytes()
+              actual=get(route)
+              record={"route":route,"byte_exact":expected==actual,"sha256":hashlib.sha256(actual).hexdigest()}
+              p,q=semantic(expected),semantic(actual)
+              record.update({"semantic_equal":p.tokens==q.tokens,"rum_scripts":q.rum})
+              if p.tokens!=q.tokens:
+                  record["semantic_diff"]=[line[:600] for line in difflib.unified_diff([repr(x) for x in p.tokens],[repr(x) for x in q.tokens],n=1)][:30]
+              if route in ("/","/en/"):
+                  suffix="en" if route.startswith("/en") else "uk"
+                  (out/(suffix+"-live.html")).write_bytes(actual)
+                  (out/(suffix+"-expected.html")).write_bytes(expected)
+                  record["byte_diff"]=[x[:1000] for x in difflib.unified_diff(expected.decode().splitlines(),actual.decode().splitlines(),n=1)][:24]
+              return record,actual.decode("utf-8")
+          assets=["app.js","styles.css","kpi-range.js","weekday-distribution.js","weekday-ui.js","weekday-dayparts.json","active-23-provisional.js","active-23-chart-overlay.js","historical-daily-kpi.json","static-archive-manifest.json","sitemap.xml","robots.txt","stats/air-alerts-monthly.csv","stats/air-alerts-daily.csv","googlee4178c8bc4038601.html"]
+          report={"deployment":"6b17c12162032dc4df20ecc1","assets":{},"pages":[],"errors":[]}
+          for asset in assets:
+              try:
+                  report["assets"][asset]=get("/"+asset)==(root/asset).read_bytes()
+              except Exception as exc:
+                  report["errors"].append([asset,str(exc)[:500]])
+          routes=["/","/en/","/stats/open-data/","/en/stats/open-data/"]
+          for city in cities:
+              routes.extend(["/stats/"+city+"/2026-11/","/en/stats/"+city+"/2026-11/"])
+          def check(route):
+              try:
+                  record,body=compare_html(route)
+                  if "/2026-11/" in route:
+                      city=route.strip("/").split("/")[-2]
+                      m=next(x for x in dashboard["cities"][city]["monthly"] if x["month"]=="2026-11")
+                      n=re.search(r'data-month-count="(\d+)"',body)
+                      sec=re.search(r'data-month-seconds="([\d.]+)"',body)
+                      lang="en" if route.startswith("/en/") else "uk"
+                      record["exact_month"]=bool(n and sec and int(n[1])==m["alerts_started"] and abs(float(sec[1])-m["total_alert_duration_seconds"])<=.01 and not m.get("is_partial_period"))
+                      record["canonical_locale"]='<html lang="'+lang+'"' in body and 'href="'+site+route+'"' in body
+                  elif "open-data" in route:
+                      record["csv_links"]="air-alerts-monthly.csv" in body and "air-alerts-daily.csv" in body
+                  return record
+              except Exception as exc:
+                  return {"route":route,"error":str(exc)[:500]}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              report["pages"]=list(pool.map(check,routes))
+          (out/"report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
+          for p in report["pages"]:
+              if p.get("error") or not p.get("semantic_equal") or p.get("exact_month",True) is False or p.get("canonical_locale",True) is False or p.get("csv_links",True) is False:
+                  print("PAGE_DIFF_OR_FAILURE",json.dumps(p,ensure_ascii=False)[:2400])
+          print("LIVE_AUDIT_COUNTS",json.dumps({"assets_exact":sum(report["assets"].values()),"assets_expected":len(assets),"pages_semantic_equal":sum(p.get("semantic_equal",False) for p in report["pages"]),"pages_expected":len(routes),"november_totals_exact":sum(p.get("exact_month",False) for p in report["pages"]),"rum_pages":sum(bool(p.get("rum_scripts",0)) for p in report["pages"]),"errors":report["errors"]}))
+          assert len(report["assets"])==len(assets) and all(report["assets"].values()) and not report["errors"],"LIVE_ASSET_DRIFT"
+          assert len(report["pages"])==50 and all(p.get("semantic_equal") and p.get("exact_month",True) and p.get("canonical_locale",True) and p.get("csv_links",True) for p in report["pages"]),"LIVE_HTML_OR_MONTH_DRIFT"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dec8-live-readonly-audit
+          path: /tmp/dec8-audit/
+          if-no-files-found: warn
