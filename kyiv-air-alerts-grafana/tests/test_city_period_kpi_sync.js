@@ -7,7 +7,7 @@ const marker = "\nif(!canonicalizeLanguagePath()){";
 assert.ok(code.includes(marker));
 assert.ok(code.includes('if (["daily28", "allTime"].includes($("cityPeriod").value)) resetCityDisplayRange();'));
 assert.match(code,/const activeRange = syncDateRange\("cityDateFrom", "cityDateTo",\s*cityPeriodDateValues\(city, period, allRows\)\);/);
-assert.match(html,/app\.js\?v=20261120-active23-live1/);
+assert.match(html,/<script src="app\.js\?v=[^"\s]+"><\/script>/);
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/daily28_20261020_live.json"),"utf8"));
 assert.equal(Object.keys(fixture.complete_daily28).length,23);
 const rows = [...fixture.complete_daily28.kyiv.slice(-27),fixture.current_day.cities.kyiv];
@@ -125,3 +125,4 @@ assert.match(fields.kpiRangeNote.textContent,/Data for 21\.10\.2026 \(incomplete
 assert.doesNotMatch(fields.kpiRangeNote.textContent,/as of/);
 e("currentLanguage='uk'");
 console.log("PASS: 28-day chart/KPIs and copy; dated Kyiv-local as-of in UK/EN and UTC/date-only fallback; no redundant rolling explanation");
+

@@ -31,7 +31,7 @@ jobs:
           import re
           y=Path(".github/workflows/netlify-production.yml").read_text()
           assert 'schedule:' not in y
-          assert 'test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 15' in y
+          assert 'test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 22' in y
           assert "SEO_SOURCE_GENERATION_DRIFT" in y
           assert 'NETLIFY_AUTH_TOKEN' in y
           assert 'one_shot_locked_netlify_deploy.py' in y
