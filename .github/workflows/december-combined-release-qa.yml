@@ -37,7 +37,10 @@ jobs:
       - name: Build identical release bundle from verified 23-city generation
         run: |
           set -euo pipefail
-          python3 kyiv-air-alerts-grafana/scripts/export_verified_neon_historical_kpi.py --dashboard kyiv-air-alerts-grafana/data/dashboard_data.json --output historical-daily-kpi.json
+          tmp_dir=$(mktemp -d)
+          python3 kyiv-air-alerts-grafana/scripts/export_verified_neon_historical_kpi.py --dashboard kyiv-air-alerts-grafana/data/dashboard_data.json --output "$tmp_dir/historical-daily-kpi.json"
+          mv "$tmp_dir/historical-daily-kpi.json" historical-daily-kpi.json
+          rmdir "$tmp_dir"
           python3 -m unittest discover -s tests -p 'test_seo_*archive*.py' -v
           python3 -m unittest discover -s kyiv-air-alerts-grafana/tests -p test_one_shot_locked_netlify_deploy.py -v
           python3 - <<'PY'
