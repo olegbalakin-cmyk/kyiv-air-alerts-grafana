@@ -1,0 +1,69 @@
+name: Ask Data live interface — offline release-copy and browser proof
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths:
+      - '.github/workflows/ask-data-live-ui-proof.yml'
+      - 'docs/test-previews/ask-live/client.mjs'
+      - 'docs/test-previews/ask-live/patch-ui.py'
+      - 'docs/test-previews/ask-live/release_gate.py'
+      - 'docs/test-previews/ask-live/browser-live.mjs'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recover exact current Pages snapshot for local testing only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16815310510/zip' > "$RUNNER_TEMP/old.zip"
+          echo '9f55d45f5cc601a16b0124084dac5e3cf34858012729082c7beac6f925be2483  '"$RUNNER_TEMP/old.zip" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/http/kyiv-air-alerts-grafana"
+          python3 - "$RUNNER_TEMP/old.zip" "$RUNNER_TEMP/http/kyiv-air-alerts-grafana" <<'PY'
+          import sys,tarfile,zipfile,io
+          from pathlib import Path
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              files=[n for n in z.namelist() if n.endswith(".tar")]
+              assert len(files)==1
+              with tarfile.open(fileobj=io.BytesIO(z.read(files[0]))) as t:
+                  for m in t.getmembers():
+                      p=(Path(sys.argv[2])/m.name).resolve()
+                      assert p.is_relative_to(Path(sys.argv[2]).resolve())
+                      if m.isdir():p.mkdir(parents=True,exist_ok=True);continue
+                      assert m.isfile()
+                      p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(t.extractfile(m).read())
+          PY
+      - name: Apply live UI copy and verify release gate
+        run: |
+          set -euo pipefail
+          printf '%s\n' '{"mode":"live","origin":"http://127.0.0.1:8123","endpoint":"https://ask-data-local-test.workers.dev/interpret","siteKey":"0xLOCALMOCKTESTKEY123456789","dataUrl":"data.json"}' > "$RUNNER_TEMP/mock-config.json"
+          python3 'docs/test-previews/ask-live/patch-ui.py' "$RUNNER_TEMP/http/kyiv-air-alerts-grafana/review-ask-2026-12-14" "$RUNNER_TEMP/mock-config.json"
+          node --check "$RUNNER_TEMP/http/kyiv-air-alerts-grafana/review-ask-2026-12-14/ask-inline.mjs"
+          # The production gate must reject the local-mock configuration.
+          if python3 'docs/test-previews/ask-live/release_gate.py' "$RUNNER_TEMP/http/kyiv-air-alerts-grafana/review-ask-2026-12-14" --production; then exit 1; fi
+          echo ASK_PRODUCTION_GATE_REJECTS_PREVIEW
+      - name: Browser proof with local mocks, no network to AI
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          if command -v google-chrome >/dev/null 2>&1; then export PREVIEW_CHROME_PATH="$(command -v google-chrome)"; else timeout 120s "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install chromium; fi
+          cp 'docs/test-previews/ask-live/browser-live.mjs' "$RUNNER_TEMP/tools/browser-live.mjs"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/http" > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/tools/browser-live.mjs" http://127.0.0.1:8123/kyiv-air-alerts-grafana/ "$RUNNER_TEMP/proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-live-ui-browser-proof
+          path: ${{ runner.temp }}/proof/
+          retention-days: 30
