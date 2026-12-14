@@ -1,0 +1,106 @@
+name: Ask Data protected live preview (GitHub Pages only)
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths:
+      - '.github/workflows/pages-ask-protected-live-20261215.yml'
+      - 'docs/test-previews/ask-live/publish-preview.py'
+      - 'docs/test-previews/ask-live/preserve-pages.py'
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Publish protected Ask Data preview')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch exact current Pages snapshot and immutable proofs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16815310510/zip' > "$RUNNER_TEMP/prior-pages.zip"
+          echo '9f55d45f5cc601a16b0124084dac5e3cf34858012729082c7beac6f925be2483  '"$RUNNER_TEMP/prior-pages.zip" | sha256sum -c
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16813783235/zip' > "$RUNNER_TEMP/runtime.zip"
+          echo 'adcf750c08833070c876febc052ad62a4e75f755763aea064968d36684fa2033  '"$RUNNER_TEMP/runtime.zip" | sha256sum -c
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16813438817/zip' > "$RUNNER_TEMP/ui.zip"
+          echo '0e60d302570843f0e1b782c86cc036c96c4bbbcca2640734256b88822141c618  '"$RUNNER_TEMP/ui.zip" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/ui"
+          for file in config.json configuration-proof.json browser-route-proof.json; do unzip -p "$RUNNER_TEMP/runtime.zip" "$file" > "$RUNNER_TEMP/runtime/$file"; done
+          unzip -p "$RUNNER_TEMP/ui.zip" proof.json > "$RUNNER_TEMP/ui/proof.json"
+      - name: Preserve all current Pages files and bind verified real runtime
+        run: |
+          set -euo pipefail
+          python3 'docs/test-previews/ask-live/preserve-pages.py' "$RUNNER_TEMP/prior-pages.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json"
+          python3 'docs/test-previews/ask-live/publish-preview.py' "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json" "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/ui" "$RUNNER_TEMP/publish-proof"
+          node --check "$RUNNER_TEMP/pages/review-ask-2026-12-14/ask-inline.mjs"
+      - name: Recheck integrated UI on actual Chromium (local mocks only)
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          if command -v google-chrome >/dev/null 2>&1; then export PREVIEW_CHROME_PATH="$(command -v google-chrome)"; else timeout 120s "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install chromium; fi
+          cp 'docs/test-previews/ask-live/browser-live.mjs' "$RUNNER_TEMP/tools/browser-live.mjs"
+          mkdir -p "$RUNNER_TEMP/http"
+          ln -s "$RUNNER_TEMP/pages" "$RUNNER_TEMP/http/kyiv-air-alerts-grafana"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/http" > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/tools/browser-live.mjs" http://127.0.0.1:8123/kyiv-air-alerts-grafana/ "$RUNNER_TEMP/publish-proof/browser"
+          python3 'docs/test-previews/ask-live/release_gate.py' "$RUNNER_TEMP/pages/review-ask-2026-12-14"
+          (cd "$RUNNER_TEMP/pages"; sha256sum -c "$RUNNER_TEMP/publish-proof/changed-sha256.txt")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ask-protected-pages-proof
+          path: ${{ runner.temp }}/publish-proof/
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+          retention-days: 30
+  deploy:
+    needs: build
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Publish protected Ask Data preview')
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}review-ask-2026-12-14/
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - uses: actions/download-artifact@v4
+        with:
+          name: ask-protected-pages-proof
+          path: ${{ runner.temp }}/proof
+      - name: Verify published live UI and unchanged routes
+        run: |
+          set -euo pipefail
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          while read -r hash file; do
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --max-time 25 "$base$file?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live-file" && printf '%s  %s\n' "$hash" "$RUNNER_TEMP/live-file" | sha256sum -c -; then break; fi
+              test "$attempt" -lt 5
+              sleep 2
+            done
+            echo "ASK_PROTECTED_LIVE_BYTE_PASS $file"
+          done < "$RUNNER_TEMP/proof/changed-sha256.txt"
+          for route in review-ask-2026-12-14/ review-ask-2026-12-14/en/; do
+            curl -fsSL --max-time 25 "$base$route?v=$GITHUB_SHA" -o "$RUNNER_TEMP/page.html"
+            grep -q 'id="askInlineChallenge"' "$RUNNER_TEMP/page.html"
+            grep -q 'id="askInlinePrivacy"' "$RUNNER_TEMP/page.html"
+            grep -q 'name="robots" content="noindex,nofollow"' "$RUNNER_TEMP/page.html"
+            ! grep -qiE 'AI not connected|без підключення ШІ|verified examples' "$RUNNER_TEMP/page.html"
+            echo "ASK_PROTECTED_PAGES_HTTP_PASS $base$route"
+          done
+          for route in ask/ en/ask/ review-2026-12-04/ air-alerts-duration-test.html; do curl -fsSL --retry 3 --max-time 25 "$base$route" -o /dev/null; done
