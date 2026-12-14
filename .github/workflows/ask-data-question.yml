@@ -26,7 +26,7 @@ jobs:
       - name: Checkout exact tested research code
         uses: actions/checkout@v4
         with:
-          ref: '4b1500d86594dfaabb4e2fda19b373720e2379f1'
+          ref: 'cd6706783b7258f4c573a103aa15aca62ba6e36a'
           persist-credentials: false
           path: research-code
           sparse-checkout: research/ask-data-mvp
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           source_path=kyiv-air-alerts-grafana/data/dashboard_data.json
-          test "$(git -C research-code rev-parse HEAD)" = '4b1500d86594dfaabb4e2fda19b373720e2379f1'
+          test "$(git -C research-code rev-parse HEAD)" = 'cd6706783b7258f4c573a103aa15aca62ba6e36a'
           test "$(git -C source-data hash-object "$source_path")" = "$(git -C source-data rev-parse "HEAD:$source_path")"
           echo "ASK_SOURCE_SHA=$(git -C source-data rev-parse HEAD)" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/ask-answer"
