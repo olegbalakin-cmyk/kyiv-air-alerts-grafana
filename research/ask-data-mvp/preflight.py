@@ -8,6 +8,10 @@ import urllib.error
 
 token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
 account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+print("API_TOKEN_PRESENT:", "YES" if token.strip() else "NO")
+print("ACCOUNT_ID_PRESENT:", "YES" if account.strip() else "NO")
+print("ACCOUNT_ID_HEX32_AFTER_TRIM:", "YES" if re.fullmatch(r"[a-fA-F0-9]{32}", account.strip()) else "NO")
+token, account = token.strip(), account.strip()
 if not token or not re.fullmatch(r"[a-fA-F0-9]{32}", account):
     print("CLOUDFLARE_CREDENTIALS_MISSING_OR_ACCOUNT_ID_INVALID")
     sys.exit(1)
