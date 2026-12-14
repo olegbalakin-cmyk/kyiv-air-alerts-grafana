@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {chromium} from 'playwright';
+const [base,out]=process.argv.slice(2);let checks=0;const results=[],errors=[];const ok=(v,m)=>{assert.ok(v,m);checks++},eq=(a,b)=>{assert.equal(a,b);checks++};
+const browser=await chromium.launch({headless:true});fs.mkdirSync(out,{recursive:true});
+try{for(const [width,height,tag] of [[1440,1000,'desktop'],[390,844,'mobile']]){const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
+page.on('pageerror',e=>errors.push(String(e)));await page.addInitScript(()=>localStorage.setItem('air-alerts-intro-tour-v6','1'));
+await page.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
+for(const lang of ['uk','en']){const uk=lang==='uk';await page.goto(base+'review-ask-2026-12-14/'+(uk?'':'en/'));await page.waitForFunction(()=>document.querySelector('#kpiAlerts')?.textContent.trim()!=='—'&&document.querySelector('#citySelect')?.options.length===23&&!!window.Chart?.getChart(document.getElementById('cityIntensityChart')),{},{timeout:20000});
+eq(await page.locator('html').getAttribute('lang'),lang);eq(await page.locator('#askInline').count(),1);ok(await page.locator('#askInline').isVisible());
+eq(await page.locator('#askInline .ask-example').count(),2);eq(await page.locator('#askInlineResult').isVisible(),false);eq(await page.locator('#manualPanel,#calculate,#askDataLink').count(),0);
+ok(await page.locator('#askInline').evaluate(e=>e.nextElementSibling?.classList.contains('controls-panel')),'inline immediately before chart controls');
+ok((await page.locator('#askInline').boundingBox()).height<(width>620?200:330),'compact initial panel');
+ok(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),'no horizontal overflow');
+ok(await page.evaluate(()=>!!window.Chart?.getChart(document.getElementById('cityIntensityChart'))),'real chart remains rendered');
+await page.screenshot({path:path.join(out,tag+'-'+lang+'-initial.png')});
+const selected=await page.locator('#citySelect').inputValue(),kpi=await page.locator('#kpiAlerts').innerText();
+await page.locator('#askInline .ask-example').first().click();await page.locator('#askInlineResult').waitFor({state:'visible'});ok((await page.locator('#askInlineAnswer').innerText()).includes(uk?'224 повітряні тривоги':'Odesa'),'correct actual data');ok((await page.locator('#askInlineSource').innerText()).includes(uk?'14 грудня 2026 року':'14 December 2026'));
+eq(await page.locator('#citySelect').inputValue(),selected);eq(await page.locator('#kpiAlerts').innerText(),kpi);ok(await page.evaluate(()=>!!window.Chart?.getChart(document.getElementById('cityIntensityChart'))));
+await page.locator('#askInline').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,tag+'-'+lang+'-answer.png')});
+await page.locator('#askInlineQuestion').fill('new unsupported example');await page.locator('#askInlineSubmit').click();await page.waitForFunction(()=>document.querySelector('#askInlineStatus').textContent.includes(document.documentElement.lang==='uk'?'перевірені приклади':'verified examples'));eq(await page.locator('#askInlineResult').isVisible(),false);
+await page.locator('#askInline .ask-example').nth(1).click();await page.locator('#askInlineResult').waitFor({state:'visible'});ok((await page.locator('#askInlineAnswer').innerText()).length>25);await page.locator('#askInline details summary').click();ok(await page.locator('#askInline details p').isVisible());
+await page.locator(uk?'#langEn':'#langUk').click();await page.waitForURL(base+'review-ask-2026-12-14/'+(uk?'en/':'')+'**');eq(await page.locator('html').getAttribute('lang'),uk?'en':'uk');results.push({viewport:tag,language:lang,status:'PASS'});
+}await page.close()}assert.deepEqual(errors,[]);checks++;fs.writeFileSync(path.join(out,'proof.json'),JSON.stringify({status:'PASS',checks,source:'32db3eacac791c0dff3ad53170b613552e45dda3',modelCalls:0,results},null,2));console.log('ASK_INLINE_BROWSER_PASS '+checks);
+}finally{await browser.close()}

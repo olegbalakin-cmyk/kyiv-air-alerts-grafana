@@ -1,0 +1,110 @@
+name: Ask data inline dashboard review (GitHub Pages only)
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths:
+      - '.github/workflows/pages-ask-inline-20261214.yml'
+      - 'docs/test-previews/ask-inline/**'
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Publish inline Ask Data review')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '32db3eacac791c0dff3ad53170b613552e45dda3'
+          path: production-reference
+          persist-credentials: false
+          sparse-checkout: |
+            netlify.toml
+            historical-daily-kpi.json
+            kyiv-air-alerts-grafana/pages-preview
+            kyiv-air-alerts-grafana/scripts
+            kyiv-air-alerts-grafana/data/dashboard_data.json
+            kyiv-air-alerts-grafana/data/site_derived.json
+            kyiv-air-alerts-grafana/data/active23_source_capture.json
+            kyiv-air-alerts-grafana/data/kyiv_threat_mix.json
+      - uses: actions/checkout@v4
+        with:
+          ref: 'eb2030617334bbf6ed55566936d84a9d99f20a68'
+          path: ask-core-reference
+          persist-credentials: false
+          sparse-checkout: research/ask-data-mvp
+      - name: Fetch verified model proof and exact existing Pages bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16796623751/zip' > "$RUNNER_TEMP/model-proof.zip"
+          echo 'ddbaa5a0cce45a5fa7850cb601c48021a6896ef76ce197b0db185e57833048b7  '"$RUNNER_TEMP/model-proof.zip" | sha256sum -c
+          unzip -p "$RUNNER_TEMP/model-proof.zip" model-proof.json > "$RUNNER_TEMP/model-proof.json"
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16807457332/zip' > "$RUNNER_TEMP/prior-pages.zip"
+          echo '9034647c048fd3b764d27804afec1cea3d4c116c9034a922a9098479a6592f27  '"$RUNNER_TEMP/prior-pages.zip" | sha256sum -c
+          cp ask-core-reference/research/ask-data-mvp/core.mjs 'docs/test-previews/ask-inline/ask-inline-core.mjs'
+      - name: Preserve all existing Pages routes, fail on drift
+        run: python3 'docs/test-previews/ask-inline/preserve.py' "$RUNNER_TEMP/prior-pages.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json"
+      - name: Build full real dashboard with inline panel
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/preview-tools" --no-package-lock --no-audit --no-fund chart.js@4.4.7 playwright@1.58.2
+          python3 'docs/test-previews/ask-inline/build.py' production-reference 'docs/test-previews/ask-inline/' "$RUNNER_TEMP/preview-tools" "$RUNNER_TEMP/model-proof.json" "$RUNNER_TEMP/pages/review-ask-2026-12-14"
+      - name: Test full dashboard and inline panel in actual Chromium
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/preview-tools/node_modules/.bin/playwright" install chromium --with-deps
+          cp 'docs/test-previews/ask-inline/browser.mjs' "$RUNNER_TEMP/preview-tools/browser.mjs"
+          mkdir -p "$RUNNER_TEMP/http"
+          ln -s "$RUNNER_TEMP/pages" "$RUNNER_TEMP/http/kyiv-air-alerts-grafana"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/http" > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/preview-tools/browser.mjs" http://127.0.0.1:8123/kyiv-air-alerts-grafana/ "$RUNNER_TEMP/inline-proof"
+          python3 -c 'import json,hashlib,sys; from pathlib import Path; p=json.load(open(sys.argv[1])); root=Path(sys.argv[2]); assert all(hashlib.sha256((root/f).read_bytes()).hexdigest()==h for f,h in p["files"].items()); print("ALL_PREVIOUS_PAGES_BYTES_UNCHANGED",len(p["files"]))' "$RUNNER_TEMP/preservation.json" "$RUNNER_TEMP/pages"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-inline-browser-proof
+          path: |
+            ${{ runner.temp }}/inline-proof/
+            ${{ runner.temp }}/preservation.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+          retention-days: 30
+  deploy:
+    needs: build
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Publish inline Ask Data review')
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}review-ask-2026-12-14/
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Verify the two served dashboard routes and previous pages
+        run: |
+          set -euo pipefail
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          for route in review-ask-2026-12-14/ review-ask-2026-12-14/en/; do
+            curl -fsSL --retry 5 --retry-delay 3 --max-time 25 "$base$route" -o "$RUNNER_TEMP/page.html"
+            grep -q 'id="askInline"' "$RUNNER_TEMP/page.html"
+            grep -q 'id="citySelect"' "$RUNNER_TEMP/page.html"
+            grep -q 'id="cityIntensityChart"' "$RUNNER_TEMP/page.html"
+            grep -q 'name="robots" content="noindex,nofollow"' "$RUNNER_TEMP/page.html"
+            echo "ASK_INLINE_HTTP_PASS $base$route"
+          done
+          for route in ask/ en/ask/ review-2026-12-04/ air-alerts-duration-test.html; do curl -fsSL --retry 3 --max-time 25 "$base$route" -o /dev/null; done
