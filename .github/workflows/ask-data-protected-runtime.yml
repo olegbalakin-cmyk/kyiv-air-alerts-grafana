@@ -1,0 +1,49 @@
+name: Ask Data protected runtime — isolated Cloudflare preview
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths:
+      - '.github/workflows/ask-data-protected-runtime.yml'
+      - 'docs/test-previews/ask-live/worker.mjs'
+      - 'docs/test-previews/ask-live/worker.test.mjs'
+      - 'docs/test-previews/ask-live/provision.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ask-data-protected-runtime
+  cancel-in-progress: false
+jobs:
+  provision:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.ref == 'refs/heads/multicity-wip-2026-09-16' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Prepare protected Ask Data runtime')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'eb2030617334bbf6ed55566936d84a9d99f20a68'
+          path: verified-core
+          persist-credentials: false
+          sparse-checkout: research/ask-data-mvp
+      - name: Test protected Worker with mocked verification and inference
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ask-worker"
+          cp verified-core/research/ask-data-mvp/{core,calendar,interpreter}.mjs "$RUNNER_TEMP/ask-worker/"
+          cp 'docs/test-previews/ask-live/worker.mjs' 'docs/test-previews/ask-live/worker.test.mjs' "$RUNNER_TEMP/ask-worker/"
+          node "$RUNNER_TEMP/ask-worker/worker.test.mjs"
+      - name: Create isolated Worker and real Turnstile with existing owner credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          python3 'docs/test-previews/ask-live/provision.py' "$RUNNER_TEMP/ask-worker" "$RUNNER_TEMP/ask-runtime-proof"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ask-protected-runtime-public-config
+          path: ${{ runner.temp }}/ask-runtime-proof/
+          retention-days: 30

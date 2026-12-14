@@ -1,0 +1,7 @@
+# Protected Ask Data runtime — preview only
+
+Owner accepted the below-KPI layout and bilingual tutorial, and explicitly requested removal of every disconnected-AI/testing-only message before deployment. Worker code uses the verified Gemma interpreter, one call, server-side Turnstile, 500-character limit, bounded JSON, exact origin, verified hostname/action, approximate 3/min/IP. No AI retries, no private data beyond the user's question, no direct Neon, no billing changes or Netlify deployment.
+
+Only the isolated `air-alerts-ask-data-preview` Worker and one managed widget for GitHub Pages may be created. Preserve any existing account subdomain; initialize an unused one only if the account explicitly has none. Current Free tier previously confirmed by owner; do not upgrade. Automated tests use mocks only; the deployed endpoint must reject invalid tokens. A real user's successful challenge and fresh unseen question is a distinct release gate.
+
+Production gate: all UA/EN Ask Data strings and tutorial must be free of test/disconnected-AI notices, snapshot/fixture markers and dummy keys. Keep the actual limitations (historical completed days, coverage, personal-data warning, source timestamp, understandable errors). No production route until owner approves successful real-question test and final release. Source calculations must use validated current Git release, not saved examples. Do not copy the Pages preview banner or freeze its December data into production.
