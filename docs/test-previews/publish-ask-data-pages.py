@@ -109,7 +109,34 @@ if duration is not None:
 review=get("review-2026-12-04/index.html")
 if review is not None:
  old_review=root/"review-2026-12-04/index.html"
+ if not old_review.is_file():
+  # Reconstruct the frozen review using its exact accepted control/candidate revisions.
+  # Verify the original independently recorded published hashes against both the
+  # reconstructed bytes and the currently served review before preserving it.
+  review_bundle=Path(sys.argv[4])
+  expected=Path(sys.argv[5])
+  assert review_bundle.is_dir() and expected.is_file()
+  rows=[]
+  for line in expected.read_text().splitlines():
+   parts=line.split(maxsplit=1)
+   if len(parts)!=2:continue
+   digest,rel=parts[0],parts[1].strip().lstrip("*")
+   if not rel.startswith("review-2026-12-04/"):continue
+   assert re.fullmatch(r"[a-f0-9]{64}",digest)
+   relative=rel.removeprefix("review-2026-12-04/")
+   f=(review_bundle/relative).resolve()
+   assert f.is_relative_to(review_bundle.resolve()) and f.is_file()
+   actual=hashlib.sha256(f.read_bytes()).hexdigest()
+   assert actual==digest,"Frozen review reconstruction differs: "+rel
+   live=review if relative=="index.html" else get(rel)
+   assert live is not None and hashlib.sha256(live).hexdigest()==digest,"Currently published review differs: "+rel
+   rows.append(rel)
+  assert len(rows)>=9,"Insufficient original review witnesses"
+  shutil.copytree(review_bundle,root/"review-2026-12-04")
+  print("DECEMBER_REVIEW_RECONSTRUCTED",len(rows),"independent live/hash witnesses")
  assert old_review.is_file() and old_review.read_bytes()==review,"Existing December review was not recovered in full; stop without deployment"
+ for f in (root/"review-2026-12-04").rglob("*"):
+  if f.is_file():preserved[str(f.relative_to(root))]=hashlib.sha256(f.read_bytes()).hexdigest()
  print("DECEMBER_REVIEW_PRESERVED")
 else:
  print("DECEMBER_REVIEW_NOT_CURRENTLY_SERVED")

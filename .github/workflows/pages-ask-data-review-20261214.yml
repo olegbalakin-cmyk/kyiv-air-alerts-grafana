@@ -18,7 +18,7 @@ jobs:
   build:
     if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/multicity-wip-2026-09-16' && github.event_name == 'push' && github.run_attempt == 1 && github.actor == 'olegbalakin-cmyk' && startsWith(github.event.head_commit.message, 'Publish approved Ask Data Pages review 2026-12-14')
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,10 +35,35 @@ jobs:
           set -euo pipefail
           gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16806496311/zip' > "$RUNNER_TEMP/ask-design.zip"
           echo 'da7ed532d23d7785d5b4105edf1970f827fd756fe84ec4dfc0c9eff7c8fd4e7c  '"$RUNNER_TEMP/ask-design.zip" | sha256sum -c
+      - name: Checkout exact December 4 review control
+        uses: actions/checkout@v4
+        with:
+          ref: '419ddaab21698c91d33709d23f7bbb93ac2319f9'
+          path: december-control
+          persist-credentials: false
+      - name: Checkout exact December 4 review source
+        uses: actions/checkout@v4
+        with:
+          ref: 'f3f19f38d82a49a3f884db7964b71007ce11ae5d'
+          path: december-candidate
+          persist-credentials: false
+      - name: Recover frozen previous review from accepted immutable recipe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/15823829542/zip' > "$RUNNER_TEMP/december-proof.zip"
+          echo 'aa91f0d8c00f070dea6338b86fa070358235e61e6b15896d2cab5b969d4a79c0  '"$RUNNER_TEMP/december-proof.zip" | sha256sum -c
+          unzip -p "$RUNNER_TEMP/december-proof.zip" expected-published-sha256.txt > "$RUNNER_TEMP/december-expected.txt"
+          test -s "$RUNNER_TEMP/december-expected.txt"
+          npm install --prefix "$RUNNER_TEMP/december-tools" --no-package-lock --no-audit --no-fund chart.js@4.4.7
+          control="$GITHUB_WORKSPACE/december-control"
+          cd "$GITHUB_WORKSPACE/december-candidate"
+          python3 "$control/docs/test-previews/build_combined_review.py" "$control" "$RUNNER_TEMP/december-review" "$RUNNER_TEMP/december-tools" "$RUNNER_TEMP/december-build-proof"
       - name: Preserve prior Pages preview and add tested bilingual routes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 docs/test-previews/publish-ask-data-pages.py "$RUNNER_TEMP/pages" "$RUNNER_TEMP/ask-design.zip" "$RUNNER_TEMP/pages-receipt.json"
+        run: python3 docs/test-previews/publish-ask-data-pages.py "$RUNNER_TEMP/pages" "$RUNNER_TEMP/ask-design.zip" "$RUNNER_TEMP/pages-receipt.json" "$RUNNER_TEMP/december-review" "$RUNNER_TEMP/december-expected.txt"
       - name: Configure existing Pages without changing source
         uses: actions/configure-pages@v5
       - uses: actions/upload-artifact@v4
