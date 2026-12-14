@@ -549,5 +549,104 @@
       "op": "unsupported"
     },
     "holdout": true
+  },
+  {
+    "id": 53,
+    "question": "Скільки часу під тривогою було в Рівному минулого місяця?",
+    "expected": {
+      "op": "total",
+      "city": "rivne",
+      "metric": "seconds",
+      "from": "2026-11-01",
+      "to": "2026-11-30"
+    },
+    "holdout": true
+  },
+  {
+    "id": 54,
+    "question": "Number of alert starts in Ternopil last month?",
+    "expected": {
+      "op": "total",
+      "city": "ternopil",
+      "metric": "count",
+      "from": "2026-11-01",
+      "to": "2026-11-30"
+    },
+    "holdout": true
+  },
+  {
+    "id": 55,
+    "question": "How much time was Kyiv under alert last week?",
+    "expected": {
+      "op": "total",
+      "city": "kyiv",
+      "metric": "seconds",
+      "from": "2026-12-07",
+      "to": "2026-12-13"
+    },
+    "holdout": true
+  },
+  {
+    "id": 56,
+    "question": "Скільки тривог почалося в Чернівцях минулого тижня?",
+    "expected": {
+      "op": "total",
+      "city": "chernivtsi",
+      "metric": "count",
+      "from": "2026-12-07",
+      "to": "2026-12-13"
+    },
+    "holdout": true
+  },
+  {
+    "id": 57,
+    "question": "Hours under alert in Kharkiv this month, through yesterday?",
+    "expected": {
+      "op": "total",
+      "city": "kharkiv",
+      "metric": "seconds",
+      "from": "2026-12-01",
+      "to": "2026-12-13"
+    },
+    "holdout": true
+  },
+  {
+    "id": 58,
+    "question": "How many alerts started in Kyiv last year?",
+    "expected": {
+      "op": "total",
+      "city": "kyiv",
+      "metric": "count",
+      "from": "2025-01-01",
+      "to": "2025-12-31"
+    },
+    "holdout": true
+  },
+  {
+    "id": 59,
+    "question": "Порівняй час під тривогою в Одесі та у Львові минулого місяця.",
+    "expected": {
+      "op": "compare",
+      "city": "odesa",
+      "metric": "seconds",
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "other_city": "lviv",
+      "other_from": "2026-11-01",
+      "other_to": "2026-11-30"
+    },
+    "holdout": true
+  },
+  {
+    "id": 60,
+    "question": "Time under alert in Sevastopol yesterday?",
+    "expected": {
+      "op": "total",
+      "city": "sevastopol",
+      "metric": "seconds",
+      "from": "2026-12-13",
+      "to": "2026-12-13"
+    },
+    "holdout": true
   }
 ]

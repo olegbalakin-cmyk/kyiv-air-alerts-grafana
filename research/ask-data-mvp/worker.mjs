@@ -1,4 +1,5 @@
 import { MODEL, modelInput, parseModelOutput } from './interpreter.mjs';
+import {kyivDate} from './core.mjs';
 export default {async fetch(request,env){
  const origin=request.headers.get('Origin'), allowed=env.ALLOWED_ORIGIN;
  const headers={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
@@ -17,7 +18,8 @@ export default {async fetch(request,env){
   const check=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:env.TURNSTILE_SECRET,response:b.token,remoteip:ip})});
   if(!check.ok)return reply({error:'challenge'},403);
   const verified=await check.json();if(!verified.success||verified.hostname!==env.TURNSTILE_HOSTNAME||verified.action!=='ask_data')return reply({error:'challenge'},403);
-  const output=await env.AI.run(MODEL,modelInput(b.question));
-  const plan=parseModelOutput(output);return reply({plan});
+  const asOf=kyivDate(Date.now());
+  const output=await env.AI.run(MODEL,modelInput(b.question,asOf));
+  const plan=parseModelOutput(output,b.question,asOf);return reply({plan});
  }catch(e){return reply({error:'unavailable_or_invalid_plan'},503)}
 }};

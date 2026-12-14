@@ -27,7 +27,8 @@ jobs:
           curl --fail --silent --show-error --max-time 60 'https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/32db3eacac791c0dff3ad53170b613552e45dda3/kyiv-air-alerts-grafana/data/dashboard_data.json' -o "$RUNNER_TEMP/ask-dashboard.json"
           test "$(git hash-object "$RUNNER_TEMP/ask-dashboard.json")" = 'e6728f43d523530a27dfd4785d4a5fc4cec4e6f3'
           node research/ask-data-mvp/test.mjs "$RUNNER_TEMP/ask-dashboard.json"
-      - name: One-time maximum 52 requests on owner-confirmed Workers Free
+          node research/ask-data-mvp/calendar.test.mjs
+      - name: One-time maximum 60 requests on owner-confirmed Workers Free
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

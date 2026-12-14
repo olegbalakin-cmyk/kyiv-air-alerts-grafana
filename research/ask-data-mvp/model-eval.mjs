@@ -23,7 +23,7 @@ async function one(c){
   row.inputTokens=Number.isFinite(usage.prompt_tokens)?usage.prompt_tokens:null;
   row.outputTokens=Number.isFinite(usage.completion_tokens)?usage.completion_tokens:null;
   row.finish=out.choices?.[0]?.finish_reason??null;
-  try{row.actual=parseModelOutput(out)}catch(e){row.status='INVALID_PLAN';row.parseError=String(e?.message||'unknown').slice(0,160);const raw=out?.choices?.[0]?.message?.content??out?.response;row.raw=typeof raw==='string'?raw.slice(0,800):null;return}
+  try{row.actual=parseModelOutput(out,c.question,report.asOf)}catch(e){row.status='INVALID_PLAN';row.parseError=String(e?.message||'unknown').slice(0,160);const raw=out?.choices?.[0]?.message?.content??out?.response;row.raw=typeof raw==='string'?raw.slice(0,800):null;return}
   const p=row.actual;row.exact=stable(p)===stable(c.expected);
   // Compare deterministic outputs, including coverage failures. Exact plan match is the primary measure.
   const got=outcome(p), want=outcome(c.expected);
