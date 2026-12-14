@@ -13,7 +13,7 @@ let stop=false;
 async function one(c){
  if(stop)return;
  const t=performance.now(); report.calls++;
- const row={id:c.id,question:c.question,expected:c.expected};
+ const row={id:c.id,question:c.question,expected:c.expected,holdout:!!c.holdout};
  try{
   const res=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/run/'+MODEL,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(modelInput(c.question,report.asOf)),signal:AbortSignal.timeout(30000)});
   row.http=res.status;
@@ -23,7 +23,7 @@ async function one(c){
   row.inputTokens=Number.isFinite(usage.prompt_tokens)?usage.prompt_tokens:null;
   row.outputTokens=Number.isFinite(usage.completion_tokens)?usage.completion_tokens:null;
   row.finish=out.choices?.[0]?.finish_reason??null;
-  try{row.actual=parseModelOutput(out)}catch{row.status='INVALID_PLAN';return}
+  try{row.actual=parseModelOutput(out)}catch(e){row.status='INVALID_PLAN';row.parseError=String(e?.message||'unknown').slice(0,160);const raw=out?.choices?.[0]?.message?.content??out?.response;row.raw=typeof raw==='string'?raw.slice(0,800):null;return}
   const p=row.actual;row.exact=stable(p)===stable(c.expected);
   // Compare deterministic outputs, including coverage failures. Exact plan match is the primary measure.
   const got=outcome(p), want=outcome(c.expected);
@@ -45,7 +45,7 @@ report.invalidPlans=report.results.filter(x=>x.status==='INVALID_PLAN').length;
 report.usageComplete=report.results.length>0&&report.results.every(x=>Number.isFinite(x.inputTokens)&&Number.isFinite(x.outputTokens));
 report.inputTokens=report.results.reduce((n,r)=>n+(r.inputTokens||0),0);report.outputTokens=report.results.reduce((n,r)=>n+(r.outputTokens||0),0);
 report.estimatedNeurons=report.usageComplete?(report.inputTokens*0.10+report.outputTokens*0.30)/11:null;
-report.summary={calls:report.calls,passed:report.passed,mismatches:report.mismatches,invalidPlans:report.invalidPlans,usageComplete:report.usageComplete,inputTokens:report.inputTokens,outputTokens:report.outputTokens,estimatedNeurons:report.estimatedNeurons};
+report.summary={calls:report.calls,passed:report.passed,holdoutPassed:report.results.filter(x=>x.holdout&&x.status==='PASS').length,holdoutCases:cases.filter(x=>x.holdout).length,mismatches:report.mismatches,invalidPlans:report.invalidPlans,usageComplete:report.usageComplete,inputTokens:report.inputTokens,outputTokens:report.outputTokens,estimatedNeurons:report.estimatedNeurons};
 fs.writeFileSync(process.argv[3],JSON.stringify(report,null,2)+'\n');
 console.log('ASK_MODEL_SUMMARY '+JSON.stringify(report.summary));
-if(report.passed!==40)process.exitCode=1;
+if(report.passed!==cases.length)process.exitCode=1;

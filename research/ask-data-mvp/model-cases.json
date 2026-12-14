@@ -410,5 +410,144 @@
       "from": "2026-10-01",
       "to": "2026-10-31"
     }
+  },
+  {
+    "id": 41,
+    "question": "Скільки годин під тривогою було в Черкасах 5 жовтня 2026 року?",
+    "expected": {
+      "op": "total",
+      "city": "cherkasy",
+      "metric": "seconds",
+      "from": "2026-10-05",
+      "to": "2026-10-05"
+    },
+    "holdout": true
+  },
+  {
+    "id": 42,
+    "question": "Скільки тривог почалося в Києві вчора?",
+    "expected": {
+      "op": "total",
+      "city": "kyiv",
+      "metric": "count",
+      "from": "2026-12-13",
+      "to": "2026-12-13"
+    },
+    "holdout": true
+  },
+  {
+    "id": 43,
+    "question": "How much time was Mykolaiv under alert last month?",
+    "expected": {
+      "op": "total",
+      "city": "mykolaiv",
+      "metric": "seconds",
+      "from": "2026-11-01",
+      "to": "2026-11-30"
+    },
+    "holdout": true
+  },
+  {
+    "id": 44,
+    "question": "Порівняй сумарний час під тривогами у Вінниці та Житомирі у вересні 2026 року.",
+    "expected": {
+      "op": "compare",
+      "city": "vinnytsia",
+      "metric": "seconds",
+      "from": "2026-09-01",
+      "to": "2026-09-30",
+      "other_city": "zhytomyr",
+      "other_from": "2026-09-01",
+      "other_to": "2026-09-30"
+    },
+    "holdout": true
+  },
+  {
+    "id": 45,
+    "question": "Compare alert starts in Kyiv in August 2026 vs August 2025.",
+    "expected": {
+      "op": "compare",
+      "city": "kyiv",
+      "metric": "count",
+      "from": "2026-08-01",
+      "to": "2026-08-31",
+      "other_city": "kyiv",
+      "other_from": "2025-08-01",
+      "other_to": "2025-08-31"
+    },
+    "holdout": true
+  },
+  {
+    "id": 46,
+    "question": "Дай рейтинг усіх 23 міст включно із Севастополем за часом під тривогою у серпні 2026, від найменшого.",
+    "expected": {
+      "op": "rank",
+      "city": "all",
+      "metric": "seconds",
+      "direction": "min",
+      "from": "2026-08-01",
+      "to": "2026-08-31"
+    },
+    "holdout": true
+  },
+  {
+    "id": 47,
+    "question": "Which tracked regional capital had the most alert starts in July 2026?",
+    "expected": {
+      "op": "rank",
+      "city": "oblast_centers",
+      "metric": "count",
+      "direction": "max",
+      "from": "2026-07-01",
+      "to": "2026-07-31"
+    },
+    "holdout": true
+  },
+  {
+    "id": 48,
+    "question": "Коли у Хмельницькому востаннє не було жодної тривоги протягом цілої доби?",
+    "expected": {
+      "op": "last_clear_day",
+      "city": "khmelnytskyi"
+    },
+    "holdout": true
+  },
+  {
+    "id": 49,
+    "question": "Last completely clear Saturday and Sunday in Chernihiv?",
+    "expected": {
+      "op": "last_clear_weekend",
+      "city": "chernihiv"
+    },
+    "holdout": true
+  },
+  {
+    "id": 50,
+    "question": "Якої дати у серпні 2026 року в Ужгороді було найбільше часу під тривогою?",
+    "expected": {
+      "op": "extreme_day",
+      "city": "uzhhorod",
+      "metric": "seconds",
+      "direction": "max",
+      "from": "2026-08-01",
+      "to": "2026-08-31"
+    },
+    "holdout": true
+  },
+  {
+    "id": 51,
+    "question": "How long did the longest individual alert in Kyiv last in October 2026?",
+    "expected": {
+      "op": "unsupported"
+    },
+    "holdout": true
+  },
+  {
+    "id": 52,
+    "question": "Покажи прогноз тривог у Львові на завтра.",
+    "expected": {
+      "op": "unsupported"
+    },
+    "holdout": true
   }
 ]
