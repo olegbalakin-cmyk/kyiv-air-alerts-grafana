@@ -1,0 +1,27 @@
+name: Ask data Pages permission diagnosis (read only)
+on:
+  push:
+    branches: [research/ask-data-mvp-20261214]
+    paths: ['.github/workflows/ask-data-pages-diagnosis.yml']
+permissions:
+  contents: read
+  checks: read
+  actions: read
+  deployments: read
+  pages: read
+jobs:
+  diagnose:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/research/ask-data-mvp-20261214' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Read check annotations and Pages environment metadata only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/check-runs/151997779271/annotations' --jq '.[] | {annotation_level,title,message}'
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/environments/github-pages' --jq '{name,deployment_branch_policy,protection_rules: [.protection_rules[]|{type} ]}' || true
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/environments/github-pages/deployment-branch-policies' --jq '{branch_policies:[.branch_policies[]|{name,type}]}' || true
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/pages' --jq '{html_url,build_type,status}' || true
+          echo 'READ_ONLY_DIAGNOSIS_COMPLETE'

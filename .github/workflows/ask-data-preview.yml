@@ -1,0 +1,83 @@
+name: Ask data — no-deploy preview
+on:
+  push:
+    branches: [research/ask-data-mvp-20261214]
+    paths:
+      - '.github/workflows/ask-data-preview.yml'
+      - 'research/ask-data-mvp/preview-offline*'
+      - 'research/ask-data-mvp/build-preview.mjs'
+      - 'research/ask-data-mvp/browser-preview.test.mjs'
+      - 'research/ask-data-mvp/query-once.mjs'
+      - 'research/ask-data-mvp/core.mjs'
+      - 'research/ask-data-mvp/format.test.mjs'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preview:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/research/ask-data-mvp-20261214' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact archived model proof and dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 60 'https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/32db3eacac791c0dff3ad53170b613552e45dda3/kyiv-air-alerts-grafana/data/dashboard_data.json' -o "$RUNNER_TEMP/ask-dashboard.json"
+          test "$(git hash-object "$RUNNER_TEMP/ask-dashboard.json")" = 'e6728f43d523530a27dfd4785d4a5fc4cec4e6f3'
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16796623751/zip' > "$RUNNER_TEMP/model-proof.zip"
+          echo 'ddbaa5a0cce45a5fa7850cb601c48021a6896ef76ce197b0db185e57833048b7  '"$RUNNER_TEMP/model-proof.zip" | sha256sum -c
+          unzip -p "$RUNNER_TEMP/model-proof.zip" model-proof.json > "$RUNNER_TEMP/model-proof.json"
+      - name: Build offline HTML and run deterministic gates
+        run: |
+          set -euo pipefail
+          node research/ask-data-mvp/test.mjs "$RUNNER_TEMP/ask-dashboard.json"
+          node research/ask-data-mvp/calendar.test.mjs
+          node research/ask-data-mvp/format.test.mjs "$RUNNER_TEMP/ask-dashboard.json"
+          node research/ask-data-mvp/build-preview.mjs "$RUNNER_TEMP/ask-dashboard.json" "$RUNNER_TEMP/model-proof.json" "$RUNNER_TEMP/preview/index.html"
+      - name: Actual desktop and mobile Chromium tests
+        working-directory: research/ask-data-mvp
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          npx playwright install chromium --with-deps
+          node browser-preview.test.mjs "$RUNNER_TEMP/preview/index.html" "$RUNNER_TEMP/preview"
+      - name: Upload offline preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: ask-data-preview
+          path: ${{ runner.temp }}/preview/
+          retention-days: 30
+  new-question-smoke:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/research/ask-data-mvp-20261214' && github.event_name == 'push' && github.run_attempt == 1 && github.event.before == 'fa4c9b633c12bc7b7e8b94b2629d372db9aecac8'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verified same-release test data
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 60 'https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/32db3eacac791c0dff3ad53170b613552e45dda3/kyiv-air-alerts-grafana/data/dashboard_data.json' -o "$RUNNER_TEMP/ask-dashboard.json"
+          test "$(git hash-object "$RUNNER_TEMP/ask-dashboard.json")" = 'e6728f43d523530a27dfd4785d4a5fc4cec4e6f3'
+      - name: One previously unseen question; no deployment
+        env:
+          ASK_QUESTION: 'Скільки початків повітряних тривог було у Києві 1–7 листопада 2026 року?'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/question"
+          node research/ask-data-mvp/query-once.mjs "$RUNNER_TEMP/ask-dashboard.json" "$RUNNER_TEMP/question/answer.json" 32db3eacac791c0dff3ad53170b613552e45dda3
+          node --input-type=module -e 'import assert from "node:assert/strict";import fs from "node:fs";const a=JSON.parse(fs.readFileSync(process.argv[1]));assert.equal(a.status,"ANSWER");assert.deepEqual(a.plan,{op:"total",city:"kyiv",metric:"count",from:"2026-11-01",to:"2026-11-07"});assert.equal(a.modelCalls,1);' "$RUNNER_TEMP/question/answer.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-data-new-question-smoke
+          path: ${{ runner.temp }}/question/
+          if-no-files-found: warn
+          retention-days: 30
