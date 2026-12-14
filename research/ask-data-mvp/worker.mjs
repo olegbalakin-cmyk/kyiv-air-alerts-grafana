@@ -19,7 +19,7 @@ export default {async fetch(request,env){
   const check=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:env.TURNSTILE_SECRET,response:b.token,remoteip:ip})});
   if(!check.ok)return reply({error:'challenge'},403);
   const verified=await check.json();if(!verified.success||verified.hostname!==env.TURNSTILE_HOSTNAME||verified.action!=='ask_data')return reply({error:'challenge'},403);
-  const output=await env.AI.run(MODEL,{messages:[{role:'system',content:SYSTEM+' Kyiv date: '+kyivDate(Date.now())},{role:'user',content:b.question.trim()}],max_completion_tokens:384,temperature:0,stream:false});
+  const output=await env.AI.run(MODEL,{messages:[{role:'system',content:SYSTEM+' Kyiv date: '+kyivDate(Date.now())},{role:'user',content:b.question.trim()}],max_completion_tokens:384,temperature:0,stream:false,chat_template_kwargs:{enable_thinking:false},response_format:{type:'json_object'}});
   let raw=output?.choices?.[0]?.message?.content??output?.response;if(typeof raw!=='string')return reply({error:'model_output'},422);
   const plan=validatePlan(JSON.parse(raw.trim()));return reply({plan});
  }catch(e){return reply({error:'unavailable_or_invalid_plan'},503)}
