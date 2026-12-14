@@ -19,3 +19,6 @@ Serve this folder locally with `python3 -m http.server 8080` and open `http://lo
 4. Test at least 40 UA/EN real questions, ambiguous inputs, unsupported requests, month/year and DST boundaries, wrong origin, forged/replayed token, quota failure, browser mobile, all 23 city sources, fresh and stale data. Compare the calculation to existing chart/CSV, record actual model tokens, latency, quality, and exact source commit. Actual end-to-end and Cloudflare quota tests are release gates; no automatic deploy.
 
 Official references: https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/ ; https://developers.cloudflare.com/turnstile/get-started/server-side-validation/ ; https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ .
+
+## 2026-12-14 physical REST inference checkpoint (research only)
+Workers Free owner-confirmed. Final evaluation: 60/60 exact plans and deterministic outcomes, 98 core and 10 calendar assertions, same-release 23-city snapshot. See `model-evaluation-proof.json` for verified Actions and artifact SHA-256. Estimated 813 questions/day at the observed mean token usage; not a hard throughput or billing guarantee. No Worker deployment, Turnstile activation, browser QA, or production release. Next: isolated preview runtime and browser gate.

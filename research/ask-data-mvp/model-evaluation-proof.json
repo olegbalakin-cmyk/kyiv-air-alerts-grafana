@@ -1,0 +1,58 @@
+{
+  "checkpoint": "ASK-DATA-MODEL-EVAL-PASS-2026-12-14",
+  "scope": "research draft; not production or a deployed Worker",
+  "owner_confirmation": "Workers Free active; no payment method; owner dashboard screenshot 2026-12-14",
+  "preflight": {
+    "run": 49366899862,
+    "account_access": "PASS",
+    "model_catalog": "PASS"
+  },
+  "source": {
+    "commit": "32db3eacac791c0dff3ad53170b613552e45dda3",
+    "generated": "2026-12-14T18:16:36.899815+02:00",
+    "release_manifest_sha256": "162a1a34a145528981ef43cb6c62e46d5c87d04c01638715185a1c5fbc5e7af5"
+  },
+  "evaluations": [
+    {
+      "head": "4b312edd52dece971d361bb7e0e96913b8712011",
+      "run": 49367590677,
+      "artifact": 16796463043,
+      "zip_sha256": "96198ef17057c3f834eb0e24505e5beb0915296953f3dc01aa9ff1521ed07a0a",
+      "passed": 34,
+      "total": 40,
+      "estimated_neurons": 267.41818181818184
+    },
+    {
+      "head": "2c0072c7d5d62b845a4d0137bf05186056363587",
+      "run": 49368008496,
+      "artifact": 16797397627,
+      "zip_sha256": "d416761f522bbfce66c72262f8ceae35455488b84d4029024025adfefda31bd3",
+      "passed": 51,
+      "total": 52,
+      "estimated_neurons": 624.1
+    },
+    {
+      "head": "eb056aa24a9a527e6160f19c268c39b5ef7615f7",
+      "run": 49368455852,
+      "artifact": 16796623751,
+      "zip_sha256": "ddbaa5a0cce45a5fa7850cb601c48021a6896ef76ce197b0db185e57833048b7",
+      "passed": 60,
+      "total": 60,
+      "holdout_passed": 20,
+      "core_assertions": 98,
+      "calendar_assertions": 10,
+      "input_tokens": 74381,
+      "output_tokens": 2277,
+      "estimated_neurons": 738.2909090909092,
+      "median_latency_ms": 1058,
+      "estimated_daily_questions": 812.687780131015
+    }
+  ],
+  "limitations": [
+    "20 added cases were tested during iterative refinement; not an untouched independent evaluation set",
+    "Estimated neurons from token pricing, not a billing dashboard measurement",
+    "No deployed Worker, real Turnstile or browser QA",
+    "Current day/live alerts, casualties, and unsupported operations remain excluded"
+  ],
+  "next": "Isolated free-tier Worker plus Turnstile and browser QA; no production promotion without separate approval."
+}
