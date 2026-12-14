@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+Latest accepted research transition: **ASK-DATA-PROTECTED-PREVIEW-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14**. P
 
 ## Current tracks and open release gates
 
-- **Ask data:** compact panel below KPI, UA/EN tour updated; Pages LIVE (#49403134553; 117 checks), 60 recorded plans. Owner-only manual inference works. Next: design QA and protected Worker/Turnstile runtime. Netlify integration OFF.
+- **Ask data:** protected live-question UI on GitHub Pages (#49405535536); 105 mocked browser checks, real Turnstile rejection PASS. Next: owner genuine new question; release copy gate and separate production GO. Netlify integration OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,9 @@ Latest accepted research transition: **ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14**. P
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-DATA-PROTECTED-PREVIEW-2026-12-15 — research; real human question pending
+- Owner approved below-KPI design and requested removal of disconnected-AI/test copy before release. WIP@d4d4acab, #49405535536 SUCCESS (105 mocked browser checks, 6 exact live-byte witnesses, 1982 unchanged Pages files), proof #16814284348 `15a70f2053cc25391dd3a6ef1ce24735291a7ea00dd24652f15af6cf28ef23df`. Isolated Worker/real managed Turnstile configured; #49404543060 had 25 offline checks PASS but direct HTTP failed (Cloudflare 1010); #49405290494 actual allowed-browser missing/invalid token rejection PASS, proof #16813783235. No real inference in automated preview tests. GitHub Pages live-question UI, frozen Dec14 data; owner must verify a genuine new question through Turnstile before production. Mandatory `release_gate.py --production` rejects all disconnected/test messages, mock keys, preview banner, stale fixtures and preview endpoint; use current validated Git data. No Netlify/Neon/site-prod changes or paid-plan upgrade.
+
 ## ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14 — research only
 - Owner-requested move below KPI; bilingual tour step, existing seen flag retained. WIP@bc0a56e, #49403134553 SUCCESS: 117 browser checks, 10 tour steps, 3 changed files live byte PASS, 1985 unchanged. Proof #16813437479. Next: owner QA, protected runtime. No production changes.
 
