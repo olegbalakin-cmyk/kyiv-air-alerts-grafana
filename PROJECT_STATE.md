@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-DATA-PREVIEW-V2-PASS-2026-12-14**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+Latest accepted research transition: **ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-DATA-PREVIEW-V2-PASS-2026-12-14**. Pr
 
 ## Current tracks and open release gates
 
-- **Ask data:** v2 preview owner accepted; 56 browser checks PASS. Manual owner-only workflow prepared in PR #277; first manual dispatch pending. Public integration OFF.
+- **Ask data:** owner confirmed first manual query #49377560046. Natural UA/EN renderer PASS #49378948385; manual workflow repinned for owner review. Public integration OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,9 @@ Latest accepted research transition: **ASK-DATA-PREVIEW-V2-PASS-2026-12-14**. Pr
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14 — research; owner-confirmed first manual query
+- Owner confirms accurate manual answer from #49377560046 (one real Gemma 4 call; artifact #16802193320 SHA-256 `956d712561ae6384059b9456693ac0d9182d0177c7a602716400068895d759c3`). Natural UA/EN formatting PR #276 `eb2030617334bbf6ed55566936d84a9d99f20a68`, #49378948385 PASS: 515 renderer, 62 browser, 98 data, 10 calendar checks; HTML artifact #16803541602 SHA-256 `023c3f04793372bea77f7dbf126754c8795f4f3b914a390c2aa989fbc958657c` verified. Corrected old October example to pinned dashboard 195h53m. One inference, calculations unchanged; Kyiv-local elapsed-time share handles DST, comparison denominator explicit, district scopes preserved. Repin owner-only manual workflow for human-language QA; new prose awaits owner review. No public runtime or deployment.
+
 ## ASK-DATA-PREVIEW-V2-PASS-2026-12-14 — owner accepts research UI
 - PR #276 `cd6706783b7258f4c573a103aa15aca62ba6e36a`; Actions #49371963058 PASS: 56 Chromium checks, 98 data and 10 calendar assertions; artifact #16797944939 SHA-256 `520faeddbcc2341d07ab4db20ab0156d3bcebdbf0634e41ce8544ed256fda14f` verified. Lower manual result now independent and visible. Model proof #49368455852: 60/60 tuned cases; new-question smoke #49369913478 PASS. Workers Free owner-confirmed. Manual owner-only Actions via PR #277; first manual dispatch pending. No Worker deployment, Netlify, Neon, site-prod, C2/C6 changes. Next: owner tests unseen questions and reviews interpretation; then separate live preview runtime gate.
 
