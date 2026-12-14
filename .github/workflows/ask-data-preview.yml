@@ -50,7 +50,7 @@ jobs:
           path: ${{ runner.temp }}/preview/
           retention-days: 30
   new-question-smoke:
-    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/research/ask-data-mvp-20261214' && github.event_name == 'push' && github.run_attempt == 1
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/research/ask-data-mvp-20261214' && github.event_name == 'push' && github.run_attempt == 1 && github.event.before == 'fa4c9b633c12bc7b7e8b94b2629d372db9aecac8'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
