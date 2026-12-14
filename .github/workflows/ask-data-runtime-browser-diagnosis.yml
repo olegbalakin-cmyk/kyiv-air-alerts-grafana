@@ -1,0 +1,38 @@
+name: Ask Data endpoint — real browser origin diagnosis
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths:
+      - '.github/workflows/ask-data-runtime-browser-diagnosis.yml'
+      - 'docs/test-previews/ask-live/read-config.py'
+      - 'docs/test-previews/ask-live/probe-browser.mjs'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read existing public configuration without mutation
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 'docs/test-previews/ask-live/read-config.py' 'docs/test-previews/ask-live/' "$RUNNER_TEMP/ask-route"
+      - name: Test actual public Pages browser origin
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          if command -v google-chrome >/dev/null 2>&1; then export PREVIEW_CHROME_PATH="$(command -v google-chrome)"; else timeout 120s "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install chromium; fi
+          cp 'docs/test-previews/ask-live/probe-browser.mjs' "$RUNNER_TEMP/tools/probe-browser.mjs"
+          node "$RUNNER_TEMP/tools/probe-browser.mjs" "$RUNNER_TEMP/ask-route"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-runtime-browser-route-proof
+          path: ${{ runner.temp }}/ask-route/
+          retention-days: 30
