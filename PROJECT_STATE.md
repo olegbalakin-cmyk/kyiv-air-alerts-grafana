@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-DATA-INLINE-PREVIEW-LIVE-2026-12-14**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+Latest accepted research transition: **ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-DATA-INLINE-PREVIEW-LIVE-2026-12-14**
 
 ## Current tracks and open release gates
 
-- **Ask data:** compact inline dashboard UA/EN GitHub Pages preview LIVE (#49401931561; 77 checks), 60 recorded plans. Owner-only manual inference works. Next: inline design QA and protected Worker/Turnstile runtime. Netlify integration OFF.
+- **Ask data:** compact panel below KPI, UA/EN tour updated; Pages LIVE (#49403134553; 117 checks), 60 recorded plans. Owner-only manual inference works. Next: design QA and protected Worker/Turnstile runtime. Netlify integration OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,9 @@ Latest accepted research transition: **ASK-DATA-INLINE-PREVIEW-LIVE-2026-12-14**
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14 — research only
+- Owner-requested move below KPI; bilingual tour step, existing seen flag retained. WIP@bc0a56e, #49403134553 SUCCESS: 117 browser checks, 10 tour steps, 3 changed files live byte PASS, 1985 unchanged. Proof #16813437479. Next: owner QA, protected runtime. No production changes.
+
 ## ASK-DATA-INLINE-PREVIEW-LIVE-2026-12-14 — research only
 - Owner requested inline dashboard panel, not separate page. Test #49399598289 failed compact-height assertion; corrected CSS in multicity-wip@8be921ba884fb0195bfca61d570c61b78b079e63. #49401931561 SUCCESS, 77 Chromium checks (UA/EN desktop/mobile), 146px desktop and 264px UA mobile collapsed; browser proof #16814010743 SHA256 `9091c18ac33e122cb7733861bc0786f3e903d92e39d8111e1bfcbafdc40b83c8`. Both `/review-ask-2026-12-14/` and `/review-ask-2026-12-14/en/` HTTP PASS. All 1,019 prior Pages files byte-identical. Frozen Dec14 site snapshot, 60 recorded plans, no live inference. Next owner inline design QA, then protected free-tier runtime. Netlify, Neon and site-prod not modified by preview.
 
