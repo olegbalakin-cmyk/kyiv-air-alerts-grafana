@@ -14,12 +14,12 @@ with zipfile.ZipFile(archive) as z:
    assert m.isfile() and not m.issym() and not m.islnk()
    p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(t.extractfile(m).read())
 base="https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/"
-witnesses=["index.html","styles.css","ask/index.html","en/ask/index.html","air-alerts-duration-test.html","review-2026-12-04/index.html","review-2026-12-04/en/index.html","review-2026-12-04/app.js","review-2026-12-04/data.json"]
+witnesses=["index.html","styles.css","ask/index.html","en/ask/index.html","air-alerts-duration-test.html","review-2026-12-04/index.html","review-2026-12-04/en/index.html","review-2026-12-04/app.js","review-2026-12-04/data.json","review-ask-2026-12-14/index.html","review-ask-2026-12-14/en/index.html","review-ask-2026-12-14/app.js"]
 for rel in witnesses:
  with urllib.request.urlopen(urllib.request.Request(base+rel,headers={"Cache-Control":"no-cache","User-Agent":"AskInlinePreview/1.0"}),timeout=30) as f:
   assert f.geturl().startswith(base)
   assert f.read()==(site/rel).read_bytes(),"Existing Pages drift: "+rel
-assert not (site/"review-ask-2026-12-14").exists()
+assert (site/"review-ask-2026-12-14/index.html").is_file()
 files={str(p.relative_to(site)):hashlib.sha256(p.read_bytes()).hexdigest() for p in site.rglob("*") if p.is_file()}
-receipt.write_text(json.dumps({"source_artifact":16807457332,"witnesses":witnesses,"files":files},indent=2))
+receipt.write_text(json.dumps({"source_artifact":16811534434,"witnesses":witnesses,"files":files},indent=2))
 print("PRIOR_PAGES_EXACT_ARTIFACT_PASS",len(files),len(witnesses))

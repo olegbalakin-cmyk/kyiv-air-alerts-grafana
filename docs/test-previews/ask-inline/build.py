@@ -61,6 +61,8 @@ for f in site.rglob("*.html"):
   label="ТЕСТОВА ВЕРСІЯ · дані станом на 14 грудня 2026 року" if uk else "PREVIEW · data as of 14 December 2026"
   h=once(h,"<body>",'<body><div style="background:#263a4d;color:#eef6ff;text-align:center;padding:6px;font:600 12px system-ui">'+label+'</div>')
  f.write_text(h)
+from layout import patch_site
+patch_site(site)
 assert not out.exists()
 shutil.copytree(site,out)
 print("ASK_INLINE_BUILD_PASS")
