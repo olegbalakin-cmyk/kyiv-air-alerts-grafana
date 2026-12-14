@@ -16,7 +16,7 @@ def patch_site(site):
         h=once(h,panel,"")
         note='<p id="kpiRangeNote" class="kpi-range-note" aria-live="polite"></p>'
         h=once(h,note,note+"\n\n    "+panel)
-        assert h.index('class="controls-panel"')<h.index('class="kpi-grid"')<h.index('id="kpiRangeNote"')<h.index('id="askInline"')<h.index('class="chart-grid"')
+        assert h.index('class="panel controls-panel"')<h.index('class="kpi-grid"')<h.index('id="kpiRangeNote"')<h.index('id="askInline"')<h.index('class="chart-grid"')
         h=once(h,'src="app.js?v=20261130-month-tail1"','src="app.js?v=20261214-ask-inline-tour1"')
         f.write_text(h,encoding="utf-8")
     app=site/"app.js"
