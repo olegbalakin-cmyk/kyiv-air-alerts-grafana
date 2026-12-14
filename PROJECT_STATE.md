@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+Latest accepted research transition: **ASK-DATA-PAGES-PREVIEW-LIVE-2026-12-14**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14
 
 ## Current tracks and open release gates
 
-- **Ask data:** owner confirmed first manual query #49377560046. Natural UA/EN renderer PASS #49378948385; manual workflow repinned for owner review. Public integration OFF.
+- **Ask data:** branded UA/EN GitHub Pages preview LIVE (103 browser checks, 60 recorded plans). Owner-only manual inference works. Next: design QA and protected Worker/Turnstile runtime. Netlify integration OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,9 @@ Latest accepted research transition: **ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-DATA-PAGES-PREVIEW-LIVE-2026-12-14 — research preview only
+- Owner GO for GitHub Pages; integrated site design #49384494988 PASS (103 browser, 515 renderer, 108 data/calendar), artifact #16806496311 `da7ed532d23d7785d5b4105edf1970f827fd756fe84ec4dfc0c9eff7c8fd4e7c`. Publisher on allowed multicity-wip@e3e7de83, #49387601022 SUCCESS, both `/ask/` and `/en/ask/` HTTP PASS; preservation receipt #16806258248 `0aea7371a87d4f54a5d0d1cb200e313ff8189b0a71e284dcbcda381d2d0f4c05`. Reconstructed prior Dec4 review against 9 exact live/hash witnesses, retained 1,016 files. No change to Pages protection, Netlify, Neon, site-prod or C2/C6. Pages noindex, 60 recorded plans, no live inference. Next: owner design QA and separately protected free-tier Worker/Turnstile runtime gate.
+
 ## ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14 — research; owner-confirmed first manual query
 - Owner confirms accurate manual answer from #49377560046 (one real Gemma 4 call; artifact #16802193320 SHA-256 `956d712561ae6384059b9456693ac0d9182d0177c7a602716400068895d759c3`). Natural UA/EN formatting PR #276 `eb2030617334bbf6ed55566936d84a9d99f20a68`, #49378948385 PASS: 515 renderer, 62 browser, 98 data, 10 calendar checks; HTML artifact #16803541602 SHA-256 `023c3f04793372bea77f7dbf126754c8795f4f3b914a390c2aa989fbc958657c` verified. Corrected old October example to pinned dashboard 195h53m. One inference, calculations unchanged; Kyiv-local elapsed-time share handles DST, comparison denominator explicit, district scopes preserved. Repin owner-only manual workflow for human-language QA; new prose awaits owner review. No public runtime or deployment.
 
