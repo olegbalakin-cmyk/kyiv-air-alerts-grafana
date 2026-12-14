@@ -1,0 +1,62 @@
+name: Ask data — test a new question (no deploy)
+run-name: Ask data — owner test question
+on:
+  workflow_dispatch:
+    inputs:
+      question:
+        description: "Запитання / Question (public test data only; no personal information)"
+        type: string
+        required: true
+      workers_free:
+        description: "Workers Free is still active; no paid plan"
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ask-data-owner-manual-test
+  cancel-in-progress: false
+jobs:
+  question:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor == 'olegbalakin-cmyk' && github.triggering_actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && inputs.workers_free
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact tested research code
+        uses: actions/checkout@v4
+        with:
+          ref: '4b1500d86594dfaabb4e2fda19b373720e2379f1'
+          persist-credentials: false
+          path: research-code
+          sparse-checkout: research/ask-data-mvp
+      - name: Checkout current published data (read only)
+        uses: actions/checkout@v4
+        with:
+          ref: site-prod
+          persist-credentials: false
+          path: source-data
+          sparse-checkout: kyiv-air-alerts-grafana/data/dashboard_data.json
+          sparse-checkout-cone-mode: false
+      - name: Verify source file and record immutable revision
+        run: |
+          set -euo pipefail
+          source_path=kyiv-air-alerts-grafana/data/dashboard_data.json
+          test "$(git -C research-code rev-parse HEAD)" = '4b1500d86594dfaabb4e2fda19b373720e2379f1'
+          test "$(git -C source-data hash-object "$source_path")" = "$(git -C source-data rev-parse "HEAD:$source_path")"
+          echo "ASK_SOURCE_SHA=$(git -C source-data rev-parse HEAD)" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/ask-answer"
+      - name: One real Gemma 4 request, no retry and no deploy
+        env:
+          ASK_QUESTION: ${{ inputs.question }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node research-code/research/ask-data-mvp/query-once.mjs source-data/kyiv-air-alerts-grafana/data/dashboard_data.json "$RUNNER_TEMP/ask-answer/answer.json" "$ASK_SOURCE_SHA"
+      - name: Save result as HTML and JSON
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-data-answer
+          path: ${{ runner.temp }}/ask-answer/
+          retention-days: 7
+          if-no-files-found: warn
