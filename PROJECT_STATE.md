@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted transition: **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**; previous **NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01**. Historical details below.
+Latest accepted research transition: **ASK-DATA-PREVIEW-V2-PASS-2026-12-14**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -13,6 +13,8 @@ Latest accepted transition: **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**; pr
 6. Never load entire historical archives, large JSON/SQL dumps or full Actions logs into Work context. Search an exact checkpoint ID and read bounded lines. Save reproducible work promptly; recover interrupted commits before new research.
 
 ## Current tracks and open release gates
+
+- **Ask data:** v2 preview owner accepted; 56 browser checks PASS. Manual owner-only workflow prepared in PR #277; first manual dispatch pending. Public integration OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -41,23 +43,11 @@ Latest accepted transition: **UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01**; pr
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
-## UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01 — DRAFT UI fix, not deployed
-- Nov30: early November leaves daily28 before the month closes; valid history is rejected and KPIs blank. Draft PR #269 `0834ee26e145b4a3b43f5db015fcb2db1b4fceed` reconciles partial-month counts/seconds/mean; preserves older monthly coverage. Actions #46374648011 PASS (24 boundary tests, 276 UA/EN renderer cases, 23 cities); artifact #15355384030 SHA256 `11a2397db277a82313572c89501ff27478e23d8ea0b8e668ef1b6c86f86f5ae9` verified. Existing UI/release preflights #46374655946/#46374655932 PASS; release SKIPPED. No browser QA, production merge/deploy, data or Neon mutation. Next: review and release UI fix separately.
+## ASK-DATA-PREVIEW-V2-PASS-2026-12-14 — owner accepts research UI
+- PR #276 `cd6706783b7258f4c573a103aa15aca62ba6e36a`; Actions #49371963058 PASS: 56 Chromium checks, 98 data and 10 calendar assertions; artifact #16797944939 SHA-256 `520faeddbcc2341d07ab4db20ab0156d3bcebdbf0634e41ce8544ed256fda14f` verified. Lower manual result now independent and visible. Model proof #49368455852: 60/60 tuned cases; new-question smoke #49369913478 PASS. Workers Free owner-confirmed. Manual owner-only Actions via PR #277; first manual dispatch pending. No Worker deployment, Netlify, Neon, site-prod, C2/C6 changes. Next: owner tests unseen questions and reviews interpretation; then separate live preview runtime gate.
 
-## NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01 — capacity recovered, backup pending
-- Owner manually removed six archived Neon leaves: br-small-wind-b5yah69o, br-quiet-tooth-b51ewryz, br-polished-haze-b5u6rpiz, br-icy-forest-b5mfyezq, br-quiet-hat-b5z5hdqu, br-misty-darkness-b5wkoiyk. Independent list_branches on green-cake-44216048 confirms 3 remaining: live br-bold-mode-b5rub8pq and ancestors br-young-feather-b5q19nli / br-wandering-sunset-b5835alw. Prior production reader #46123335756 targets live branch. Seven slots free under 10-branch limit. No production branch or pipeline change. Independent encrypted backup not yet configured; native snapshot rejected on non-root live branch.
-
-## C6-SEVASTOPOL-BOUNDARY-ACTIVATED-2026-11-28-01 — code activated; physical proof pending
-- Owner GO; incident #46151335220 blocked 22/23 on old boundary orphan 25036; C2 artifacts #15266786068 and #15254954934. PR #261 main@838222e54ee825478e9f9ff73c5da112e8f1295a exact reader pin, PR #260 site-prod@5bc03fd875fe762700424e2fed363ac0d9147da6 exact parser blob 22a0ca10664ec485db0780375ba4805c2296c674. Offline #46159874132 and #46159895861 SUCCESS (15 collector, 8 pins, 4 weekday); at most 3 extra history pages within 100-page cap; orphan veto, 23-city gate and freshness unchanged. No manual dispatch or Netlify deploy, no data changes in merge. Next physical C2/Neon/readback/Git-only cycle pending.
-
-## DOC-DST-STATUS-CLARIFIED-2026-11-22-01 — documentation label only
-- Clarified the current coordination status to `DST_EXTRA_CORRECTION=NOT_REQUIRED`: eight valid DST witnesses are already counted and three stale physical UIDs excluded, supported by readback Actions #43706909819 and proof artifact #14159523883. Superseded research selector PR #182 remains disabled/unmerged. No runtime flag rename, Neon mutation, C2 change, production publication, or Netlify deploy.
-
-## UI-WEEKDAY-SPLIT-LIVE-LOCKED-2026-11-22-01 — release verified independently
-- Owner GO; preview PR #226 exact HEAD `75662e5ec013a550d73620e54ca1beb0ede1020f`, Actions #45013730066 SUCCESS (14 Node, 374 23-city integration, 57 browser cases), artifact #14751022637. Production PR #229 squash `site-prod@84c62de09b7df2f6a17e3cb7231bb4d88cd951f6`, follow-up gate repair `49abd7a562ab3becd1df4827aa12d9505be6565d`; Actions #45018819545 built and published Netlify `6b02d5edba0ff97b80b83052` READY/locked but overall FAILURE only on byte-comparing HTML modified by Netlify. Independent read-only Actions #45018970389 SUCCESS: exact served five JS/CSS assets, UA/EN HTML markers, 23-city same-release data and production lock PASS. UI fix LIVE, no duplicate redeploy; C2/Neon and regular Git-only publisher unchanged.
-
-## C6-WATCHDOG-RUNTIME-OBSERVED-2026-11-22-01 — hourly invocations proven, fallback unproven
-- Audit #45018145331 SUCCESS: 7 Netlify checks 04:47–10:47 UTC Nov22. After activation 09:47/10:47 C6_ATTEMPT_RECENT/no redundant dispatch; before activation 04:47–06:47 DRY_RUN_ONLY. Native C6 #44995863969 SUCCESS. Backup-triggered C6 NOT observed; C6_SCHEDULE_RELIABILITY=OPEN.
+## ASK-DATA-PREVIEW-2026-12-14 — research only
+- PR #276, Actions #49369913478 PASS; 30 browser checks, one real query, no deploy. Next: owner QA.
 
 <!-- coordination:history:end -->
 

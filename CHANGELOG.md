@@ -33,6 +33,12 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### ASK-DATA-PREVIEW-V2-PASS-2026-12-14 — owner accepts research UI
+- PR #276 `cd670678`; #49371963058 PASS (56 browser, 98 data, 10 calendar); artifact #16797944939 verified. Owner-only manual Actions via #277, first manual dispatch pending. No public deployment. Next: novel questions and isolated runtime QA.
+
+### ASK-DATA-PREVIEW-2026-12-14 — research only
+- PR #276, #49369913478 PASS: offline HTML (30 browser checks), one real query; owner-only manual workflow. No Netlify/Neon/site-prod changes. Public integration OFF.
+
 ### UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01 — late-month KPI fix, DRAFT only
 - PR #269 HEAD `0834ee26e145b4a3b43f5db015fcb2db1b4fceed`; Actions #46374648011 PASS (24 boundary tests, 276 UA/EN renderer cases, 23 cities), artifact #15355384030 hash verified. Partial-month prefix reconciled against monthly count/time/mean; older monthly coverage preserved. UI/release preflights PASS, release skipped. No browser QA or production publication; next task is UI review/release.
 
@@ -44,28 +50,5 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 
 ### DOC-DST-STATUS-CLARIFIED-2026-11-22-01 — extra correction not required
 - Documentation-only clarification: replace ambiguous `DST_CORRECTION=OFF` *status label* in current state with `DST_EXTRA_CORRECTION=NOT_REQUIRED`. Actions #43706909819 SUCCESS and proof artifact #14159523883 confirm eight valid witnesses and three excluded stale UIDs. Research PR #182 remains unmerged/disabled; no environment flag, C2, Neon, Netlify or production data changes.
-
-### UI-WEEKDAY-SPLIT-LIVE-LOCKED-2026-11-22-01 — per-column weekday percentages published and verified
-- Owner GO; PR #226 preview HEAD `75662e5ec013a550d73620e54ca1beb0ede1020f`, #45013730066 PASS (14/14 unit, 374/374 parity, 57 Chromium; artifact #14751022637). Release PR #229 site-prod@84c62de09b; follow-up gate repair@49abd7a; #45018819545 Netlify `6b02d5edba0ff97b80b83052` READY, published, relocked but overall FAIL at strict HTML byte compare due to Netlify injection. Separate read-only #45018970389 SUCCESS (exact 5 served assets, UA/EN markers, 23-city release parity, locked deploy). UI LIVE; no repeated Netlify deploy, Neon or C2 change.
-
-### UI-ACTIVE23-CURRENT-DAY-DRAFT-2026-11-20-01 — Nov 20 chart row restored in 23-city draft
-- Owner reported no current date. Confirmed same-run C2 dashboard `daily28` ends Nov19; SHA-verified C2 `site_derived.daily28_current` supplies partial Nov20 for all 23 (including closed durations). Draft PR #208 HEAD `31b68ac1` now reconciles exact same-run partial row before range/chart and explicitly labels final day on mobile, preserving source-bound unclosed hatch, trend tick, and no independent panel. Actions [#44698962480](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44698962480) SUCCESS: 8 overlay + 6 source + 10 weekday tests, DST/midnight; artifact #14611712593. Netlify draft `6afffe14b64ca786aa56288d` READY unpublished, existing published deploy unchanged. Frozen test only; no Neon/C2/production UI change.
-
-
-### UI-ACTIVE23-LASTBAR-DRAFT-2026-11-20-01 — source-bound last-bar preview, no live release
-- Owner requested no separate card: Draft PR #208 HEAD 9c11f385 now renders Neon-completed blue base + hatched unclosed source cap within last intensity bar; trend uses a short dashed marker (not a second fill). UA/EN, source-time tooltip, provisional CSV. Actions #44693191591 PASS 23/23 + 6/4/10 JS + DST; regression #44693198945 PASS; artifact #14609895891. Netlify draft `6afff30b288eb0e2e4f4e5e7` READY unpublished, production unchanged. Static archived test, not an automated live sidecar.
-
-
-### UI-ACTIVE23-PROVISIONAL-TEST-READY-2026-11-20-01 — 23-city archived draft, production unchanged
-- Draft PR #208 HEAD ec688164, Actions #44690082427 SUCCESS (same-run 23/23 C2/Neon source capture, 22 open + Sevastopol no open at source time, 6/6 active and 10/10 weekday JS, midnight/DST). Artifact #14607928356; Netlify draft 6affecda8c37c62e303f8b86 READY but unpublished. Manual C6 #44680696823 SUCCESS, Git-only site-prod@8c8ee93; scheduled stabilization OPEN. No live active-status sidecar and zero production changes.
-
-
-### C6-OWNER-MANUAL-CATCHUP-READY-2026-11-20-01 — manual path registered, not executed
-- PR #205 merged `main@7abdaf02`; exact scheduled C2→Neon→Git-only pipeline now accepts default-OFF `c6_run_now` for owner on main with AUTO enabled, other one-shot inputs OFF. CI [#44680250526](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44680250526) PASS and existing guards PASS. No dispatch, new `site-prod` commit, or Netlify deploy from this change. Physical manual cycle pending; separate scheduled stabilization still open.
-
-
-### C6-WEEKDAY-READER-PIN-MERGED-2026-11-20-01 — exact approved reader fix, scheduled validation pending
-- Scheduled Actions #44634410260 writer PASS (+53, 34,271), six-JSON reader BLOCKED on new PR201 heatmap Git blob. Owner-approved PR #203 merged main@cf8d5db4; exact old/new allowlist plus negative drift CI [#44679502629](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44679502629) PASS, regression #44679502645 PASS, docs #44679502639 PASS. No site-prod or Netlify changes, next four-hour scheduled cycle must demonstrate 23/23 readback and Git-only publication; C6 stabilization remains open.
-
 
 <!-- coordination:history:end -->
