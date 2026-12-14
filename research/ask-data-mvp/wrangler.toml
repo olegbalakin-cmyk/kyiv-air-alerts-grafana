@@ -1,0 +1,13 @@
+name = "air-alerts-ask-data-preview"
+main = "worker.mjs"
+compatibility_date = "2026-12-14"
+workers_dev = true
+[ai]
+binding = "AI"
+[[ratelimits]]
+name = "ASK_RATE"
+namespace_id = "1001"
+simple = { limit = 3, period = 60 }
+# Set ALLOWED_ORIGIN and TURNSTILE_HOSTNAME explicitly for an isolated preview.
+# Set TURNSTILE_SECRET using wrangler secret put, never commit it.
+# DO NOT deploy on a Paid plan; no production routing or CI deployment.
