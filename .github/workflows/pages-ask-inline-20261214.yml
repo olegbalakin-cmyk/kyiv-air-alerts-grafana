@@ -61,9 +61,18 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/preview-tools" --no-package-lock --no-audit --no-fund chart.js@4.4.7 playwright@1.58.2
           python3 'docs/test-previews/ask-inline/build.py' production-reference 'docs/test-previews/ask-inline/' "$RUNNER_TEMP/preview-tools" "$RUNNER_TEMP/model-proof.json" "$RUNNER_TEMP/pages/review-ask-2026-12-14"
       - name: Test full dashboard and inline panel in actual Chromium
+        timeout-minutes: 4
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/preview-tools/node_modules/.bin/playwright" install chromium --with-deps
+          if command -v google-chrome >/dev/null 2>&1; then
+            export PREVIEW_CHROME_PATH="$(command -v google-chrome)"
+            "$PREVIEW_CHROME_PATH" --version
+          elif command -v chromium >/dev/null 2>&1; then
+            export PREVIEW_CHROME_PATH="$(command -v chromium)"
+            "$PREVIEW_CHROME_PATH" --version
+          else
+            timeout 120s "$RUNNER_TEMP/preview-tools/node_modules/.bin/playwright" install chromium
+          fi
           cp 'docs/test-previews/ask-inline/browser.mjs' "$RUNNER_TEMP/preview-tools/browser.mjs"
           mkdir -p "$RUNNER_TEMP/http"
           ln -s "$RUNNER_TEMP/pages" "$RUNNER_TEMP/http/kyiv-air-alerts-grafana"
