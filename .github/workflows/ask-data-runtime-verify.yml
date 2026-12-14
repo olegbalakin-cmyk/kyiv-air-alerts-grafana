@@ -1,0 +1,29 @@
+name: Ask Data protected runtime — read-only verification
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths:
+      - '.github/workflows/ask-data-runtime-verify.yml'
+      - 'docs/test-previews/ask-live/verify-runtime.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Verify protected Ask Data runtime')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read existing isolated configuration and test HTTP protection
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 'docs/test-previews/ask-live/verify-runtime.py' 'docs/test-previews/ask-live/' "$RUNNER_TEMP/ask-runtime-proof"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ask-protected-runtime-public-config
+          path: ${{ runner.temp }}/ask-runtime-proof/
+          retention-days: 30
