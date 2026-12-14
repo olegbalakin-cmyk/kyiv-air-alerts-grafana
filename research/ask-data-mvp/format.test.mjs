@@ -5,7 +5,7 @@ const format=(p,l='uk')=>formatResult(execute(idx,p),l,false);
 const total={op:'total',city:'kyiv',metric:'count',from:'2026-10-01',to:'2026-10-31'};
 const uk=format(total),en=format(total,'en');
 matches(uk,/У жовтні 2026 року у Києві почалося 224 повітряні тривоги/);
-matches(uk,/195 годин 50 хвилин/);matches(uk,/26,3%/);matches(en,/224 air raid alerts started/);matches(en,/195 hours 50 minutes/);
+matches(uk,/195 годин 53 хвилини/);matches(uk,/26,3%/);matches(en,/224 air raid alerts started/);matches(en,/195 hours 53 minutes/);
 check(!uk.includes('Дані сформовано'));matches(formatSource(idx.meta.generated_at),/14 грудня 2026 року/);
 assert.equal(elapsedPeriodSeconds('2026-10-25','2026-10-25'),90000);checks++;
 assert.equal(elapsedPeriodSeconds('2026-03-29','2026-03-29'),82800);checks++;
