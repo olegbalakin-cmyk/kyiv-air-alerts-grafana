@@ -8,6 +8,8 @@ on:
       - 'research/ask-data-mvp/build-preview.mjs'
       - 'research/ask-data-mvp/browser-preview.test.mjs'
       - 'research/ask-data-mvp/query-once.mjs'
+      - 'research/ask-data-mvp/core.mjs'
+      - 'research/ask-data-mvp/format.test.mjs'
 permissions:
   contents: read
   actions: read
@@ -35,6 +37,7 @@ jobs:
           set -euo pipefail
           node research/ask-data-mvp/test.mjs "$RUNNER_TEMP/ask-dashboard.json"
           node research/ask-data-mvp/calendar.test.mjs
+          node research/ask-data-mvp/format.test.mjs "$RUNNER_TEMP/ask-dashboard.json"
           node research/ask-data-mvp/build-preview.mjs "$RUNNER_TEMP/ask-dashboard.json" "$RUNNER_TEMP/model-proof.json" "$RUNNER_TEMP/preview/index.html"
       - name: Actual desktop and mobile Chromium tests
         working-directory: research/ask-data-mvp

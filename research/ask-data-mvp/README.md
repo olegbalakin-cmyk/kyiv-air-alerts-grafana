@@ -22,3 +22,6 @@ Official references: https://developers.cloudflare.com/workers-ai/platform/prici
 
 ## 2026-12-14 physical REST inference checkpoint (research only)
 Workers Free owner-confirmed. Final evaluation: 60/60 exact plans and deterministic outcomes, 98 core and 10 calendar assertions, same-release 23-city snapshot. See `model-evaluation-proof.json` for verified Actions and artifact SHA-256. Estimated 813 questions/day at the observed mean token usage; not a hard throughput or billing guarantee. No Worker deployment, Turnstile activation, browser QA, or production release. Next: isolated preview runtime and browser gate.
+
+## Natural language rendering (research)
+Owner manual query #49377560046 succeeded with one actual inference. The revised response renderer answers the selected operation first, uses human-readable Kyiv-local dates, bilingual grammar, explicit ranking ties and source scope, and derives comparison percentages from the lower value. Elapsed-time shares use real Kyiv calendar seconds including DST. Calculation and model interpretation remain unchanged. No additional inference, production integration or deployment. Test proof required before repinning the owner workflow.
