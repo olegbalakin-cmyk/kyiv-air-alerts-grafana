@@ -1,0 +1,31 @@
+name: Archive Ask Data protected preview coordination roots
+on:
+  push:
+    branches: [research/ask-data-protected-docs-archive-20261215]
+    paths: ['.github/workflows/ask-data-protected-docs-archive.yml']
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/research/ask-data-protected-docs-archive-20261215' && github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Archive using existing CLI, preserve exact prior records
+        env:
+          ARCHIVE_REF: 'b84033d7ddc4a6c79d4450755c375c9aaa201c41'
+        run: |
+          set -euo pipefail
+          python scripts/coordination_docs.py archive --dry-run --source-ref "$ARCHIVE_REF" --date 2026-12-15
+          python scripts/coordination_docs.py archive --source-ref "$ARCHIVE_REF" --date 2026-12-15
+          python scripts/coordination_docs.py check
+          python scripts/coordination_docs.py verify --base-ref cd5e7e0050063c3695d4b9d636f2febe5b091369
+          git add PROJECT_STATE.md CHANGELOG.md docs/coordination-archive
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Archive previous coordination records without loss"
+          git push origin HEAD:refs/heads/research/ask-data-protected-docs-archive-20261215
