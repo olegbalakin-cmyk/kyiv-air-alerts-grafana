@@ -1,7 +1,7 @@
 
 // Independently identify common missing fields. Never guess a city. The model
 // still interprets the original text; these bounded guards are not translation.
-const GEO_RANK=/^\s*(?:де\b|де(?!\p{L})|(?:у|в)\s+якому\s+місті|яке\s+місто|где(?!\p{L})|в\s+каком\s+городе|какой\s+город|where\b|which\s+city\b|gdzie\b|które\s+miasto|kde\b|které\s+město|wo\b|welche\s+stadt|où\b|quelle\s+ville|dónde\b|qué\s+ciudad)/iu;
+const GEO_RANK=/^\s*(?:де\b|де(?!\p{L})|(?:у|в)\s+якому\s+(?:місті|обласному\s+центрі)|(?:яке\s+місто|який\s+обласний\s+центр)|где(?!\p{L})|в\s+каком\s+городе|какой\s+город|where\b|which\s+city\b|gdzie\b|które\s+miasto|kde\b|které\s+město|wo\b|welche\s+stadt|où\b|quelle\s+ville|dónde\b|qué\s+ciudad)/iu;
 const EXTREMUM=/(?:найбільш|найменш|найчаст|найрід|більше|менше|больше|меньше|most|least|fewest|highest|lowest|najwięcej|najmniej|nejvíce|nejméně|meisten|wenigsten|plus|moins|más|menos)/iu;
 const MINIMUM=/(?:найменш|найрід|менше|меньше|least|fewest|lowest|najmniej|nejméně|wenigsten|moins|menos)/iu;
 const COMPARE_INTENT=/(?:порівня|сравн|compare|comparison|porówn|porovná|vergleich|compara)/iu;
@@ -42,6 +42,7 @@ export function guardClarification(p,question,asOf){
  const q=String(question||''),norm=normalizeQueryHints(q),cities=detectedCities(q),cue=metricHint(q);
  if(NONHISTORICAL.test(norm))return p.op==='clarify'?{op:'unsupported'}:p;
  const inferred=inferredIntent(q);
+ if(p.op==='unsupported'&&inferred==='last_clear_day'&&cities.length)return p;
  const kind=['clarify','unsupported'].includes(p.op)?inferred:p.op;
  // "Where/which city" asks for a ranking rather than an unspecified city.
  const broadRank=inferred==='rank'&&!cities.length;
@@ -56,11 +57,12 @@ export function guardClarification(p,question,asOf){
   if(p.op==='rank')return {...p,city:scope};
  }
  if(kind&&kind!=='rank'){
-  if(!cities.length)return clarify(kind==='compare'?'cities':'city');
+  if(!cities.length){if(!inferred&&!ALERT_INTENT.test(q))return {op:'unsupported'};return clarify(kind==='compare'?'cities':'city')}
   if(kind==='compare'){
    if(p.op==='compare'&&p.city!==undefined&&!cities.includes(p.city))return clarify('cities');
    if(p.op==='compare'&&p.other_city!==undefined&&!cities.includes(p.other_city))return clarify('other_city');
    if(cities.length>2)return {op:'unsupported'};
+   if(cities.length===1&&['clarify','unsupported'].includes(p.op)&&calendarPeriods(q,asOf).length<2&&!/(?:\d{4}.*\d{4})/u.test(q))return clarify('other_city');
    if(cities.length===1&&p.op==='compare'&&p.city===p.other_city&&p.from===p.other_from&&p.to===p.other_to)return clarify('other_city');
    if(cities.length===1&&p.op==='compare'&&p.other_city===undefined&&!hasRequestedPeriod(q,asOf))return clarify('other_city');
    if(!cue||cue==='both')return clarify('metric');
@@ -79,3 +81,4 @@ export function guardClarification(p,question,asOf){
  }
  return p;
 }
+
