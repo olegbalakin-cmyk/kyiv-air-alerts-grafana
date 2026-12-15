@@ -185,3 +185,7 @@ body.embed-mode .embed-open-chart{max-width:100%;white-space:normal;overflow-wra
 .weekday-share-item{display:flex;align-items:flex-start;gap:7px;min-width:0;overflow-wrap:anywhere}
 .weekday-share-swatch{flex:0 0 10px;width:10px;height:10px;margin-top:4px;border-radius:2px}
 @media(max-width:620px){.weekday-share-legend{grid-template-columns:1fr;gap:4px;font-size:12px}}
+
+/* Keep the tutorial above the independently injected bottom Netlify HUD, without hiding it. */
+.tour-card{bottom:max(88px,calc(env(safe-area-inset-bottom,0px) + 72px));max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:620px){.tour-card{bottom:max(88px,calc(env(safe-area-inset-bottom,0px) + 72px))}}
