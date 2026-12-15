@@ -61,9 +61,11 @@ export function resolveClarificationInput(input,pending,now=Date.now()){
  // An independently phrased question starts a new conversation; the explicit
  // New question control and examples do so even for short fragments.
  const startsQuestion=/^(?:[¿¡]\s*)?(?:скільки|коли|чому|наскільки|де|чи|яке|який|яка|які|у\s+який|в\s+який|порівняй|порівняйте|сколько|когда|где|какой|сравни|what|when|where|which|how|why|compare|ile|kiedy|gdzie|który|porównaj|kdy|kolik|kde|který|wann|wo|welch|wie|vergleiche|quand|où|quel|combien|comparez|cuándo|dónde|qué|cuánt|compara)(?![\p{L}])/iu.test(text);
+ const simpleCity=['city','cities','other_city'].includes(pending.field)&&detectedCities(text).length&&text.length<=65&&!startsQuestion;
  const simpleMetric=pending.field==='metric'&&metricHint(text)&&!detectedCities(text).length&&text.length<=45;
- if((startsQuestion||/[?？]/u.test(text))&&!simpleMetric)return fresh;
+ if((startsQuestion||/[?？]/u.test(text))&&!simpleMetric&&!simpleCity)return fresh;
  if(!text)return fresh;
  const question=pending.question+'\n[Clarification: '+pending.field+'] '+text;
  return {question,rounds:pending.rounds+1,followup:true,tooLong:question.length>500};
 }
+
