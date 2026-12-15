@@ -1,0 +1,155 @@
+name: Ask contextual clarifications (test preview only)
+on:
+  push:
+    branches: [fix/ask-context-clarification-20261215]
+    paths: ['.github/workflows/pages-ask-context-clarification-20261215.yml']
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Activate Ask context preview')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs/test-previews/ask-challenge-recovery/
+            docs/test-previews/ask-clear-ordinal/
+            docs/test-previews/ask-diagnostics/
+            docs/test-previews/ask-multilingual/
+            docs/test-previews/ask-random-examples/
+            docs/test-previews/ask-weekday-history/
+            docs/test-previews/ask-context-clarification/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin prior production Worker proof and randomized-example preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof" "$RUNNER_TEMP/accepted"
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16886469920/zip' > "$RUNNER_TEMP/production-proof.zip"
+          echo "421118d86d409ef3f225c4d3a014f6d99d8ac542b839569de73ac4581b865451  $RUNNER_TEMP/production-proof.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/production-proof.zip" -d "$RUNNER_TEMP/accepted"
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16899228542/zip' > "$RUNNER_TEMP/preview.zip"
+          echo "9fe2743e1896812b2457ac089076d5a8e9dda0af2b67c1fc675dbb8cede2599b  $RUNNER_TEMP/preview.zip" | sha256sum -c
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16924885614/zip' > "$RUNNER_TEMP/weekday.zip"
+          echo "cd0c1cdf60fee7e9c295288b4b385d07d4cd22688507241b0d7b455ef84572f5  $RUNNER_TEMP/weekday.zip" | sha256sum -c
+          mkdir "$RUNNER_TEMP/weekday-proof"
+          unzip -q "$RUNNER_TEMP/weekday.zip" -d "$RUNNER_TEMP/weekday-proof"
+      - name: Assemble candidate and patch exactly five preview files
+        run: |
+          set -euo pipefail
+          src=docs/test-previews/ask-weekday-history
+          receipt=$(find "$RUNNER_TEMP/accepted" -name worker-promote.json -type f)
+          test -f "$receipt"
+          python3 "$src/prepare.py" "$RUNNER_TEMP/candidate" "$receipt"
+          cp "$src/weekday-test.mjs" "$src/replay.mjs" "$RUNNER_TEMP/candidate/"
+          python3 "$src/patch-preview.py" "$RUNNER_TEMP/preview.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/proof"
+          src=docs/test-previews/ask-context-clarification
+          python3 "$src/prepare.py" "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/proof" "$RUNNER_TEMP/weekday-proof"
+          cp "$src/context-test.mjs" "$src/context-model.mjs" "$RUNNER_TEMP/candidate/"
+          node --check "$RUNNER_TEMP/pages/review-ask-2026-12-14/ask-inline.mjs"
+      - name: Verify all 23 cities, prior ordinal/calendar guards and independent weekday means
+        run: |
+          set -euo pipefail
+          c="$RUNNER_TEMP/candidate"
+          data="$RUNNER_TEMP/pages/review-ask-2026-12-14/data.json"
+          node "$c/test.mjs" "$data" "$RUNNER_TEMP/proof/ordinal.json"
+          node "$c/multilingual-test.mjs" "$data" "$RUNNER_TEMP/proof/multilingual.json"
+          node "$c/weekday-test.mjs" "$data" "$RUNNER_TEMP/proof/weekday.json"
+          node "$c/context-test.mjs" "$data" "$RUNNER_TEMP/proof/context.json"
+      - name: Verify journal, diagnostic migration and existing challenge protection in SQLite
+        run: |
+          set -euo pipefail
+          c="$RUNNER_TEMP/candidate"
+          node --experimental-sqlite "$c/journal-test.mjs"
+          node --experimental-sqlite "$c/attempts-test.mjs"
+      - name: Browser regression on patched snapshot, Ukrainian and English desktop/mobile
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -n "$PREVIEW_CHROME_PATH"
+          cp "$RUNNER_TEMP/candidate/browser.mjs" "$RUNNER_TEMP/tools/browser.mjs"
+          mkdir -p "$RUNNER_TEMP/http"
+          ln -s "$RUNNER_TEMP/pages" "$RUNNER_TEMP/http/kyiv-air-alerts-grafana"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/http" > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/tools/browser.mjs" http://127.0.0.1:8123/kyiv-air-alerts-grafana/ "$RUNNER_TEMP/proof/browser" "$RUNNER_TEMP/proof/ordinal.json"
+          (cd "$RUNNER_TEMP/pages"; sha256sum -c "$RUNNER_TEMP/proof/changed-sha256.txt")
+      - name: Verify six synthetic multi-turn prompts with real free-quota model
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          export CONTEXT_MODEL_PROOF="$RUNNER_TEMP/proof/model.json"
+          node "$RUNNER_TEMP/candidate/context-model.mjs"
+      - name: Pin exact candidate modules and preview files for subsequent test release
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof/worker" "$RUNNER_TEMP/proof/frontend/en"
+          for f in worker.mjs core.mjs interpreter.mjs calendar.mjs journal.mjs attempts.mjs failure-code.sql clarification-field.sql; do cp "$RUNNER_TEMP/candidate/$f" "$RUNNER_TEMP/proof/worker/$f"; done
+          cd "$RUNNER_TEMP/pages/review-ask-2026-12-14"
+          cp index.html ask-inline.mjs ask-inline-core.mjs ask-inline-calendar.mjs "$RUNNER_TEMP/proof/frontend/"
+          cp en/index.html "$RUNNER_TEMP/proof/frontend/en/index.html"
+          cd "$RUNNER_TEMP/proof"
+          find worker frontend -type f -print0 | sort -z | xargs -0 sha256sum > candidate-sha256.txt
+          echo "CONTEXT_CANDIDATE_PASS"
+      - name: Update isolated preview Worker and D1 only (after all gates)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 "$RUNNER_TEMP/candidate/update-worker.py" "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-context-clarification-proof
+          path: ${{ runner.temp }}/proof/
+          retention-days: 30
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+          retention-days: 30
+  deploy:
+    needs: verify
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}review-ask-2026-12-14/
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - uses: actions/download-artifact@v4
+        with:
+          name: ask-context-clarification-proof
+          path: ${{ runner.temp }}/proof
+      - name: Verify changed public bytes
+        run: |
+          set -euo pipefail
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          while read -r hash file; do
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --max-time 25 "$base$file?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live-file" && printf '%s  %s\n' "$hash" "$RUNNER_TEMP/live-file" | sha256sum -c -; then break; fi
+              test "$attempt" -lt 5
+              sleep 2
+            done
+            echo "ASK_CONTEXT_LIVE_BYTE_PASS $file"
+          done < "$RUNNER_TEMP/proof/changed-sha256.txt"
+          for route in ask/ en/ask/ review-2026-12-04/ review-ask-2026-12-14/ review-ask-2026-12-14/en/; do curl -fsSL --retry 3 --max-time 25 "$base$route" -o /dev/null; done
