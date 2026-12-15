@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-12-15. **Ask multilingual release LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15**.
+Latest accepted transition: **ASK-WEEKDAY-HISTORY-CANDIDATE-PASS-2026-12-15** (candidate only; multilingual production remains LIVE).
 
 ## Working instructions
 
@@ -15,6 +15,8 @@ Latest accepted transition: **ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15**.
 ## Current tracks and open release gates
 
 - **Ask data:** Multilingual input LIVE on locked Netlify `6b2148e295f518fca04df7a4`; eight tested input languages, UA/EN answers, short bilingual notice. Archive 415/984 URLs and all 10 tour steps PASS. Separate EU production D1 journal and diagnostics unchanged; 90-day purge configured; physical purge and protected positive production query/feedback retest pending. Prior Worker content retained for rollback.
+
+- **Ask weekday fix candidate PASS; not deployed:** all three production `invalid_plan` cases recovered in exact private replay; one ambiguous case correctly unsupported. Random examples retained. Next: isolated test D1 migration and Worker/Pages release with pinned proof, protected human retest, then separate owner production GO.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +45,9 @@ Latest accepted transition: **ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-WEEKDAY-HISTORY-CANDIDATE-PASS-2026-12-15 — offline only
+- `fix/ask-weekday-history-20261215@213e5f84`, Actions #49632984593 SUCCESS, artifact #16924885614 SHA256 `cd0c1cdf60fee7e9c295288b4b385d07d4cd22688507241b0d7b455ef84572f5`. Diagnosis #49631386422: 3 invalid weekday plans omitted both dates; semantic audit #49631922675. All 3 exact real model cases now return verified full-history weekday count; fourth ambiguous case remains unsupported. 578 new checks/46 independent city-metric series, 1330 ordinal + 152 multilingual + 114 journal/attempt + 885 browser checks PASS. Pinned randomized-example preview #16899228542 preserved (5 changed/1984 unchanged). Nullable failure_code migration and clarifying messages prepared; native test D1 migration, test Worker/Pages activation and protected human retest pending. Production HOLD; no D1 writes, deployment, Neon or C6 mutation; 4 free-quota replay calls, no raw question export.
+
 ## ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15
 - `site-prod@49aa657f`, #49557935552 SUCCESS; proof #16886469920 SHA256 `421118d86d409ef3f225c4d3a014f6d99d8ac542b839569de73ac4581b865451`. Netlify `6b2148e295f518fca04df7a4` published READY+locked, one deploy. 5 files changed, 1007 unchanged; 56 asset/50 page witnesses; UA/EN live tour PASS; existing Worker code-only promotion, CORS/protection PASS. Monthly 28-blob repin and simulated 46-page addition PASS. No D1/Neon/C6/data mutation; protected positive multilingual prod retest pending.
 
