@@ -1,0 +1,57 @@
+name: Diagnose public Ask preview 403 boundary (read only)
+on:
+  push:
+    branches: [ask-preview-diagnosis-20261215]
+    paths: ['.github/workflows/ask-preview-edge-20261215.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Identify non-JSON edge response and verify route settings
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request, urllib.error
+          token=os.environ.get('CLOUDFLARE_API_TOKEN','').strip()
+          account=os.environ.get('CLOUDFLARE_ACCOUNT_ID','').strip()
+          assert token and re.fullmatch(r'[a-fA-F0-9]{32}',account)
+          base='https://api.cloudflare.com/client/v4/accounts/'+account
+          origin='https://olegbalakin-cmyk.github.io'
+          page=origin+'/kyiv-air-alerts-grafana/review-ask-2026-12-14/'
+          def fetch(url,method='GET',body=None,headers=None):
+              req=urllib.request.Request(url,data=body,headers=headers or {},method=method)
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as f:return f.status,dict(f.headers),f.read(16384)
+              except urllib.error.HTTPError as e:return e.code,dict(e.headers),e.read(16384)
+          def api(path):
+              status,_,raw=fetch(base+path,headers={'Authorization':'Bearer '+token,'Accept':'application/json'})
+              assert status==200, 'Cloudflare HTTP '+str(status)
+              b=json.loads(raw);assert b.get('success') is True
+              return b['result']
+          status,_,raw=fetch(page+'ask-inline-config.json')
+          assert status==200
+          cfg=json.loads(raw);ep=cfg['endpoint']
+          assert cfg['origin']==origin and re.fullmatch(r'https://air-alerts-ask-journal-preview\.[a-z0-9-]+\.workers\.dev/interpret',ep)
+          settings=api('/workers/scripts/air-alerts-ask-journal-preview/settings')
+          route=api('/workers/scripts/air-alerts-ask-journal-preview/subdomain')
+          origin_binding=[b for b in settings['bindings'] if b.get('name')=='ALLOWED_ORIGIN']
+          assert len(origin_binding)==1
+          print('ROUTE',json.dumps({'enabled':route.get('enabled'),'previews_enabled':route.get('previews_enabled'),'origin_matches':origin_binding[0].get('text')==origin}))
+          browser={'Origin':origin,'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36','Accept':'*/*','Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'cors','Sec-Fetch-Dest':'empty','Referer':origin+'/'}
+          for method,body,extra in [('OPTIONS',None,{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}),('POST',b'{}',{'Content-Type':'application/json'}),('GET',None,{})]:
+              status,h,raw=fetch(ep,method,body,{**browser,**extra})
+              lower={k.lower():v for k,v in h.items()}
+              t=raw.decode('utf-8','replace')
+              try: parsed=json.loads(t);err=parsed.get('error')
+              except Exception: err=None
+              known=['invalid_question','not_configured','origin','method','unavailable_or_invalid_plan']
+              markers=[s for s in ['error 1010','error 1020','error 1003','error 1006','access denied','just a moment','attention required','cloudflare','request blocked','forbidden','proxy','not allowed','error code: 1010','error code: 1020','error code: 1006'] if s in t.lower()]
+              print('EDGE',method,json.dumps({'status':status,'cors':lower.get('access-control-allow-origin')==origin,'server_cloudflare':'cloudflare' in lower.get('server','').lower(),'cf_ray_present':'cf-ray' in lower,'mitigated':lower.get('cf-mitigated')=='challenge','type':lower.get('content-type','').split(';')[0],'json_error':err if err in known else None,'markers':markers}))
+          print('Read only; no model calls or production changes.')
+          PY
