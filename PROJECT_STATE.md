@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+Latest accepted research transition: **ASK-DATA-CURRENT-MONTH-PREVIEW-LIVE-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14**. P
 
 ## Current tracks and open release gates
 
-- **Ask data:** compact panel below KPI, UA/EN tour updated; Pages LIVE (#49403134553; 117 checks), 60 recorded plans. Owner-only manual inference works. Next: design QA and protected Worker/Turnstile runtime. Netlify integration OFF.
+- **Ask data:** named-current-month fix live on protected GitHub Pages (#49501216643; 125 browser checks); real model and isolated Worker update PASS #49500908381. Next: owner positive browser retest, production copy gate and separate production GO. Netlify integration OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,23 +43,11 @@ Latest accepted research transition: **ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14**. P
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
-## ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14 — research only
-- Owner-requested move below KPI; bilingual tour step, existing seen flag retained. WIP@bc0a56e, #49403134553 SUCCESS: 117 browser checks, 10 tour steps, 3 changed files live byte PASS, 1985 unchanged. Proof #16813437479. Next: owner QA, protected runtime. No production changes.
+## ASK-DATA-CURRENT-MONTH-PREVIEW-LIVE-2026-12-15 — research only
+- Owner reported valid named-current-month question incorrectly unsupported; approved test activation. Baseline real inference reproduced unsupported. Fixed explicit month/year calendar guard and verified-day clipping, without shortening explicit historical ranges or accepting future requests. First regression #49500263631 failed future-tense guard; corrected WIP@fc24ba7. #49500908381 SUCCESS: 31 recorded new unit checks + 10 calendar checks, 5 bounded real model calls (baseline and 4 controls), existing isolated Worker updated, route unchanged, zero new resources. Proof #16860395170 SHA256 `51b304f773115a5e71fc1f8fbf35fba19fbfcc1d0d2d65f5e8b53cd929d4752b`. Frozen Dec14 source answers exact screenshot query for Dec1–13: 59 starts, 51h58m. WIP@b01da24 #49501216643 SUCCESS, 125 mocked-browser checks, 4 live-byte witnesses, 1985 unchanged files; proof #16860745415 `5519ca65aa75299ef360335f215e4d850490896db04fb1782e6a640d37e5758d`. Both Pages routes live; actual user reported prior unsupported response, positive human retest pending. Production copy gate unchanged; Netlify, Neon and site-prod not modified. Next: owner verifies same question and approves separate production release.
 
-## ASK-DATA-INLINE-PREVIEW-LIVE-2026-12-14 — research only
-- Owner requested inline dashboard panel, not separate page. Test #49399598289 failed compact-height assertion; corrected CSS in multicity-wip@8be921ba884fb0195bfca61d570c61b78b079e63. #49401931561 SUCCESS, 77 Chromium checks (UA/EN desktop/mobile), 146px desktop and 264px UA mobile collapsed; browser proof #16814010743 SHA256 `9091c18ac33e122cb7733861bc0786f3e903d92e39d8111e1bfcbafdc40b83c8`. Both `/review-ask-2026-12-14/` and `/review-ask-2026-12-14/en/` HTTP PASS. All 1,019 prior Pages files byte-identical. Frozen Dec14 site snapshot, 60 recorded plans, no live inference. Next owner inline design QA, then protected free-tier runtime. Netlify, Neon and site-prod not modified by preview.
-
-## ASK-DATA-PAGES-PREVIEW-LIVE-2026-12-14 — research preview only
-- Owner GO for GitHub Pages; integrated site design #49384494988 PASS (103 browser, 515 renderer, 108 data/calendar), artifact #16806496311 `da7ed532d23d7785d5b4105edf1970f827fd756fe84ec4dfc0c9eff7c8fd4e7c`. Publisher on allowed multicity-wip@e3e7de83, #49387601022 SUCCESS, both `/ask/` and `/en/ask/` HTTP PASS; preservation receipt #16806258248 `0aea7371a87d4f54a5d0d1cb200e313ff8189b0a71e284dcbcda381d2d0f4c05`. Reconstructed prior Dec4 review against 9 exact live/hash witnesses, retained 1,016 files. No change to Pages protection, Netlify, Neon, site-prod or C2/C6. Pages noindex, 60 recorded plans, no live inference. Next: owner design QA and separately protected free-tier Worker/Turnstile runtime gate.
-
-## ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14 — research; owner-confirmed first manual query
-- Owner confirms accurate manual answer from #49377560046 (one real Gemma 4 call; artifact #16802193320 SHA-256 `956d712561ae6384059b9456693ac0d9182d0177c7a602716400068895d759c3`). Natural UA/EN formatting PR #276 `eb2030617334bbf6ed55566936d84a9d99f20a68`, #49378948385 PASS: 515 renderer, 62 browser, 98 data, 10 calendar checks; HTML artifact #16803541602 SHA-256 `023c3f04793372bea77f7dbf126754c8795f4f3b914a390c2aa989fbc958657c` verified. Corrected old October example to pinned dashboard 195h53m. One inference, calculations unchanged; Kyiv-local elapsed-time share handles DST, comparison denominator explicit, district scopes preserved. Repin owner-only manual workflow for human-language QA; new prose awaits owner review. No public runtime or deployment.
-
-## ASK-DATA-PREVIEW-V2-PASS-2026-12-14 — owner accepts research UI
-- PR #276 `cd6706783b7258f4c573a103aa15aca62ba6e36a`; Actions #49371963058 PASS: 56 Chromium checks, 98 data and 10 calendar assertions; artifact #16797944939 SHA-256 `520faeddbcc2341d07ab4db20ab0156d3bcebdbf0634e41ce8544ed256fda14f` verified. Lower manual result now independent and visible. Model proof #49368455852: 60/60 tuned cases; new-question smoke #49369913478 PASS. Workers Free owner-confirmed. Manual owner-only Actions via PR #277; first manual dispatch pending. No Worker deployment, Netlify, Neon, site-prod, C2/C6 changes. Next: owner tests unseen questions and reviews interpretation; then separate live preview runtime gate.
-
-## ASK-DATA-PREVIEW-2026-12-14 — research only
-- PR #276, Actions #49369913478 PASS; 30 browser checks, one real query, no deploy. Next: owner QA.
+## ASK-DATA-PROTECTED-PREVIEW-2026-12-15 — research; real human question pending
+- Owner approved below-KPI design and requested removal of disconnected-AI/test copy before release. WIP@d4d4acab, #49405535536 SUCCESS (105 mocked browser checks, 6 exact live-byte witnesses, 1982 unchanged Pages files), proof #16814284348 `15a70f2053cc25391dd3a6ef1ce24735291a7ea00dd24652f15af6cf28ef23df`. Isolated Worker/real managed Turnstile configured; #49404543060 had 25 offline checks PASS but direct HTTP failed (Cloudflare 1010); #49405290494 actual allowed-browser missing/invalid token rejection PASS, proof #16813783235. No real inference in automated preview tests. GitHub Pages live-question UI, frozen Dec14 data; owner must verify a genuine new question through Turnstile before production. Mandatory `release_gate.py --production` rejects all disconnected/test messages, mock keys, preview banner, stale fixtures and preview endpoint; use current validated Git data. No Netlify/Neon/site-prod changes or paid-plan upgrade.
 
 <!-- coordination:history:end -->
 

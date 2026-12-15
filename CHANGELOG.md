@@ -33,6 +33,12 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### ASK-DATA-CURRENT-MONTH-PREVIEW-LIVE-2026-12-15 — research only
+- Real baseline unsupported reproduced; current named month fixed and clipped to verified completed days. #49500908381 real model and Worker update PASS, #49501216643 Pages activation PASS (125 browser checks, 4 live-byte witnesses, 1985 unchanged). User positive retest pending. No production changes.
+
+### ASK-DATA-PROTECTED-PREVIEW-2026-12-15 — research only
+- Owner GO for protected runtime and clean release copy. #49405535536 SUCCESS, 105 mocked browser checks, 6 live byte witnesses; #49405290494 real browser negative Turnstile PASS. Real positive user question pending. Production copy gate mandatory; no Netlify/Neon/site-prod changes.
+
 ### ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14 — research only
 - Panel below KPI; 10-step UA/EN tour. #49403134553 SUCCESS (117 checks, 3 exact live-file witnesses, 1985 files unchanged); proof #16813437479 `c3d41dc96ddda85d5b8ed7f886c78233bca4587f51b1c92ccae3048808a3d24d`. Netlify/Neon/site-prod unchanged; live inference pending.
 
@@ -44,23 +50,5 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 
 ### ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14 — research only
 - Owner manual #49377560046 accurate; natural UA/EN renderer #49378948385 PASS (515 renderer, 62 browser, 98 data, 10 calendar). One inference unchanged. Repin owner-only testing, owner prose review pending; no deployment.
-
-### ASK-DATA-PREVIEW-V2-PASS-2026-12-14 — owner accepts research UI
-- PR #276 `cd670678`; #49371963058 PASS (56 browser, 98 data, 10 calendar); artifact #16797944939 verified. Owner-only manual Actions via #277, first manual dispatch pending. No public deployment. Next: novel questions and isolated runtime QA.
-
-### ASK-DATA-PREVIEW-2026-12-14 — research only
-- PR #276, #49369913478 PASS: offline HTML (30 browser checks), one real query; owner-only manual workflow. No Netlify/Neon/site-prod changes. Public integration OFF.
-
-### UI-KPI-MONTH-TAIL-OFFLINE-PASS-2026-11-30-01 — late-month KPI fix, DRAFT only
-- PR #269 HEAD `0834ee26e145b4a3b43f5db015fcb2db1b4fceed`; Actions #46374648011 PASS (24 boundary tests, 276 UA/EN renderer cases, 23 cities), artifact #15355384030 hash verified. Partial-month prefix reconciled against monthly count/time/mean; older monthly coverage preserved. UI/release preflights PASS, release skipped. No browser QA or production publication; next task is UI review/release.
-
-### NEON-ARCHIVED-LEAVES-REMOVED-2026-11-28-01 — six archived leaves removed by owner
-- Owner manually removed six archived Neon leaves: br-small-wind-b5yah69o, br-quiet-tooth-b51ewryz, br-polished-haze-b5u6rpiz, br-icy-forest-b5mfyezq, br-quiet-hat-b5z5hdqu, br-misty-darkness-b5wkoiyk. Independent list_branches on green-cake-44216048 confirms 3 remaining: live br-bold-mode-b5rub8pq and ancestors br-young-feather-b5q19nli / br-wandering-sunset-b5835alw. Prior production reader #46123335756 targets live branch. Seven slots free under 10-branch limit. No production branch or pipeline change. Independent encrypted backup not yet configured; native snapshot rejected on non-root live branch.
-
-### C6-SEVASTOPOL-BOUNDARY-ACTIVATED-2026-11-28-01 — code activated, physical proof pending
-- Owner GO; incident #46151335220 blocked 22/23 on old boundary orphan 25036; C2 artifacts #15266786068 and #15254954934. PR #261 main@838222e54ee825478e9f9ff73c5da112e8f1295a exact reader pin, PR #260 site-prod@5bc03fd875fe762700424e2fed363ac0d9147da6 exact parser blob 22a0ca10664ec485db0780375ba4805c2296c674. Offline #46159874132 and #46159895861 SUCCESS (15 collector, 8 pins, 4 weekday); at most 3 extra history pages within 100-page cap; orphan veto, 23-city gate and freshness unchanged. No manual dispatch or Netlify deploy, no data changes in merge. Next physical C2/Neon/readback/Git-only cycle pending.
-
-### DOC-DST-STATUS-CLARIFIED-2026-11-22-01 — extra correction not required
-- Documentation-only clarification: replace ambiguous `DST_CORRECTION=OFF` *status label* in current state with `DST_EXTRA_CORRECTION=NOT_REQUIRED`. Actions #43706909819 SUCCESS and proof artifact #14159523883 confirm eight valid witnesses and three excluded stale UIDs. Research PR #182 remains unmerged/disabled; no environment flag, C2, Neon, Netlify or production data changes.
 
 <!-- coordination:history:end -->
