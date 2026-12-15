@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-SINGLE-CHALLENGE-PREVIEW-LIVE-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+Latest accepted research transition: **ASK-CLEAR-ORDINAL-PREVIEW-LIVE-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-SINGLE-CHALLENGE-PREVIEW-LIVE-2026-12
 
 ## Current tracks and open release gates
 
-- **Ask data:** LIVE on locked Netlify `6b21033a428d5f71e0b06fb2`. **Postcheck OPEN:** archive 415→392 months; HUD blocks tour Next pointer (keyboard works). Protected journal + longest-alert live on isolated Pages preview (#49520248361). Native EU test D1/289 browser checks PASS; daily cleanup configured, actual scheduled run and owner positive query/feedback pending. Single explicit challenge preview PASS #49524260184; real retest pending. Next: combined corrective QA and separate production GO. Production journal OFF.
+- **Ask data:** LIVE on locked Netlify `6b21033a428d5f71e0b06fb2`. **Postcheck OPEN:** archive 415→392 months; HUD blocks tour Next pointer (keyboard works). Protected journal + longest-alert live on isolated Pages preview (#49520248361). Native EU test D1/289 browser checks PASS; daily cleanup configured, actual scheduled run and owner positive query/feedback pending. Single explicit challenge preview PASS #49524260184; real retest pending. Ordinal clear-day/weekend preview PASS #49533743722; owner retest pending. Next: combined corrective QA and separate production GO. Production journal OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,10 @@ Latest accepted research transition: **ASK-SINGLE-CHALLENGE-PREVIEW-LIVE-2026-12
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-CLEAR-ORDINAL-PREVIEW-LIVE-2026-12-15 — research only
+- Owner reported penultimate clear-day question incorrectly answered latest. WIP@f13080aa: optional ordinal 1–100 for verified clear days/weekends, independent rank guard, explicit insufficient-match answer. #49533743722 SUCCESS: 1330 calculation checks across 23 cities, 57 journal regression, 9 real model cases, 445 mocked browser checks, 4 exact live byte witnesses, 1985 unchanged files. Proof #16877691769 SHA256 `12d806d741e83434856d93700082776300112a65195e6f73fe6620104853dee4`. Kyiv second-latest clear day Aug21 2026 on Dec13 cutoff. Existing journal preview Worker updated; route, EU D1 binding and purge schedule verified unchanged. Human retest pending. Production site-prod@78840214, Netlify and Neon unchanged; include in combined corrective QA.
+
+
 ## ASK-SINGLE-CHALLENGE-PREVIEW-LIVE-2026-12-15 — research only
 - Owner reported two bot checks. WIP@23ce1a4 removes example auto-submit, uses explicit Turnstile execution once per deliberate submit, removes widget after token; server verification unchanged. #49524260184 SUCCESS: 349 mocked browser checks, 3 exact live files, 1986 unchanged; proof #16871450578 SHA256 `e0eb6337c34e76965401b6d9556b8729b91e2fa0c3dadf601fe683f25c274fc5`. Actual user retest pending; include in combined corrective release. No production, Worker or Neon changes.
 
