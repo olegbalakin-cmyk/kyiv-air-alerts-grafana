@@ -1,5 +1,5 @@
 // Relative dates are calculated independently of the LLM, in Europe/Kyiv calendar days.
-import {dayNum,iso} from './ask-inline-core.mjs';
+import {dayNum,iso} from './core.mjs';
 function range(from,to){return {from,to}}
 function fullRange(from,to){return dayNum(from)<=dayNum(to)?range(from,to):null}
 function monthStart(y,m){return String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-01'}
