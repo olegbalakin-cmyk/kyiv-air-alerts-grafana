@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-D1-STORAGE-PASS-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+Latest accepted research transition: **ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-D1-STORAGE-PASS-2026-12-15**. Product
 
 ## Current tracks and open release gates
 
-- **Ask data:** LIVE on locked Netlify `6b21033a428d5f71e0b06fb2`. **Postcheck OPEN:** archive 415→392 months; HUD blocks tour Next pointer (keyboard works). Longest-alert/journal offline PASS; EU test D1 REST PASS. Next: native Worker/UI and purge cron QA, combined corrective release with owner GO; positive production question pending.
+- **Ask data:** LIVE on locked Netlify `6b21033a428d5f71e0b06fb2`. **Postcheck OPEN:** archive 415→392 months; HUD blocks tour Next pointer (keyboard works). Protected journal + longest-alert live on isolated Pages preview (#49520248361). Native EU test D1/289 browser checks PASS; daily cleanup configured, actual scheduled run and owner positive query/feedback pending. Next: combined corrective QA and separate production GO. Production journal OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,23 +43,13 @@ Latest accepted research transition: **ASK-D1-STORAGE-PASS-2026-12-15**. Product
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-15 — research only
+- Owner GO for integration. Research@28829c62, #49519786548 verify job PASS: 57 SQLite, 18 actual Worker-bound EU D1, 5 real-origin rejection, 289 mocked browser checks (UA/EN, desktop/mobile); proof #16869340362 SHA256 `aa3d988cb814171f986fbed2761b81d35c7fc60cb4118f8b8c385512a8668acc`. Temporary native proof Worker removed, synthetic rows cleaned. Separate `air-alerts-ask-journal-preview` Worker uses `air-alerts-ask-journal-test` only; no public read, notice gate, negative feedback, longest-alert operation. Daily 03:17 UTC purge configured/read back; handler verified on native D1 with simulated event, first physical scheduled event pending. Initial Pages deploy job rejected before steps; established WIP@da816b2 #49520248361 SUCCESS, proof #16869100859, six live byte witnesses, 1983 unchanged files. Real human query/report/feedback retest pending. Production Worker, site-prod, Netlify, Neon unchanged. Next: owner preview test and separately approved combined archive/tutorial/longest/journal correction.
+
+
 ## ASK-D1-STORAGE-PASS-2026-12-15
 - #49518462038 PASS: EU test D1 created, 27 real REST checks, synthetic rows cleaned to zero; proof #16868045958. Native Worker binding/browser and purge cron remain unverified. No production changes.
 
-
-## ASK-DATA-JOURNAL-OFFLINE-PASS-2026-12-15
-- Owner GO for private journal; research@30b7752, #49517658624 PASS (53 SQLite checks); D1 read HTTP401, permission pending. No live writes. Longest-alert #49516127950 PASS (109 checks, 6 model cases), proof #16867037768. Combined corrective QA pending.
-
-
-## ASK-DATA-PRODUCTION-LIVE-POSTCHECK-OPEN-2026-12-15
-- Owner GO; separate production Worker/Turnstile, no paid-plan change. site-prod@78840214, #49503496836 PASS (121 Ask checks, 138 chart cases), proof #16860733329. #49504067145 published and relocked Netlify `6b21033a428d5f71e0b06fb2`; overall postcheck FAIL. #49504709610 confirms exact Ask assets/config, Netlify HTML injections and archive mismatch. #49505166257 SUCCESS, proof #16860309442 SHA256 `d09a8afd1b286b98c15c2f8d2eb37c0324c89258a71ee4e9a10ac51b6f992505`: UA/EN panel clickable, 23 cities, tour keyboard PASS but Next pointer blocked by HUD; archive regressed Dec8→Nov13, 415→392 months. No C2/Neon mutation or second deploy. Human production question pending; one corrective deploy requires owner GO.
-
-
-## ASK-DATA-CURRENT-MONTH-PREVIEW-LIVE-2026-12-15 — research only
-- Owner reported valid named-current-month question incorrectly unsupported; approved test activation. Baseline real inference reproduced unsupported. Fixed explicit month/year calendar guard and verified-day clipping, without shortening explicit historical ranges or accepting future requests. First regression #49500263631 failed future-tense guard; corrected WIP@fc24ba7. #49500908381 SUCCESS: 31 recorded new unit checks + 10 calendar checks, 5 bounded real model calls (baseline and 4 controls), existing isolated Worker updated, route unchanged, zero new resources. Proof #16860395170 SHA256 `51b304f773115a5e71fc1f8fbf35fba19fbfcc1d0d2d65f5e8b53cd929d4752b`. Frozen Dec14 source answers exact screenshot query for Dec1–13: 59 starts, 51h58m. WIP@b01da24 #49501216643 SUCCESS, 125 mocked-browser checks, 4 live-byte witnesses, 1985 unchanged files; proof #16860745415 `5519ca65aa75299ef360335f215e4d850490896db04fb1782e6a640d37e5758d`. Both Pages routes live; actual user reported prior unsupported response, positive human retest pending. Production copy gate unchanged; Netlify, Neon and site-prod not modified. Next: owner verifies same question and approves separate production release.
-
-## ASK-DATA-PROTECTED-PREVIEW-2026-12-15 — research; real human question pending
-- Owner approved below-KPI design and requested removal of disconnected-AI/test copy before release. WIP@d4d4acab, #49405535536 SUCCESS (105 mocked browser checks, 6 exact live-byte witnesses, 1982 unchanged Pages files), proof #16814284348 `15a70f2053cc25391dd3a6ef1ce24735291a7ea00dd24652f15af6cf28ef23df`. Isolated Worker/real managed Turnstile configured; #49404543060 had 25 offline checks PASS but direct HTTP failed (Cloudflare 1010); #49405290494 actual allowed-browser missing/invalid token rejection PASS, proof #16813783235. No real inference in automated preview tests. GitHub Pages live-question UI, frozen Dec14 data; owner must verify a genuine new question through Turnstile before production. Mandatory `release_gate.py --production` rejects all disconnected/test messages, mock keys, preview banner, stale fixtures and preview endpoint; use current validated Git data. No Netlify/Neon/site-prod changes or paid-plan upgrade.
 
 <!-- coordination:history:end -->
 

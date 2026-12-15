@@ -33,6 +33,10 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-15 — research only
+- #49519786548 verify PASS (57 SQLite, 18 native D1, 5 real-origin rejection, 289 mocked browser checks); proof #16869340362. Temporary proof Worker removed, daily 03:17 UTC purge configured, physical cron pending. #49520248361 Pages SUCCESS (6 exact live files, 1983 unchanged); longest-alert, notice and feedback live in test only. Owner real query pending; no Netlify/Neon/site-prod changes.
+
+
 ### ASK-D1-STORAGE-PASS-2026-12-15 — research only
 - Owner updated D1 permission; HTTP200. Research@560baf1, #49518462038 SUCCESS: isolated EU test database created, 27 actual D1 REST checks; 90-day deletion and synthetic cleanup PASS, zero remaining rows. Proof #16868045958, SHA256 `3335a60f7464aee001d1dbcfa1fef0543a2def323c24cbc075927d5d9127bec3`. Native Worker binding, browser integration and scheduled purge pending. No production collection, Netlify or Neon changes.
 
@@ -53,14 +57,5 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 
 ### ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14 — research only
 - Panel below KPI; 10-step UA/EN tour. #49403134553 SUCCESS (117 checks, 3 exact live-file witnesses, 1985 files unchanged); proof #16813437479 `c3d41dc96ddda85d5b8ed7f886c78233bca4587f51b1c92ccae3048808a3d24d`. Netlify/Neon/site-prod unchanged; live inference pending.
-
-### ASK-DATA-INLINE-PREVIEW-LIVE-2026-12-14 — research only
-- Owner-requested inline dashboard panel; #49401931561 SUCCESS (77 Chromium checks, 146px desktop/264px UA mobile); both bilingual preview routes HTTP PASS. All 1,019 prior Pages files unchanged. Saved examples only. No Netlify/Neon/site-prod changes. Next: design QA and protected runtime.
-
-### ASK-DATA-PAGES-PREVIEW-LIVE-2026-12-14 — research only
-- Owner GO; #49384494988 PASS (103 browser checks); #49387601022 SUCCESS, `/ask/` and `/en/ask/` served on GitHub Pages. Prior Dec4 review retained; no Netlify/Neon/site-prod changes. Saved examples only; protected live runtime pending.
-
-### ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14 — research only
-- Owner manual #49377560046 accurate; natural UA/EN renderer #49378948385 PASS (515 renderer, 62 browser, 98 data, 10 calendar). One inference unchanged. Repin owner-only testing, owner prose review pending; no deployment.
 
 <!-- coordination:history:end -->
