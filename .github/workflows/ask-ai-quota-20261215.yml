@@ -1,0 +1,52 @@
+name: Workers AI daily quota (read only)
+on:
+  push:
+    branches: [ask-preview-diagnosis-20261215]
+    paths: ['.github/workflows/ask-ai-quota-20261215.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Read current UTC-day account-wide analytics, zero inference calls
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt,json,math,os,re,urllib.request,urllib.error
+          token=os.environ["CLOUDFLARE_API_TOKEN"].strip()
+          account=os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+          assert token and re.fullmatch(r"[a-fA-F0-9]{32}",account)
+          now=dt.datetime.now(dt.timezone.utc)
+          day=now.date().isoformat()
+          query='query($a: String!, $d: Date!) { viewer { accounts(filter: { accountTag: $a }) { aiInferenceAdaptiveGroups(limit: 1, filter: { date: $d }) { count sum { totalNeurons totalInputTokens totalOutputTokens } } } } }'
+          def run(q):
+              req=urllib.request.Request("https://api.cloudflare.com/client/v4/graphql",data=json.dumps({"query":q,"variables":{"a":account,"d":day}}).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as f:d=json.load(f)
+              except urllib.error.HTTPError as e:
+                  print("QUOTA_HTTP_ERROR",e.code);return None
+              if d.get("errors"):
+                  errs=[]
+                  for e in d["errors"]:
+                      msg=str(e.get("message",""))
+                      msg=re.sub(r"[a-fA-F0-9]{32,}","[redacted]",msg).replace(token,"[redacted]")
+                      errs.append(msg[:400])
+                  print("QUOTA_GRAPHQL_ERRORS",json.dumps(errs));return None
+              acc=d["data"]["viewer"]["accounts"]
+              assert len(acc)==1
+              return acc[0]["aiInferenceAdaptiveGroups"]
+          data=run(query)
+          if data is None:raise SystemExit("Unable to read account analytics; do not assume zero usage.")
+          assert len(data)<=1
+          used=0;count=0;tin=0;tout=0
+          if data:
+              row=data[0];s=row["sum"]
+              used=float(s["totalNeurons"]);count=int(row["count"]);tin=int(s["totalInputTokens"]);tout=int(s["totalOutputTokens"])
+          assert math.isfinite(used) and used>=0
+          print("ASK_AI_QUOTA",json.dumps({"utcDay":day,"observedAt":now.isoformat(),"dailyFreeNeurons":10000,"usedNeurons":used,"remainingNeurons":max(0,10000-used),"requests":count,"inputTokens":tin,"outputTokens":tout,"averageNeuronsPerRequest":used/count if count else None,"inferenceCallsByThisAudit":0}))
+          PY
