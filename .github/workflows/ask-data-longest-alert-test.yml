@@ -1,0 +1,37 @@
+name: Ask Data longest individual alert — isolated operation proof
+on:
+  push:
+    branches: [research/ask-data-longest-alert-20261215]
+    paths: ['.github/workflows/ask-data-longest-alert-test.yml','research/ask-data-longest-alert/*.mjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research/ask-data-longest-alert/
+            kyiv-air-alerts-grafana/data/dashboard_data.json
+            kyiv-air-alerts-grafana/data/site_derived.json
+          sparse-checkout-cone-mode: false
+      - run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/longest-proof"
+          node --check 'research/ask-data-longest-alert/client.mjs'
+          node 'research/ask-data-longest-alert/test.mjs' kyiv-air-alerts-grafana/data "$RUNNER_TEMP/longest-proof/unit.json"
+      - name: Six bounded real model questions, no deployment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node 'research/ask-data-longest-alert/model-test.mjs' kyiv-air-alerts-grafana/data "$RUNNER_TEMP/longest-proof/model.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-longest-operation-proof
+          path: ${{ runner.temp }}/longest-proof/
+          retention-days: 30
