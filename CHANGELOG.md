@@ -33,6 +33,10 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### ASK-SINGLE-CHALLENGE-PREVIEW-LIVE-2026-12-15 — research only
+- Examples fill only; single explicit challenge per submit, no verification on editing, no concurrent duplicate requests. #49524260184 SUCCESS (349 mocked browser checks; 3 live files, 1986 unchanged), proof #16871450578. Actual retest pending; production and server unchanged.
+
+
 ### ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-15 — research only
 - #49519786548 verify PASS (57 SQLite, 18 native D1, 5 real-origin rejection, 289 mocked browser checks); proof #16869340362. Temporary proof Worker removed, daily 03:17 UTC purge configured, physical cron pending. #49520248361 Pages SUCCESS (6 exact live files, 1983 unchanged); longest-alert, notice and feedback live in test only. Owner real query pending; no Netlify/Neon/site-prod changes.
 

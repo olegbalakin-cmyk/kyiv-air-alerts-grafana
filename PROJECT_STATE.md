@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+Latest accepted research transition: **ASK-SINGLE-CHALLENGE-PREVIEW-LIVE-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-1
 
 ## Current tracks and open release gates
 
-- **Ask data:** LIVE on locked Netlify `6b21033a428d5f71e0b06fb2`. **Postcheck OPEN:** archive 415→392 months; HUD blocks tour Next pointer (keyboard works). Protected journal + longest-alert live on isolated Pages preview (#49520248361). Native EU test D1/289 browser checks PASS; daily cleanup configured, actual scheduled run and owner positive query/feedback pending. Next: combined corrective QA and separate production GO. Production journal OFF.
+- **Ask data:** LIVE on locked Netlify `6b21033a428d5f71e0b06fb2`. **Postcheck OPEN:** archive 415→392 months; HUD blocks tour Next pointer (keyboard works). Protected journal + longest-alert live on isolated Pages preview (#49520248361). Native EU test D1/289 browser checks PASS; daily cleanup configured, actual scheduled run and owner positive query/feedback pending. Single explicit challenge preview PASS #49524260184; real retest pending. Next: combined corrective QA and separate production GO. Production journal OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,10 @@ Latest accepted research transition: **ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-1
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-SINGLE-CHALLENGE-PREVIEW-LIVE-2026-12-15 — research only
+- Owner reported two bot checks. WIP@23ce1a4 removes example auto-submit, uses explicit Turnstile execution once per deliberate submit, removes widget after token; server verification unchanged. #49524260184 SUCCESS: 349 mocked browser checks, 3 exact live files, 1986 unchanged; proof #16871450578 SHA256 `e0eb6337c34e76965401b6d9556b8729b91e2fa0c3dadf601fe683f25c274fc5`. Actual user retest pending; include in combined corrective release. No production, Worker or Neon changes.
+
+
 ## ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-15 — research only
 - Owner GO for integration. Research@28829c62, #49519786548 verify job PASS: 57 SQLite, 18 actual Worker-bound EU D1, 5 real-origin rejection, 289 mocked browser checks (UA/EN, desktop/mobile); proof #16869340362 SHA256 `aa3d988cb814171f986fbed2761b81d35c7fc60cb4118f8b8c385512a8668acc`. Temporary native proof Worker removed, synthetic rows cleaned. Separate `air-alerts-ask-journal-preview` Worker uses `air-alerts-ask-journal-test` only; no public read, notice gate, negative feedback, longest-alert operation. Daily 03:17 UTC purge configured/read back; handler verified on native D1 with simulated event, first physical scheduled event pending. Initial Pages deploy job rejected before steps; established WIP@da816b2 #49520248361 SUCCESS, proof #16869100859, six live byte witnesses, 1983 unchanged files. Real human query/report/feedback retest pending. Production Worker, site-prod, Netlify, Neon unchanged. Next: owner preview test and separately approved combined archive/tutorial/longest/journal correction.
 
