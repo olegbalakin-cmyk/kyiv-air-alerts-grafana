@@ -1,0 +1,63 @@
+/* Protected, user-facing Ask Data. One request per submission, no saved answers. */
+import {fromDashboard,validatePlan,execute,formatResult,formatSource,formatDataError,kyivDate} from './ask-inline-core.mjs';
+import {fitOpenPeriods} from './ask-inline-calendar.mjs';
+const root=document.getElementById('askInline');if(!root)throw Error('missing ask panel');
+const q=id=>root.querySelector('#'+id),input=q('askInlineQuestion'),button=q('askInlineSubmit'),status=q('askInlineStatus'),result=q('askInlineResult'),answer=q('askInlineAnswer'),source=q('askInlineSource'),challenge=q('askInlineChallenge'),form=q('askInlineForm');
+const uk=document.documentElement.lang!=='en',lang=uk?'uk':'en';
+const T=uk?{loading:'Готуємо відповідь…',data:'Завантажуємо дані…',verifying:'Перевірка безпеки…',error:'Не вдалося отримати відповідь. Спробуйте ще раз трохи пізніше.',limit:'Тимчасовий ліміт запитань. Спробуйте пізніше.',verifyError:'Не вдалося пройти перевірку безпеки. Спробуйте ще раз.',dataError:'Не вдалося підтвердити дані. Спробуйте пізніше.',copied:'Скопійовано.',copyFail:'Виділіть текст відповіді, щоб скопіювати його.'}:{loading:'Preparing your answer…',data:'Loading data…',verifying:'Security check…',error:'Could not answer. Please try again later.',limit:'Temporary question limit reached. Try again later.',verifyError:'The security check did not succeed. Please try again.',dataError:'Could not verify the data. Try again later.',copied:'Copied.',copyFail:'Select the answer text to copy it.'};
+let config=null,indexCache=null,busy=false,last='',turnstileLoad=null,widget=null;
+async function getConfig(){
+ if(config)return config;
+ const r=await fetch(new URL('ask-inline-config.json',import.meta.url),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error('service');
+ const x=await r.json(),ep=new URL(x.endpoint);
+ if(x.mode!=='live'||x.origin!==location.origin||ep.protocol!=='https:'||!ep.hostname.endsWith('.workers.dev')||ep.pathname!=='/interpret'||ep.username||ep.password||ep.search||ep.hash||!/^0x[A-Za-z0-9_-]{10,60}$/.test(x.siteKey))throw Error('service');
+ const dataUrl=new URL(x.dataUrl,document.baseURI);
+ const raw='https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/dashboard_data.json';
+ if(dataUrl.href!==raw&&!(x.dataUrl==='data.json'&&dataUrl.origin===location.origin))throw Error('service');
+ config={endpoint:ep.href,siteKey:x.siteKey,dataUrl:dataUrl.href};return config;
+}
+async function loadIndex(cfg){
+ if(indexCache&&Date.now()-indexCache.at<120000)return indexCache.index;
+ try{const r=await fetch(cfg.dataUrl,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error('source');const index=fromDashboard(await r.json());indexCache={at:Date.now(),index};return index}catch{throw Error('data')}
+}
+function clearAnswer(){result.hidden=true;answer.textContent='';source.textContent='';last='';q('askInlineCopy').disabled=true}
+function setBusy(on){busy=on;button.disabled=on;input.readOnly=on;form.setAttribute('aria-busy',String(on));root.querySelectorAll('.ask-example').forEach(el=>el.disabled=on)}
+function loadTurnstile(){
+ if(window.turnstile?.render)return Promise.resolve(window.turnstile);
+ if(turnstileLoad)return turnstileLoad;
+ turnstileLoad=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  let done=false;const finish=(error)=>{if(done)return;done=true;clearTimeout(timer);delete window.onAskInlineTurnstileLoaded;if(error){script.remove();turnstileLoad=null;reject(Error('challenge'))}else resolve(window.turnstile)};
+  const timer=setTimeout(()=>finish(true),15000);
+  window.onAskInlineTurnstileLoaded=()=>finish(!window.turnstile?.render);
+  script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onAskInlineTurnstileLoaded&render=explicit';script.async=true;script.onerror=()=>finish(true);document.head.append(script);
+ });return turnstileLoad;
+}
+function removeWidget(){if(widget!==null&&window.turnstile?.remove){try{window.turnstile.remove(widget)}catch{}}widget=null;challenge.hidden=true;challenge.replaceChildren()}
+async function getToken(cfg){
+ const ts=await loadTurnstile();removeWidget();challenge.hidden=false;
+ return new Promise((resolve,reject)=>{
+  let done=false;
+  const finish=(err,token)=>{if(done)return;done=true;clearTimeout(timer);if(err)reject(Error('challenge'));else resolve(token)};
+  const timer=setTimeout(()=>finish(true),90000);
+  try{widget=ts.render(challenge,{sitekey:cfg.siteKey,action:'ask_data',theme:'dark',size:'flexible',appearance:'interaction-only',execution:'render',retry:'never','refresh-expired':'manual',callback:t=>finish(typeof t!=='string'||!t,t),'error-callback':()=>finish(true),'expired-callback':()=>finish(true),'timeout-callback':()=>finish(true)})}catch{finish(true)}
+ });
+}
+async function submit(){
+ if(busy)return;const question=input.value.trim();if(question.length<3||question.length>500)return;
+ setBusy(true);clearAnswer();status.textContent=T.data;let idx=null;
+ try{
+  const cfg=await getConfig();idx=await loadIndex(cfg);status.textContent=T.verifying;
+  const token=await getToken(cfg);status.textContent=T.loading;
+  const r=await fetch(cfg.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,token}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(30000)});
+  if(r.status===429)throw Error('rate_limit');if(r.status===403)throw Error('challenge');if(!r.ok)throw Error('service');
+  const response=await r.json(),asOf=kyivDate(Date.now());
+  const plan=validatePlan(response.plan),effective=validatePlan(fitOpenPeriods(plan,question,asOf,idx)),out=execute(idx,effective);
+  last=formatResult(out,lang,false);answer.textContent=last;if(out.op!=='unsupported')source.textContent=formatSource(idx.meta.generated_at,lang);result.hidden=false;q('askInlineCopy').disabled=false;status.textContent='';
+ }catch(e){if(String(e.message).startsWith('coverage_gap:')){last=formatDataError(e,lang);answer.textContent=last;if(idx)source.textContent=formatSource(idx.meta.generated_at,lang);result.hidden=false;q('askInlineCopy').disabled=false;status.textContent=''}else{status.textContent=e.message==='rate_limit'?T.limit:e.message==='challenge'?T.verifyError:e.message==='data'?T.dataError:T.error}}
+ finally{removeWidget();setBusy(false)}
+}
+form.addEventListener('submit',e=>{e.preventDefault();submit()});
+root.querySelectorAll('.ask-example').forEach(el=>el.addEventListener('click',()=>{if(busy)return;input.value=el.textContent;submit()}));
+q('askInlineCopy').addEventListener('click',async()=>{if(!last)return;try{await navigator.clipboard.writeText(last+(source.textContent?'\n'+source.textContent:''));status.textContent=T.copied}catch{status.textContent=T.copyFail}});
