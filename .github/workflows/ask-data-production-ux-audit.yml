@@ -1,0 +1,31 @@
+name: Ask Data production UX and previous-archive comparison (read only)
+on:
+  push:
+    branches: [release/ask-data-production-20261215]
+    paths: ['.github/workflows/ask-data-production-ux-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/ask-data-production-release/
+      - name: Read-only actual browser controls and previous/current static archive
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ux-proof"
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          cp 'docs/ask-data-production-release/ux-audit.mjs' "$RUNNER_TEMP/tools/ux-audit.mjs"
+          node "$RUNNER_TEMP/tools/ux-audit.mjs" "$RUNNER_TEMP/ux-proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-production-ux-audit-proof
+          path: ${{ runner.temp }}/ux-proof/
+          retention-days: 30
