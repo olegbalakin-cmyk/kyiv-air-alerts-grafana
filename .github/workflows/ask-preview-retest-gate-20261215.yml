@@ -1,0 +1,50 @@
+name: Ask preview retest and production readiness (read only)
+on:
+  push:
+    branches: [ask-preview-diagnosis-20261215]
+    paths: ['.github/workflows/ask-preview-retest-gate-20261215.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.actor == 'olegbalakin-cmyk' && github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check exact previously reported question and production bindings
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json,os,re,urllib.request,urllib.error
+          token=os.environ["CLOUDFLARE_API_TOKEN"].strip()
+          account=os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+          assert token and re.fullmatch(r"[a-fA-F0-9]{32}",account)
+          base="https://api.cloudflare.com/client/v4/accounts/"+account
+          def api(path,payload=None):
+              req=urllib.request.Request(base+path,data=None if payload is None else json.dumps(payload).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"},method="GET" if payload is None else "POST")
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as f:d=json.load(f)
+              except urllib.error.HTTPError as e:raise SystemExit("Cloudflare HTTP "+str(e.code)) from None
+              assert d.get("success") is True
+              return d["result"]
+          dbs=api("/d1/database?per_page=100")
+          db=[d for d in dbs if d.get("name")=="air-alerts-ask-journal-test"]
+          assert len(db)==1
+          settings=api("/workers/scripts/air-alerts-ask-journal-preview/settings")
+          b=[v for v in settings["bindings"] if v.get("name")=="ASK_JOURNAL" and v.get("type")=="d1"]
+          assert len(b)==1 and b[0].get("database_id",b[0].get("id"))==db[0]["uuid"]
+          query="SELECT a.stage, j.report_status, COUNT(*) AS n FROM ask_attempts a LEFT JOIN ask_journal j ON j.receipt_hash=a.receipt_hash WHERE a.question=? GROUP BY a.stage,j.report_status"
+          rs=api("/d1/database/"+db[0]["uuid"]+"/query",{"sql":query,"params":["Коли був передостанній день в Києві без тривог?"]})[0]["results"]
+          allowed={"accepted","planned","unsupported","model_error","model_timeout","invalid_plan","server_error"}
+          assert all(x["stage"] in allowed and isinstance(x["n"],int) for x in rs)
+          print("PROTECTED_EXACT_RETEST_AGGREGATE",json.dumps(rs))
+          agg=api("/d1/database/"+db[0]["uuid"]+"/query",{"sql":"SELECT stage, COUNT(*) AS n FROM ask_attempts GROUP BY stage","params":[]})[0]["results"]
+          assert all(x["stage"] in allowed and isinstance(x["n"],int) for x in agg)
+          print("PROTECTED_ALL_ATTEMPTS_AGGREGATE",json.dumps(agg))
+          prod=api("/workers/scripts/air-alerts-ask-data-prod/settings")
+          bs={v["name"]:v["type"] for v in prod["bindings"]}
+          print("PRODUCTION_RUNTIME_READINESS",json.dumps({"binding_types":bs,"separate_production_journal_exists":any(d.get("name")=="air-alerts-ask-journal-prod" for d in dbs)}))
+          print("No changes to Cloudflare resources, no inference calls, no raw questions/answers exported.")
+          PY
