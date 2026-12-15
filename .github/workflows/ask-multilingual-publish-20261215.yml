@@ -27,7 +27,7 @@ jobs:
         with:
           ref: 49aa657f941bd61f182265d0b246b7ef8d368494
           path: production
-          fetch-depth: 0
+          fetch-depth: 8
           persist-credentials: true
       - uses: actions/checkout@v4
         with:
@@ -45,17 +45,6 @@ jobs:
           path: monthly
           persist-credentials: false
           sparse-checkout: ops
-      - uses: actions/checkout@v4
-        with:
-          ref: 49aa657f941bd61f182265d0b246b7ef8d368494
-          path: simulation-source
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: 8ef5053c2f7cc6c8d5b127ec9608fb994c7b69ac
-          path: simulation-data
-          persist-credentials: false
-          sparse-checkout: kyiv-air-alerts-grafana/data
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -74,60 +63,48 @@ jobs:
           python3 preview-reference/docs/test-previews/ask-diagnostics/prepare.py "$RUNNER_TEMP/old"
           python3 preview-reference/docs/test-previews/ask-multilingual/prepare.py "$RUNNER_TEMP/new"
           python3 docs/ask-multilingual-release/bundle.py production "$RUNNER_TEMP/previous.zip" "$RUNNER_TEMP/preview.zip" "$RUNNER_TEMP/new" "$RUNNER_TEMP/old" "$RUNNER_TEMP/proof"
-      - name: Run existing calculation and new multilingual guards against unchanged production data
+      - name: Reuse immutable passed QA from exact identical previous candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          node "$RUNNER_TEMP/new/test.mjs" production/_site/data.json "$RUNNER_TEMP/proof/ordinal.json"
-          node "$RUNNER_TEMP/new/multilingual-test.mjs" production/_site/data.json "$RUNNER_TEMP/proof/multilingual.json"
-          node --experimental-sqlite "$RUNNER_TEMP/new/journal-test.mjs"
-          node --experimental-sqlite "$RUNNER_TEMP/new/attempts-test.mjs"
-      - name: Exact production frontend browser regression without additional model calls
-        run: |
-          set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2 chart.js@4.4.7
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/49557252001/jobs > "$RUNNER_TEMP/prior-jobs.json"
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16887742246/zip > "$RUNNER_TEMP/prior-qa.zip"
+          echo '3b00d285467cd0cf54dc06147fd8e4a33c46311d991bf3c5ef7ef24aa37193c5  '"$RUNNER_TEMP/prior-qa.zip" | sha256sum -c
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import json,sys,zipfile
+          from pathlib import Path
+          t=Path(sys.argv[1]);out=t/"proof"
+          jobs=json.loads((t/"prior-jobs.json").read_text())["jobs"]
+          assert len(jobs)==1 and jobs[0]["id"]==152587082763 and jobs[0]["conclusion"]=="failure"
+          steps={s["name"]:s["conclusion"] for s in jobs[0]["steps"]}
+          for step in ("Confirm accepted immutable model and prior production artifacts","Run existing calculation and new multilingual guards against unchanged production data","Exact production frontend browser regression without additional model calls","Verify future monthly archive rebuild preserves exact new frontend (simulation only)","Recover previous runtime and source only if previous site is still published"):
+           assert steps[step]=="success",step
+          assert steps["Actual protected production-origin browser negative tests"]=="failure"
+          assert steps["Publish one immutable bundle then relock and check exact live files"]=="skipped"
+          with zipfile.ZipFile(t/"prior-qa.zip") as z:
+           def read(suffix):
+            names=[n for n in z.namelist() if n==suffix or n.endswith("/"+suffix)]
+            assert len(names)==1,suffix
+            return z.read(names[0])
+           for f in ("files.json","bundle.json"):
+            assert json.loads(read(f))==json.loads((out/f).read_bytes()),f
+           assert json.loads(read("worker-restore.json"))["status"]=="PASS"
+           b=json.loads(read("ask-browser/browser-proof.json"));assert b["status"]=="PASS" and b["checks"]==837
+           u=json.loads(read("multilingual.json"));assert u["status"]=="PASS"
+           monthly=json.loads(read("monthly-pin.json"));assert monthly["approved_source"]=="49aa657f941bd61f182265d0b246b7ef8d368494" and len(monthly["blobs"])==28
+           for f in ("ordinal.json","multilingual.json","ask-browser/browser-proof.json","monthly-pin.json","monthly/promotion.json"):
+            dest=out/f;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(read(f))
+           assert json.loads((out/"monthly/promotion.json").read_text())["auto_promotion_decision"]=="AUTO_READY"
+          print("IDENTICAL_CANDIDATE_PREVIOUS_QA_REUSE_PASS")
+          PY
           python3 -m pip install playwright
-          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
-          export QA_DATA_DIR="$GITHUB_WORKSPACE/production/kyiv-air-alerts-grafana/data"
-          python3 - "$RUNNER_TEMP/new/browser.mjs" "$RUNNER_TEMP/tools/browser.mjs" <<'PY'
-          from pathlib import Path
-          import sys
-          s=Path(sys.argv[1]).read_text()
-          s=s.replace("route='review-ask-2026-12-14/'","route=''")
-          s=s.replace("dataUrl:'data.json'","dataUrl:'https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/dashboard_data.json'")
-          old="return u.startsWith(base)?r.continue():r.abort();"
-          assert s.count(old)==1
-          s=s.replace(old,"""const raw='https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/';
-          if(u.startsWith(raw)){const f=new URL(u).pathname.split('/').at(-1);return r.fulfill({path:path.join(process.env.QA_DATA_DIR,f),contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'}})}
-          if(u.startsWith('https://cdn.jsdelivr.net/npm/chart.js@4.4.7/'))return r.fulfill({path:path.join(path.dirname(process.argv[1]),'node_modules/chart.js/dist/chart.umd.js'),contentType:'application/javascript'});
-          return u.startsWith(base)?r.continue():r.abort();""")
-          Path(sys.argv[2]).write_text(s)
-          PY
-          python3 -m http.server 8123 --bind 127.0.0.1 --directory production/_site > "$RUNNER_TEMP/http.log" 2>&1 &
-          trap 'kill $! || true' EXIT
-          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
-          node "$RUNNER_TEMP/tools/browser.mjs" http://127.0.0.1:8123/ "$RUNNER_TEMP/proof/ask-browser" "$RUNNER_TEMP/proof/ordinal.json"
-      - name: Verify future monthly archive rebuild preserves exact new frontend (simulation only)
+      - name: Validate synchronous real-browser protection test on existing live runtime
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json,subprocess
-          from pathlib import Path
-          pin=Path("monthly/ops/seo_monthly_frontend_pin.json")
-          x=json.loads(pin.read_text())
-          assert x["approved_source"]=="2e376fea1bb8c14c9332885f0497eff4779f231c"
-          assert x["approved_deploy"]=="6b2141533b72e90484b5f91f"
-          x["approved_source"]="49aa657f941bd61f182265d0b246b7ef8d368494"
-          changes=[]
-          for p,v in x["blobs"].items():
-              actual=subprocess.check_output(["git","-C","production","hash-object",p],text=True).strip()
-              if v!=actual:changes.append(p)
-              x["blobs"][p]=actual
-          assert len(changes)==5 and len(x["blobs"])==28
-          pin.write_text(json.dumps(x,indent=2)+"\n")
-          PY
-          cp simulation-data/kyiv-air-alerts-grafana/data/dashboard_data.json simulation-source/kyiv-air-alerts-grafana/data/dashboard_data.json
-          python3 monthly/ops/seo_monthly_simulate.py simulation-source "$RUNNER_TEMP/proof/monthly"
-          cp monthly/ops/seo_monthly_frontend_pin.json "$RUNNER_TEMP/proof/monthly-pin.json"
+          mkdir -p "$RUNNER_TEMP/baseline-proof"
+          python3 docs/ask-multilingual-release/negative.py "$RUNNER_TEMP/baseline-proof"
+          cp "$RUNNER_TEMP/baseline-proof/negative.json" "$RUNNER_TEMP/proof/baseline-negative.json"
       - name: Confirm existing production lock and exact source before mutation
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
@@ -197,4 +174,4 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-# Second authorized attempt after confirmed Worker rollback and no Netlify deploy.
+# Third authorized attempt: immutable passed QA reused; synchronous CORS witness verified before changing production.
