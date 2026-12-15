@@ -1,0 +1,167 @@
+name: Ask production failed-plan diagnosis (read only)
+on:
+  push:
+    branches: [audit/ask-prod-journal-20261215]
+    paths: ['.github/workflows/ask-prod-failed-plan-audit-20261215.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch immutable accepted production proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 49557935552 --repo "$GITHUB_REPOSITORY" --name ask-multilingual-production-proof --dir "$RUNNER_TEMP/ask-prod-proof"
+      - name: Inspect exact failed records privately and verify live Worker code
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import datetime,email.parser,email.policy,hashlib,json,math,os,re,urllib.request,urllib.error
+          from pathlib import Path
+          token=os.environ["CLOUDFLARE_API_TOKEN"].strip()
+          account=os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+          assert token and re.fullmatch(r"[a-fA-F0-9]{32}",account)
+          base="https://api.cloudflare.com/client/v4/accounts/"+account
+          tmp=Path(os.environ["RUNNER_TEMP"])
+          work=tmp/"ask-diagnosis"
+          work.mkdir(mode=0o700)
+          def req(url,payload=None):
+              r=urllib.request.Request(url,data=None if payload is None else json.dumps(payload).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+              try:
+                  with urllib.request.urlopen(r,timeout=30) as f:return f.headers,f.read(5000000)
+              except urllib.error.HTTPError as e:raise RuntimeError("HTTP "+str(e.code)) from None
+          def api(path,payload=None):
+              _,raw=req(base+path,payload)
+              d=json.loads(raw)
+              assert d.get("success") is True
+              return d["result"]
+          name="air-alerts-ask-journal-prod"
+          path="/workers/scripts/"+name
+          dbs=api("/d1/database?per_page=100")
+          prod=[d for d in dbs if d.get("name")==name]
+          test=[d for d in dbs if d.get("name")=="air-alerts-ask-journal-test"]
+          assert len(prod)==len(test)==1 and prod[0]["uuid"]!=test[0]["uuid"]
+          bindings={b["name"]:b for b in api(path+"/settings")["bindings"]}
+          assert bindings["ASK_JOURNAL"]["type"]=="d1" and bindings["ASK_JOURNAL"].get("database_id",bindings["ASK_JOURNAL"].get("id"))==prod[0]["uuid"]
+          assert bindings["ALLOWED_ORIGIN"]["text"]=="https://ukraine-air-alerts.netlify.app"
+          proof=list((tmp/"ask-prod-proof").rglob("worker-promote.json"))
+          assert len(proof)==1
+          receipt=json.loads(proof[0].read_text())
+          assert receipt["status"]=="PASS" and receipt["worker"]==name
+          headers,raw=req(base+path)
+          msg=email.parser.BytesParser(policy=email.policy.default).parsebytes(("Content-Type: "+headers["Content-Type"]+"\r\nMIME-Version: 1.0\r\n\r\n").encode()+raw)
+          assert msg.is_multipart()
+          wanted=receipt["moduleSHA256"]
+          assert set(wanted)=={"worker.mjs","core.mjs","interpreter.mjs","calendar.mjs","journal.mjs","attempts.mjs"}
+          found={}
+          for part in msg.iter_parts():
+              f=part.get_filename() or part.get_param("name",header="Content-Disposition")
+              if f in wanted:
+                  assert f not in found
+                  found[f]=part.get_payload(decode=True)
+          assert {f:hashlib.sha256(v).hexdigest() for f,v in found.items()}==wanted,"Worker differs from accepted proof"
+          for f,v in found.items(): (work/f).write_bytes(v)
+          print("PROD_WORKER_PROOF_MATCH",len(found))
+          sql="SELECT a.question,a.redacted,a.created_at,a.stage,j.report_status,j.language FROM ask_attempts a LEFT JOIN ask_journal j ON j.receipt_hash=a.receipt_hash WHERE a.created_at<=? AND a.stage IN ('invalid_plan','unsupported') ORDER BY a.created_at"
+          rows=api("/d1/database/"+prod[0]["uuid"]+"/query",{"sql":sql,"params":[1797363536047]})[0]["results"]
+          assert sum(r["stage"]=="invalid_plan" for r in rows)==3 and sum(r["stage"]=="unsupported" for r in rows)==1
+          (work/"records.json").write_text(json.dumps(rows,ensure_ascii=False))
+          os.chmod(work/"records.json",0o600)
+          day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+          gql="query($a: String!, $d: Date!) { viewer { accounts(filter: { accountTag: $a }) { aiInferenceAdaptiveGroups(limit: 1, filter: { date: $d }) { count sum { totalNeurons } } } } }"
+          remaining=0
+          try:
+              _,raw=req("https://api.cloudflare.com/client/v4/graphql",{"query":gql,"variables":{"a":account,"d":day}})
+              j=json.loads(raw)
+              assert not j.get("errors")
+              acc=j["data"]["viewer"]["accounts"]
+              assert len(acc)==1
+              data=acc[0]["aiInferenceAdaptiveGroups"]
+              assert len(data)<=1
+              used=float(data[0]["sum"]["totalNeurons"]) if data else 0
+              assert math.isfinite(used) and used>=0
+              remaining=max(0,10000-used)
+          except Exception:
+              print("QUOTA_UNKNOWN_NO_REPLAY")
+          (work/"quota.json").write_text(json.dumps({"allowReplay":remaining>=2000}))
+          print("REPLAY_ALLOWED",remaining>=2000,"MAX_REAL_MODEL_CALLS",3)
+          PY
+      - name: Diagnose structural failure and replay at most three existing failed requests if free quota permits
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cd "$RUNNER_TEMP/ask-diagnosis"
+          cat > audit.mjs <<'JS'
+          import fs from 'node:fs';
+          import {MODEL,modelInput,parseModelOutput} from './interpreter.mjs';
+          import {CITIES,OPS,kyivDate,validatePlan,clearOrdinalHint,guardClearOrdinal,normalizeQueryHints} from './core.mjs';
+          import {calendarPeriods,calendarPlanGuard} from './calendar.mjs';
+          const rows=JSON.parse(fs.readFileSync('records.json','utf8')), {allowReplay}=JSON.parse(fs.readFileSync('quota.json','utf8'));
+          const token=process.env.CLOUDFLARE_API_TOKEN.trim(),account=process.env.CLOUDFLARE_ACCOUNT_ID.trim();
+          const fields=['op','city','metric','from','to','other_city','other_from','other_to','direction','ordinal'];
+          const errcodes=new Set(['model_output','invalid_plan','invalid_city','invalid_ordinal','invalid_metric','invalid_range','invalid_direction','invalid_date','empty_relative_period','relative_date_mismatch','ambiguous_relative_period','invalid_keys','invalid_object','invalid_day','clear_ordinal_mismatch','invalid_clear_ordinal','invalid_date_range']);
+          const errorCode=e=>e instanceof SyntaxError?'json_syntax':errcodes.has(e?.message)?e.message:'other_validation_error';
+          const cues={
+            alert:/тривог|тревог|alarm|alert|poplach|alerte|alarma/iu,
+            clear:/без\s+(?:\p{L}+\s+){0,3}(?:тривог|тревог)|without alerts|alert.free|without (?:any )?(?:air.raid )?alerts/iu,
+            count:/скільки|кількіст|количеств|how many|number of|кільк|count|сколько/iu,
+            duration:/годин|часу|триваліст|duration|hours|time under|часов|времени|длительност/iu,
+            compare:/порівн|порівня|ніж|більш|менш|compare|than|versus|сравн/iu,
+            maximum:/найбільш|найменш|найдовш|рекорд|most|fewest|longest|maximum|minimum|сам(?:ый|ая)|наибольш|наименьш/iu,
+            weekday:/понеділ|вівтор|серед|четвер|п.ятниц|субот|неділ|будн|вихідн|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday/iu,
+            latest:/останн|latest|last|most recent|последн/iu,
+            future:/завтра|сьогодні|прогноз|tomorrow|today|forecast|next month/iu,
+            casualty:/загибл|загину|поранен|casualt|fatalit|deaths|погиб|ранен/iu,
+            explicit_date:/\b20\d{2}\b|\d{1,4}[-./]\d{1,2}|січ|лют|берез|квіт|трав|черв|лип|серп|верес|жовт|листопад|груд|january|february|march|april|may|june|july|august|september|october|november|december/iu
+          };
+          let calls=0;
+          for(let i=0;i<rows.length;i++){
+            const r=rows[i],q=r.question,asOf=kyivDate(r.created_at);
+            const d={case:i+1,originalStage:r.stage,reportStatus:r.report_status,redacted:!!r.redacted};
+            if(r.redacted||typeof q!=='string'){console.log('SAFE_CASE',JSON.stringify({...d,replay:'skipped_redacted'}));continue}
+            const norm=normalizeQueryHints(q);
+            d.cues=Object.entries(cues).filter(([,re])=>re.test(norm)).map(([k])=>k);
+            d.script=/[\u0400-\u04ff]/u.test(q)?'cyrillic':/[a-z]/i.test(q)?'latin':'other';
+            d.relativePeriods=calendarPeriods(q,asOf).length;
+            const rank=clearOrdinalHint(q);d.ordinalHint=rank===null?'none':rank===0?'unsupported':'present';
+            d.lengthBand=q.length<=40?'short':q.length<=100?'medium':'long';
+            if(r.stage!=='invalid_plan'||!allowReplay||calls>=3){console.log('SAFE_CASE',JSON.stringify({...d,replay:r.stage==='invalid_plan'?'not_run':'not_needed'}));continue}
+            calls++;
+            try{
+              const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/run/'+MODEL,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(modelInput(q,asOf)),signal:AbortSignal.timeout(30000)});
+              if(!response.ok){console.log('SAFE_CASE',JSON.stringify({...d,replay:'http_error',httpStatus:response.status}));continue}
+              const j=await response.json();if(j.success===false){console.log('SAFE_CASE',JSON.stringify({...d,replay:'api_error'}));continue}
+              const output=j.result??j,raw=output?.choices?.[0]?.message?.content??output?.response;
+              const finish=output?.choices?.[0]?.finish_reason;
+              d.finishReason=['stop','length','content_filter','tool_calls'].includes(finish)?finish:'other_or_missing';
+              d.outputType=raw===null?'null':Array.isArray(raw)?'array':typeof raw;
+              if(typeof raw==='string'){
+                const trimmed=raw.trim();d.outputLength=trimmed.length;d.codeFence=trimmed.startsWith(String.fromCharCode(96,96,96));d.startsObject=trimmed.startsWith('{');d.endsObject=trimmed.endsWith('}');
+                try{
+                  const p=JSON.parse(trimmed);
+                  d.parsedType=p===null?'null':Array.isArray(p)?'array':typeof p;
+                  if(p&&typeof p==='object'&&!Array.isArray(p)){
+                    d.knownFields=fields.filter(k=>Object.hasOwn(p,k));d.extraFieldCount=Object.keys(p).filter(k=>!fields.includes(k)).length;
+                    d.op=OPS.includes(p.op)?p.op:'unknown_or_missing';
+                    if(Object.hasOwn(p,'city'))d.cityValid=Object.hasOwn(CITIES,p.city)||['all','oblast_centers'].includes(p.city);
+                    try{let plan=validatePlan(p);d.schema='pass';try{plan=guardClearOrdinal(plan,q);d.ordinalGuard='pass';try{calendarPlanGuard(plan,q,asOf);d.calendarGuard='pass'}catch(e){d.calendarGuard=errorCode(e)}}catch(e){d.ordinalGuard=errorCode(e)}}catch(e){d.schema=errorCode(e)}
+                  }
+                }catch(e){d.json=errorCode(e)}
+              }
+              try{const p=parseModelOutput(output,q,asOf);d.replay='valid';d.validOperation=OPS.includes(p.op)?p.op:'unknown'}catch(e){d.replay='invalid';d.reason=errorCode(e)}
+            }catch(e){d.replay=e?.name==='TimeoutError'?'timeout':'transport_or_processing_error'}
+            console.log('SAFE_CASE',JSON.stringify(d));
+          }
+          console.log('SAFE_DIAGNOSIS_COMPLETE',JSON.stringify({cases:rows.length,replayCalls:calls,productionWrites:0,rawTextExported:false}));
+          JS
+          node audit.mjs
+      - name: Remove private runner files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ask-diagnosis"
