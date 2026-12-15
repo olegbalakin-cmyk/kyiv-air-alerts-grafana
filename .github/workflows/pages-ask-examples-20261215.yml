@@ -1,0 +1,102 @@
+name: Ask randomized examples (preview only)
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths: ['.github/workflows/pages-ask-examples-20261215.yml']
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Activate Ask random examples preview')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs/test-previews/ask-challenge-recovery/
+            docs/test-previews/ask-clear-ordinal/
+            docs/test-previews/ask-diagnostics/
+            docs/test-previews/ask-multilingual/
+            docs/test-previews/ask-random-examples/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preserve exact accepted multilingual preview, change only examples
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/49554663128 --jq .conclusion | grep -Fx success
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16887096062/zip > "$RUNNER_TEMP/old.zip"
+          echo 'f0b7b31d454ec5285f6191ea2cfe795263965705941c6af1f41dcdd145b890c0  '"$RUNNER_TEMP/old.zip" | sha256sum -c
+          python3 docs/test-previews/ask-multilingual/prepare.py "$RUNNER_TEMP/candidate"
+          sed -i 's/16881610347/16887096062/g' "$RUNNER_TEMP/candidate/preserve.py"
+          python3 "$RUNNER_TEMP/candidate/preserve.py" "$RUNNER_TEMP/old.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json"
+          python3 docs/test-previews/ask-random-examples/patch.py "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json" "$RUNNER_TEMP/proof"
+          cp docs/test-previews/ask-random-examples/{examples,cases-test}.mjs "$RUNNER_TEMP/candidate/"
+          node --check "$RUNNER_TEMP/pages/review-ask-2026-12-14/ask-inline.mjs"
+      - name: Check all 90 ordered pairs, data coverage and 20 exact model prompts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node "$RUNNER_TEMP/candidate/cases-test.mjs" "$RUNNER_TEMP/pages/review-ask-2026-12-14" "$RUNNER_TEMP/proof/cases.json"
+      - name: Test reload variation, bilingual desktop/mobile and zero automatic inference
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -n "$PREVIEW_CHROME_PATH"
+          cp docs/test-previews/ask-random-examples/{browser-test,examples}.mjs "$RUNNER_TEMP/tools/"
+          mkdir -p "$RUNNER_TEMP/http"
+          ln -s "$RUNNER_TEMP/pages" "$RUNNER_TEMP/http/kyiv-air-alerts-grafana"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/http" > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/tools/browser-test.mjs" http://127.0.0.1:8123/kyiv-air-alerts-grafana/ "$RUNNER_TEMP/proof/browser"
+          (cd "$RUNNER_TEMP/pages"; sha256sum -c "$RUNNER_TEMP/proof/changed-sha256.txt")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-random-examples-proof
+          path: ${{ runner.temp }}/proof/
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+          retention-days: 30
+  deploy:
+    needs: build
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}review-ask-2026-12-14/
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - uses: actions/download-artifact@v4
+        with:
+          name: ask-random-examples-proof
+          path: ${{ runner.temp }}/proof
+      - name: Verify exact published example bytes
+        run: |
+          set -euo pipefail
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          while read -r hash file; do
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --max-time 25 "$base$file?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live-file" && printf '%s  %s\n' "$hash" "$RUNNER_TEMP/live-file" | sha256sum -c -; then break; fi
+              test "$attempt" -lt 5
+              sleep 2
+            done
+            echo "ASK_RANDOM_EXAMPLES_LIVE_BYTE_PASS $file"
+          done < "$RUNNER_TEMP/proof/changed-sha256.txt"
