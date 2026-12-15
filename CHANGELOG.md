@@ -33,6 +33,10 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### ASK-D1-STORAGE-PASS-2026-12-15 — research only
+- Owner updated D1 permission; HTTP200. Research@560baf1, #49518462038 SUCCESS: isolated EU test database created, 27 actual D1 REST checks; 90-day deletion and synthetic cleanup PASS, zero remaining rows. Proof #16868045958, SHA256 `3335a60f7464aee001d1dbcfa1fef0543a2def323c24cbc075927d5d9127bec3`. Native Worker binding, browser integration and scheduled purge pending. No production collection, Netlify or Neon changes.
+
+
 ### ASK-DATA-JOURNAL-OFFLINE-PASS-2026-12-15 — research only
 - Owner approved private D1 journal, reported answers, failure categories, feedback, 90-day purge. #49517658624 PASS (53 SQLite checks, no real model calls), D1 permission check HTTP401. Longest-alert #49516127950 PASS (109 checks, 6 model cases), proof #16867037768. No production changes. Corrective release pending integration, permissions and owner GO.
 
