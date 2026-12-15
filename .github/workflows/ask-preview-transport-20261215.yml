@@ -1,0 +1,72 @@
+name: Ask preview transport and journal diagnosis (read only)
+on:
+  push:
+    branches: [ask-preview-diagnosis-20261215]
+    paths: ['.github/workflows/ask-preview-transport-20261215.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/test-previews/ask-clear-ordinal/
+      - name: Check current public assets, CORS, route and aggregate journal
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, time, urllib.request, urllib.error, hashlib
+          from pathlib import Path
+          token=os.environ.get('CLOUDFLARE_API_TOKEN','').strip()
+          account=os.environ.get('CLOUDFLARE_ACCOUNT_ID','').strip()
+          assert token and re.fullmatch(r'[a-fA-F0-9]{32}',account)
+          base='https://api.cloudflare.com/client/v4/accounts/'+account
+          origin='https://olegbalakin-cmyk.github.io'
+          page=origin+'/kyiv-air-alerts-grafana/review-ask-2026-12-14/'
+          def fetch(url,method='GET',body=None,headers=None):
+              req=urllib.request.Request(url,data=body,headers=headers or {},method=method)
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as f:return f.status,dict(f.headers),f.read()
+              except urllib.error.HTTPError as e:return e.code,dict(e.headers),e.read()
+          def api(path,payload=None):
+              status,_,raw=fetch(base+path,'GET' if payload is None else 'POST',None if payload is None else json.dumps(payload).encode(),{'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+              assert status==200, 'Cloudflare HTTP '+str(status)
+              b=json.loads(raw);assert b.get('success') is True
+              return b['result']
+          headers={'Cache-Control':'no-cache','User-Agent':'AskPreviewDiagnosis/1.0'}
+          status,_,raw=fetch(page+'ask-inline-config.json',headers=headers)
+          assert status==200
+          cfg=json.loads(raw)
+          ep=cfg['endpoint']
+          assert cfg['origin']==origin and re.fullmatch(r'https://air-alerts-ask-journal-preview\.[a-z0-9-]+\.workers\.dev/interpret',ep)
+          print('PREVIEW_CONFIG_OK',cfg['mode'],cfg['dataUrl'])
+          for name,src in [('ask-inline.mjs','client.mjs'),('ask-inline-core.mjs','core.mjs')]:
+              status,_,raw=fetch(page+name,headers=headers)
+              print('ASSET',name,status,'same_as_ordinal_commit',raw==Path('docs/test-previews/ask-clear-ordinal/'+src).read_bytes())
+          for method,body,extra in [('OPTIONS',None,{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}),('POST',b'{}',{'Content-Type':'application/json'})]:
+              status,h,raw=fetch(ep,method,body,{'Origin':origin,**extra})
+              lower={k.lower():v for k,v in h.items()}
+              error=None
+              if raw:
+                  try:error=json.loads(raw).get('error')
+                  except Exception:error='non_json'
+              print('TRANSPORT',method,status,'cors_ok',lower.get('access-control-allow-origin')==origin,'error',error if error in (None,'invalid_question','not_configured','unavailable_or_invalid_plan','origin','non_json') else 'other')
+          db=[d for d in api('/d1/database?per_page=100') if d.get('name')=='air-alerts-ask-journal-test']
+          assert len(db)==1
+          settings=api('/workers/scripts/air-alerts-ask-journal-preview/settings')
+          binding=[b for b in settings['bindings'] if b.get('name')=='ASK_JOURNAL' and b.get('type')=='d1']
+          assert len(binding)==1 and binding[0].get('database_id',binding[0].get('id'))==db[0]['uuid']
+          result=api('/d1/database/'+db[0]['uuid']+'/query',{'sql':'SELECT interpretation_status, report_status, COUNT(*) AS n FROM ask_journal GROUP BY interpretation_status, report_status','params':[]})
+          rows=result[0]['results']
+          valid_i={'planned','unsupported','model_error','invalid_plan'}
+          valid_r={'answered','unsupported','coverage_gap','data_error','render_error','service_error',None}
+          assert all(x['interpretation_status'] in valid_i and x['report_status'] in valid_r and isinstance(x['n'],int) for x in rows)
+          print('JOURNAL_AGGREGATE',json.dumps(rows))
+          print('No secrets, question text, actual model calls or database changes.')
+          PY
