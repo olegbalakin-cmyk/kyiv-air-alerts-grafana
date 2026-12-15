@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-CLEAR-ORDINAL-PREVIEW-LIVE-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+Latest accepted research transition: **ASK-DIAGNOSTICS-PREVIEW-LIVE-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-CLEAR-ORDINAL-PREVIEW-LIVE-2026-12-15
 
 ## Current tracks and open release gates
 
-- **Ask data:** LIVE on locked Netlify `6b21033a428d5f71e0b06fb2`. **Postcheck OPEN:** archive 415→392 months; HUD blocks tour Next pointer (keyboard works). Protected journal + longest-alert live on isolated Pages preview (#49520248361). Native EU test D1/289 browser checks PASS; daily cleanup configured, actual scheduled run and owner positive query/feedback pending. Single explicit challenge preview PASS #49524260184; real retest pending. Ordinal clear-day/weekend preview PASS #49533743722; owner retest pending. Next: combined corrective QA and separate production GO. Production journal OFF.
+- **Ask data:** LIVE on locked Netlify `6b21033a428d5f71e0b06fb2`. **Postcheck OPEN:** archive 415→392 months; HUD blocks tour Next pointer. Isolated Pages preview now has ordinal clear-day answers, challenge recovery and pre-inference diagnostics (#49542877686). Test D1 journal + attempts, 90-day purge configured; actual scheduled run and owner positive query/feedback retest pending. Next: repeat exact owner question; resolve any remaining runtime error; combined archive/tutorial QA and separate production GO. Production journal OFF.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,10 @@ Latest accepted research transition: **ASK-CLEAR-ORDINAL-PREVIEW-LIVE-2026-12-15
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-DIAGNOSTICS-PREVIEW-LIVE-2026-12-15 — research only
+- WIP `8714dac1`, #49542877686 SUCCESS: 1330 calculation, 57 journal, 56 attempt, 705 browser checks, 1 real model exact owner query; native D1 and Worker update PASS. 3 live-byte witnesses, 1986 unchanged. Proof #16881710202 SHA256 `a349a60a5121be21a374f676feee3c06fe96ad0a349b86a241acd17308b82732`. Pre-model verified-attempt logging and distinct failure codes; no security bypass. Actual owner browser retest pending; pre-Worker failures cannot be stored server-side. No production, Netlify or Neon changes.
+
+
 ## ASK-CLEAR-ORDINAL-PREVIEW-LIVE-2026-12-15 — research only
 - Owner reported penultimate clear-day question incorrectly answered latest. WIP@f13080aa: optional ordinal 1–100 for verified clear days/weekends, independent rank guard, explicit insufficient-match answer. #49533743722 SUCCESS: 1330 calculation checks across 23 cities, 57 journal regression, 9 real model cases, 445 mocked browser checks, 4 exact live byte witnesses, 1985 unchanged files. Proof #16877691769 SHA256 `12d806d741e83434856d93700082776300112a65195e6f73fe6620104853dee4`. Kyiv second-latest clear day Aug21 2026 on Dec13 cutoff. Existing journal preview Worker updated; route, EU D1 binding and purge schedule verified unchanged. Human retest pending. Production site-prod@78840214, Netlify and Neon unchanged; include in combined corrective QA.
 
