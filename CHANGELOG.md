@@ -54,13 +54,4 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 ### ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14 — research only
 - Panel below KPI; 10-step UA/EN tour. #49403134553 SUCCESS (117 checks, 3 exact live-file witnesses, 1985 files unchanged); proof #16813437479 `c3d41dc96ddda85d5b8ed7f886c78233bca4587f51b1c92ccae3048808a3d24d`. Netlify/Neon/site-prod unchanged; live inference pending.
 
-### ASK-DATA-INLINE-PREVIEW-LIVE-2026-12-14 — research only
-- Owner-requested inline dashboard panel; #49401931561 SUCCESS (77 Chromium checks, 146px desktop/264px UA mobile); both bilingual preview routes HTTP PASS. All 1,019 prior Pages files unchanged. Saved examples only. No Netlify/Neon/site-prod changes. Next: design QA and protected runtime.
-
-### ASK-DATA-PAGES-PREVIEW-LIVE-2026-12-14 — research only
-- Owner GO; #49384494988 PASS (103 browser checks); #49387601022 SUCCESS, `/ask/` and `/en/ask/` served on GitHub Pages. Prior Dec4 review retained; no Netlify/Neon/site-prod changes. Saved examples only; protected live runtime pending.
-
-### ASK-DATA-NATURAL-RENDERER-PASS-2026-12-14 — research only
-- Owner manual #49377560046 accurate; natural UA/EN renderer #49378948385 PASS (515 renderer, 62 browser, 98 data, 10 calendar). One inference unchanged. Repin owner-only testing, owner prose review pending; no deployment.
-
 <!-- coordination:history:end -->
