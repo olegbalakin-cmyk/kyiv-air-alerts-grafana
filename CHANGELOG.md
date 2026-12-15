@@ -33,6 +33,10 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### ASK-MULTILINGUAL-PREVIEW-LIVE-2026-12-15 — research only
+- WIP `450b32d4`, #49554663128 SUCCESS, proof #16887620392: 152 new unit checks, 14 real model questions/8 languages, 837 browser checks, five public byte witnesses. Input PL/CS/DE/FR/ES/RU plus UK/EN; output site language UK/EN; other languages best effort. Test Worker updated, no production changes; real preview retest and separate promotion pending.
+
+
 ### ASK-CORRECTIVE-PRODUCTION-LIVE-2026-12-15
 - Owner GO; `site-prod@2e376fea`, #49550909169 PASS (real protected preview answered, separate EU production D1/Worker; no security bypass). #49551757984 SUCCESS; exact 1012-file build, Netlify `6b2141533b72e90484b5f91f` READY/published/locked; proof #16885162083 SHA256 `aa1f50dc1fac39caa7ddcd981dff3d9ebe3a9238308ced4fc5f940be8f6dca9b`. Restored 415 months/984 sitemap URLs, 56 asset witnesses/50 pages, 10-step tour UA/EN live PASS. Monthly 28-blob repin and full simulated 46-page addition #49551302321 PASS; physical monthly publication, actual production positive query/feedback and purge pending. No C6/Neon/data changes; prior Worker retained.
 
