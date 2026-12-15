@@ -1,0 +1,34 @@
+name: Ask Data journal — isolated SQLite and permission proof
+on:
+  push:
+    branches: [research/ask-data-journal-20261215]
+    paths: ['.github/workflows/ask-data-journal-proof.yml','research/ask-data-journal/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research/ask-data-journal/
+            research/ask-data-longest-alert/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate actual SQLite schema and guarded journal routes, no live inference
+        run: |
+          set -euo pipefail
+          cp 'research/ask-data-longest-alert/'{core,calendar,interpreter}.mjs 'research/ask-data-journal/'
+          node --check 'research/ask-data-journal/client.mjs'
+          node --experimental-sqlite 'research/ask-data-journal/test.mjs'
+      - name: Read-only D1 permission preflight
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 'research/ask-data-journal/preflight.py'

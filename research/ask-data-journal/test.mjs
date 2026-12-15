@@ -1,0 +1,34 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import worker from './worker.mjs';import {sanitize,recordInference,saveReport,saveFeedback,purge,RETENTION,RECEIPT_TTL} from './journal.mjs';
+const db=new DatabaseSync(':memory:');db.exec(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+const binding={prepare(sql){return {bind(...args){return {async run(){const x=db.prepare(sql).run(...args);return {success:true,meta:{changes:Number(x.changes)}}}}}}}};
+const rows=()=>db.prepare('SELECT * FROM ask_journal ORDER BY rowid').all();
+let checks=0,aiCalls=0,verificationCalls=0,validChallenge=true,mode='ok',rateAllowed=true;
+const eq=(a,b)=>{assert.deepEqual(a,b);checks++};const ok=a=>{assert.ok(a);checks++};
+const origin='https://owner-preview.example',host='owner-preview.example',question='How many alerts in Kyiv in October 2026?',plan={op:'total',city:'kyiv',metric:'count',from:'2026-10-01',to:'2026-10-31'},waits=[],ctx={waitUntil:p=>waits.push(p)};
+const env={ASK_JOURNAL:binding,ASK_LOG_RATE:{limit:async()=>({success:rateAllowed})},ALLOWED_ORIGIN:origin,TURNSTILE_HOSTNAME:host,TURNSTILE_SECRET:'mock-test-secret',ASK_RATE:{limit:async()=>({success:true})},AI:{run:async()=>{aiCalls++;if(mode==='error')throw Error('private-error');return {response:mode==='invalid'?'bad JSON':JSON.stringify(mode==='unsupported'?{op:'unsupported'}:plan)}}}};
+const realFetch=globalThis.fetch;globalThis.fetch=async()=>{verificationCalls++;return Response.json({success:validChallenge,hostname:host,action:'ask_data'})};
+const post=async(path,payload,overrides={},bindings=env)=>worker.fetch(new Request('https://worker.example'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1',...overrides},body:JSON.stringify(payload)}),bindings,ctx);
+const ask=q=>post('/interpret',{question:q,token:'fake-challenge-token'});
+const report=(receipt,status='answered',answer='Verified historical answer.')=>({receipt,status,answer,release:'a'.repeat(64),generatedAt:'2026-12-15T10:00:00+02:00',language:'en'});
+try{
+ eq((await post('/interpret',{question,token:'token'},{Origin:'https://other.example'})).status,403);eq(rows().length,0);
+ validChallenge=false;eq((await ask(question)).status,403);eq(aiCalls,0);eq(rows().length,0);validChallenge=true;
+ const good=await (await ask(question)).json();eq(good.plan,plan);ok(/^[a-f0-9]{64}$/.test(good.receipt));eq(rows().length,1);eq(rows()[0].question,question);eq(rows()[0].interpretation_status,'planned');ok(rows()[0].receipt_hash!==good.receipt);
+ eq((await post('/report',report(good.receipt))).status,200);eq(rows()[0].answer,'Verified historical answer.');eq(rows()[0].report_status,'answered');
+ eq((await post('/report',report(good.receipt,'answered','tampered'))).status,409);eq(rows()[0].answer,'Verified historical answer.');
+ eq((await post('/feedback',{receipt:good.receipt,vote:-1})).status,200);eq(rows()[0].feedback,-1);eq((await post('/feedback',{receipt:good.receipt,vote:1})).status,409);eq(rows()[0].feedback,-1);
+ eq((await post('/report',report('a'.repeat(64)))).status,409);rateAllowed=false;eq((await post('/report',report(good.receipt))).status,429);rateAllowed=true;
+ mode='unsupported';const no=await (await ask('Question unsupported by the model')).json();eq(no.plan,{op:'unsupported'});eq(rows().at(-1).interpretation_status,'unsupported');eq((await post('/report',report(no.receipt,'answered'))).status,409);eq((await post('/report',report(no.receipt,'unsupported','Unable to answer.'))).status,200);
+ mode='error';const err=await ask(question);eq(err.status,503);const error=await err.json();ok(error.receipt);eq(rows().at(-1).interpretation_status,'model_error');eq((await post('/report',report(error.receipt,'service_error','Try later.'))).status,200);
+ mode='invalid';const invalid=await ask(question);eq(invalid.status,503);eq(rows().at(-1).interpretation_status,'invalid_plan');
+ mode='ok';const privateResponse=await (await ask('My email is person@example.org')).json();eq(rows().at(-1).redacted,1);ok(!rows().at(-1).question.includes('example.org'));eq((await post('/report',report(privateResponse.receipt,'answered','contact +380 (67) 123-45-67'))).status,200);ok(!rows().at(-1).answer.includes('123-45'));
+ eq(sanitize("Скільки тривог 14.12.2026?",500).redacted,0);eq(sanitize('phone +380671234567',500).redacted,1);eq(sanitize('мій номер 1234',500).redacted,1);
+ const now=Date.now(),expired=await recordInference(env,ctx,{question,model:'test',plan,status:'planned',now:now-RECEIPT_TTL-10});eq(await saveReport(env,ctx,report(expired),now),false);eq(await saveFeedback(env,ctx,{receipt:expired,vote:1},now),false);
+ await recordInference(env,ctx,{question:'old',model:'test',plan,status:'planned',now:now-RETENTION-100});await purge(env,now);eq(rows().filter(x=>x.question==='old').length,0);
+ const failure={...env,ASK_JOURNAL:{prepare(){throw Error('db down')}}};const degraded=await (await post('/interpret',{question,token:'token'},{},failure)).json();eq(degraded.plan,plan);eq(degraded.receipt,null);
+ const noDb=await (await post('/interpret',{question,token:'token'},{},{...env,ASK_JOURNAL:null})).json();eq(noDb.plan,plan);eq(noDb.receipt,null);
+ const all=JSON.stringify(rows());for(const v of ['192.0.2.1','fake-challenge-token','mock-test-secret','private-error',good.receipt])ok(!all.includes(v));
+ eq((await post('/admin',{})).status,405);eq((await worker.fetch(new Request('https://worker.example/report',{headers:{Origin:origin}}),env,ctx)).status,405);
+ await Promise.all(waits);
+ console.log('ASK_JOURNAL_SQLITE_PASS',JSON.stringify({checks,rows:rows().length,simulatedModelCalls:aiCalls,verificationCalls,realModelCalls:0}));
+}finally{globalThis.fetch=realFetch;db.close()}
