@@ -60,7 +60,7 @@ def release(cli, token: str, output: Path) -> str:
     try:
         result = cli([
             "npx", "-y", "netlify-cli@latest", "deploy",
-            "--prod", "--dir=_site", "--site=" + SITE,
+            "--prod", "--no-build", "--dir=_site", "--site=" + SITE,
             "--auth=" + token, "--json",
         ], capture_output=True, text=True, check=False)
         if result.returncode:
