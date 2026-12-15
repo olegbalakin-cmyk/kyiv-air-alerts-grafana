@@ -10,8 +10,9 @@ for(const [lang,q,want] of CASES){
  const p=parseModelOutput({response:JSON.stringify(want)},q,DATE);eq(p,want);
  eq(modelInput(q,DATE).messages[1].content,q);
  eq(normalizeQueryHints(normalizeQueryHints(q)),normalizeQueryHints(q));
- const a=execute(idx,fitOpenPeriods(p,q,DATE,idx));
- for(const locale of ['uk','en']){ok(formatResult(a,locale,false).length>20)}
+ const effective=fitOpenPeriods(p,q,DATE,idx);
+ if(effective.to&&effective.to>idx.cities[effective.city].end){reject(()=>execute(idx,effective));eq(effective,p)}
+ else {const a=execute(idx,effective);for(const locale of ['uk','en'])ok(formatResult(a,locale,false).length>20)}
  if(want.ordinal){
   eq(clearOrdinalHint(q),want.ordinal);
   eq(guardClearOrdinal({...want,ordinal:1},q),want);
