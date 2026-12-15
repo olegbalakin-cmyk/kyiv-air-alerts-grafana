@@ -32,7 +32,7 @@ jobs:
           dbs=api("/d1/database?per_page=100")
           db=[d for d in dbs if d.get("name")=="air-alerts-ask-journal-prod"]
           assert len(db)==1
-          settings=api("/workers/scripts/air-alerts-ask-data-prod/settings")
+          settings=api("/workers/scripts/air-alerts-ask-journal-prod/settings")
           b=[v for v in settings["bindings"] if v.get("name")=="ASK_JOURNAL" and v.get("type")=="d1"]
           assert len(b)==1 and b[0].get("database_id",b[0].get("id"))==db[0]["uuid"]
           def query(sql):
