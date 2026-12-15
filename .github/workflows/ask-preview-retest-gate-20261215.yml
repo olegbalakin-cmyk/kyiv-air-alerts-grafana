@@ -40,7 +40,7 @@ jobs:
           allowed={"accepted","planned","unsupported","model_error","model_timeout","invalid_plan","server_error"}
           assert all(x["stage"] in allowed and isinstance(x["n"],int) for x in rs)
           print("PROTECTED_EXACT_RETEST_AGGREGATE",json.dumps(rs))
-          agg=api("/d1/database/"+db[0]["uuid"]+"/query",{"sql":"SELECT stage, COUNT(*) AS n FROM ask_attempts GROUP BY stage","params":[]})[0]["results"]
+          agg=api("/d1/database/"+db[0]["uuid"]+"/query",{"sql":"SELECT a.stage, j.report_status, j.operation, COUNT(*) AS n FROM ask_attempts a LEFT JOIN ask_journal j ON j.receipt_hash=a.receipt_hash GROUP BY a.stage,j.report_status,j.operation","params":[]})[0]["results"]
           assert all(x["stage"] in allowed and isinstance(x["n"],int) for x in agg)
           print("PROTECTED_ALL_ATTEMPTS_AGGREGATE",json.dumps(agg))
           prod=api("/workers/scripts/air-alerts-ask-data-prod/settings")
