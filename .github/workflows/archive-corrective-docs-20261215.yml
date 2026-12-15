@@ -1,0 +1,32 @@
+name: Archive corrective coordination docs (no deployment)
+on:
+  push:
+    branches: [ask-preview-diagnosis-20261215]
+    paths: ['.github/workflows/archive-corrective-docs-20261215.yml']
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: github.actor == 'olegbalakin-cmyk' && github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: archive/ask-corrective-20261215
+          fetch-depth: 0
+      - name: Canonical archival dry-run, archive and verify exact base history
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'bf5223ea8258f10926d409de9ecb94923e1c04a3'
+          python scripts/coordination_docs.py archive --dry-run
+          python scripts/coordination_docs.py archive --source-ref "$(git rev-parse HEAD)" --date 2026-12-15
+          python scripts/coordination_docs.py check
+          python scripts/coordination_docs.py verify --base-ref origin/main
+          git add PROJECT_STATE.md CHANGELOG.md docs/coordination-archive/
+          git diff --cached --name-only
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Archive previous accepted coordination records verbatim [skip netlify]"
+          git push origin HEAD:refs/heads/archive/ask-corrective-20261215
+          echo "CORRECTIVE_ARCHIVAL_PASS $(git rev-parse HEAD)"
