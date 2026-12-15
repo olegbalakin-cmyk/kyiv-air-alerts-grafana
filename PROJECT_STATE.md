@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-11-30. **Weekday split per-column percentages LIVE on locked Netlify; 23-city same-release PASS.** Historical Neon cutover `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged. `DST_EXTRA_CORRECTION=NOT_REQUIRED` (status label only; research selector remains disabled); live active-alert status uncertified. English/trend/SEO LIVE. C6 stabilization tracked separately.
-Latest accepted research transition: **ASK-CORRECTIVE-CANDIDATE-PASS-2026-12-15**. Production snapshot above remains the prior recorded state; this research checkpoint does not change it.
+**Date:** 2026-12-15. **Ask corrective release LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest accepted transition: **ASK-CORRECTIVE-PRODUCTION-LIVE-2026-12-15**.
 
 ## Working instructions
 
@@ -14,14 +14,14 @@ Latest accepted research transition: **ASK-CORRECTIVE-CANDIDATE-PASS-2026-12-15*
 
 ## Current tracks and open release gates
 
-- **Ask data:** LIVE locked Netlify `6b21033a428d5f71e0b06fb2`; archive/HUD fixes PASS in candidate only. Owner GO conditional; **HOLD**: real protected preview retest absent, production D1/Worker integration, monthly pin and final exact release QA pending. Test journal/90-day cron configured; physical purge pending. Production journal OFF.
+- **Ask data:** LIVE on locked Netlify `6b2141533b72e90484b5f91f`; archive 415/984 URLs and all 10 tour steps PASS. Separate EU production D1 journal and diagnostics ON, 90-day purge configured; physical purge and first actual production positive query/feedback pending. Prior Worker retained for rollback.
 
-- **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
+- **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
 - **Neon capacity/backup:** 3/10 branches remain (live + 2 ancestors); six archived leaves removed by owner. Independent encrypted backup pending; PITR 6h; native snapshot rejected for live non-root branch. No branch consolidation or recovery test yet.
 - **Sevastopol C6 boundary fix:** PRs #261/#260 merged; exact pinned collector active for next cycle; offline PASS, physical publication pending. Last successful C6 #46123335756, failed #46151335220. No Netlify deploy.
 - **Scheduled C2/C6:** backup scheduler PR #224 merged; owner PAT saved as Netlify secret, backup enabled in isolated deploy `6b02b299b68451c6ef022581` READY (cron :47 UTC hourly). Seven actual checks verified; fallback dispatch pending. #44850889425 last confirmed data publish; #44905215404 writer/readback PASS but Git-only publish blocked after concurrent UI PR #219. PR #221 merged `main@8eba3cd7`, UI-only race recovery offline 8+12 tests PASS (#44950124198), no Netlify. Physical repeat-cycle proof pending; `C6_STABILIZATION=OPEN`; 4h cron delivery unreliable (`C6_SCHEDULE_RELIABILITY=OPEN`).
-- **UI/SEO LIVE:** PR #194 bilingual archive/trends (936 sitemap URLs); Netlify locked, #43875088810 PASS. Monthly cron OFF.
+- **UI/SEO LIVE:** bilingual archive/trends; December #275 and corrective #49551757984 PASS. Monthly guarded automation approved and enabled #274; new 28-blob pin tested #49551302321, integration in this PR; next physical month-addition proof pending.
 
 - **Weekday UI LIVE:** PR #201 and correction PR #229 (based on PR #226), site-prod@49abd7a, Netlify `6b02d5edba0ff97b80b83052` READY/published/locked. Exact 5 JS/CSS and UA/EN markers, 23-city release parity independently PASS #45018970389. Per-weekday-bar hover/tap gives hours and its own percentages. C2/Neon unchanged; main release Actions #45018819545 published/relocked successfully but overall FAILED at byte-exact HTML smoke (Netlify-injected bytes); no redeploy required.
 - **Active23 UI LIVE:** PR #219, source-bound current day and URL rollover verified #44906316130; present in newer locked Netlify `6b02d5edba0ff97b80b83052`. Source-at-capture only.
@@ -35,7 +35,7 @@ Latest accepted research transition: **ASK-CORRECTIVE-CANDIDATE-PASS-2026-12-15*
 1. Verify actual Netlify `c6-backup` scheduled invocation and, once both age gates permit, one owner-actor `c6_run_now` C2→Neon→Git-only publish. Production Netlify must remain locked; GitHub cron remains active but unreliable. Verify next physical 23-city C2→Git cycles after UI-race fix PR #221: writer, 21/21 continuity, reader, Git-only publication and zero Netlify. A change in data/non-UI files blocks stale publication; next scheduled cycle or separately owner-triggered `c6_run_now` collects anew. Keep stabilization OPEN.
 2. Monitor Active23 current-day rows after subsequent Git-only cycles, including URL rollover, 23-city parity, stale unclosed cap, clear behavior and trend; no regular Netlify deploys.
 3. DST: no further activation/promotion. Preserve the source UTC fix and exact C2 canonical selector; in the next **scheduled** 23-city proof, verify the same eight witnesses and that three stale UIDs remain absent from calculations. Do not delete physical Neon evidence or enable the superseded research selector in PR #182.
-4. UI/SEO: archive and trend LIVE, Netlify locked. Investigate strict HTML post-smoke #43874825782 without unnecessary deploy. Monthly automation requires separate owner GO; preserve four-hour Git updates.
+4. UI/SEO: preserve 415-month archive, Ask runtime and monthly frontend pin; verify next physical monthly addition and no routine Netlify deployments.
 5. Verify weekday split after next scheduled 23-city Git-only refresh; preserve release-manifest binding, zero Netlify auto-deploy and percentage denominators per weekday bar. Investigate Netlify-injected HTML strict byte-comparison smoke without redeploy.
 6. Mark C6 stabilization CLOSED only after repeat-cycle proof; keep casualty/backfill separate.
 7. Prepare encrypted independent PostgreSQL 18 logical backup, dedicated read-only role, owner-managed GitHub secret and offline-held encryption key; verify isolated restore and free-tier transfer/storage budget before activation. Keep live branch and both ancestors untouched.
@@ -43,6 +43,10 @@ Latest accepted research transition: **ASK-CORRECTIVE-CANDIDATE-PASS-2026-12-15*
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-CORRECTIVE-PRODUCTION-LIVE-2026-12-15
+- `site-prod@2e376fea`, #49551757984 SUCCESS; proof #16885162083. 415 months/46 November pages, 56 asset and 50 page witnesses, UA/EN tour PASS; journal runtime #49550909169 PASS. No C6/Neon changes.
+
+
 ## ASK-CORRECTIVE-CANDIDATE-PASS-2026-12-15
 - `77f7245c`, #49548977457 PASS, proof #16885015067; 415 months/46 November pages, 6 tour and 705 Ask browser checks. Real HUD #49549364001 PASS. Retest audit #49549106597: zero new attempts; prod D1 absent. No release.
 
