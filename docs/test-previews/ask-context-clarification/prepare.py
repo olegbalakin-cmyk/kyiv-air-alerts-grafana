@@ -57,14 +57,14 @@ def patch_client(path):
  ch("let config=null,indexCache=null,busy=false,last='',turnstileLoad=null,widget=null,activeReceipt=null;",
  """let config=null,indexCache=null,busy=false,last='',turnstileLoad=null,widget=null,activeReceipt=null,pendingClarification=null;
 const originalPlaceholder=input.getAttribute('placeholder')||'';
-const newQuestionControl=document.createElement('button');newQuestionControl.type='button';newQuestionControl.id='askInlineNewQuestion';newQuestionControl.className='ghost-button';newQuestionControl.textContent=uk?'Нове запитання':'New question';newQuestionControl.hidden=true;
+const newQuestionControl=document.createElement('button');newQuestionControl.type='button';newQuestionControl.id='askInlineNewQuestion';newQuestionControl.className='ghost-button';newQuestionControl.style.marginTop='8px';newQuestionControl.textContent=uk?'Нове запитання':'New question';newQuestionControl.hidden=true;
 result.insertAdjacentElement('afterend',newQuestionControl);
 function resetClarification(){pendingClarification=null;input.placeholder=originalPlaceholder;newQuestionControl.hidden=true}
 newQuestionControl.addEventListener('click',()=>{if(busy)return;resetClarification();clearAnswer();input.value='';status.textContent='';input.focus()});
 function showClarification(plan,question,rounds,idx){
  pendingClarification=makeClarificationContext(question,plan.field,rounds);
  last=pendingClarification?formatClarification(plan.field,lang):(uk?'Не вдалося завершити уточнення. Сформулюйте повне запитання з містом, показником і, за потреби, періодом.':'Could not complete the clarification. Ask a full question with the city, metric, and period if needed.');
- if(pendingClarification){input.value='';input.placeholder=formatClarification(plan.field,lang,true);newQuestionControl.hidden=false;newQuestionControl.disabled=busy}else resetClarification();
+ if(pendingClarification){input.value='';input.placeholder=formatClarification(plan.field,lang,true);newQuestionControl.hidden=false;newQuestionControl.disabled=busy;input.focus()}else resetClarification();
  answer.textContent=last;source.textContent='';result.hidden=false;status.textContent='';q('askInlineCopy').disabled=true;feedback.hidden=true;
  report(activeReceipt,'unsupported',last,idx,false);
 }""")
@@ -97,3 +97,39 @@ s=(dst/'calendar.mjs').read_text();assert s.count("from './core.mjs'")==1
 # Prior five-file manifest is replaced only for the test candidate.
 (out/'changed-sha256.txt').write_text(''.join(sha(root/f)+'  review-ask-2026-12-14/'+f+'\n' for f in frontend))
 print('ASK_CONTEXT_CLARIFICATION_ASSEMBLED',len(frontend))
+
+
+# Intentional regression changes: previously unspecified city was unsupported
+# or the mock invented Kyiv. All other multilingual assertions stay identical.
+if (dst/'weekday-test.mjs').exists():
+ c('weekday-test.mjs', "eq(parse({op:'unsupported'},'У який день тижня найбільше тривог?'),{op:'unsupported'});", "eq(parse({op:'unsupported'},'У який день тижня найбільше тривог?'),{op:'clarify',field:'city'});")
+if (dst/'multilingual-test.mjs').exists():
+ c('multilingual-test.mjs', "eq(parseModelOutput({response:JSON.stringify(p)},q,DATE),p);", "eq(parseModelOutput({response:JSON.stringify(p)},q,DATE),/Kijowie|Kyjevě|Киеве/u.test(q)?p:{op:'clarify',field:'city'});")
+if (dst/'attempts-test.mjs').exists():
+ c('attempts-test.mjs', "mode='ok';await post('my email", """mode='unsupported';const clarification=await post('Скільки тривог було у жовтні 2026 року?');eq(clarification.status,200);eq((await clarification.json()).plan,{op:'clarify',field:'city'});eq(rows().at(-1).stage,'unsupported');eq(rows().at(-1).clarification_field,'city');
+ mode='ok';await post('my email""")
+if (dst/'update-worker.py').exists():
+ # Idempotent additive migration of the already-isolated test database only.
+ c('update-worker.py', 'assert [c["name"] for c in cols]==["request_id","created_at","finished_at","question","redacted","stage","receipt_hash"]', """names=[c["name"] for c in cols]
+assert set(names).issubset({"request_id","created_at","finished_at","question","redacted","stage","receipt_hash","failure_code","clarification_field"})
+if "failure_code" not in names:d1((src/"failure-code.sql").read_text().strip())
+if "clarification_field" not in names:d1((src/"clarification-field.sql").read_text().strip())
+assert {"failure_code","clarification_field"}.issubset({c["name"] for c in d1("PRAGMA table_info(ask_attempts)")})
+""")
+if (dst/'browser.mjs').exists():
+ c('browser.mjs',"let mode='normal',calls=0,reportCalls=[]","let mode='normal',calls=0,questions=[],reportCalls=[]")
+ c('browser.mjs',"calls++;receipt=calls.toString","calls++;questions.push(b.question);receipt=calls.toString")
+ c('browser.mjs',"const plan=mode==='weekday_all'?","const plan=mode.startsWith('clarify_')?{op:'clarify',field:mode.slice(8)}:mode==='context_compare'?{op:'compare',city:'kyiv',other_city:'lviv',metric:'count',from:'2026-11-01',to:'2026-11-30',other_from:'2026-11-01',other_to:'2026-11-30'}:mode==='weekday_all'?")
+ c('browser.mjs',"results.push({lang,viewport:tag,reports:16,votes:2,status:'PASS'});", """const missing=uk?'Скільки тривог було у жовтні 2026 року?':'How many alerts were there in October 2026?';
+  const cityReply=uk?'Київ':'Kyiv',newBtn=page.locator('#askInlineNewQuestion');
+  await ask(missing,'clarify_city');await expectReport(17,'unsupported');ok(await newBtn.isVisible());eq(await fb.isVisible(),false);eq(await page.locator('#askInlineQuestion').inputValue(),'');
+  ok((await page.locator('#askInlineAnswer').innerText()).includes(uk?'Для якого міста':'Which city'));
+  const before=calls;await page.locator('#askInlineQuestion').fill(cityReply);await page.waitForTimeout(150);eq(calls,before);
+  await ask(cityReply,'normal');await expectReport(18,'answered');eq(questions.at(-1),missing+'\\n[Clarification: city] '+cityReply);ok(!(await newBtn.isVisible()));ok((await page.locator('#askInlineAnswer').innerText()).includes('224'));
+  const compare=uk?'Порівняй Київ і Львів':'Compare Kyiv and Lviv',metric=uk?'за кількістю тривог':'alert count',period=uk?'листопад 2026':'November 2026';
+  await ask(compare,'clarify_metric');await expectReport(19,'unsupported');await ask(metric,'clarify_period');await expectReport(20,'unsupported');
+  eq(questions.at(-1),compare+'\\n[Clarification: metric] '+metric);
+  await ask(period,'context_compare');await expectReport(21,'answered');eq(questions.at(-1),compare+'\\n[Clarification: metric] '+metric+'\\n[Clarification: period] '+period);ok(!(await newBtn.isVisible()));
+  await ask(missing,'clarify_city');await expectReport(22,'unsupported');await newBtn.click();eq(await page.locator('#askInlineQuestion').inputValue(),'');ok(!(await newBtn.isVisible()));ok(!(await page.locator('#askInlineResult').isVisible()));
+  await ask(question,'normal');await expectReport(23,'answered');eq(questions.at(-1),question);
+  results.push({lang,viewport:tag,reports:23,votes:2,status:'PASS'});""")
