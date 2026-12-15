@@ -1,0 +1,65 @@
+name: Ask corrective one-shot production release
+on:
+  push:
+    branches: [release/ask-corrective-20261215]
+    paths: ['.github/workflows/ask-corrective-publish-20261215.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: netlify-production-site
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.ref == 'refs/heads/release/ask-corrective-20261215' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Publish approved exact Ask corrective production bundle')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/ask-corrective-20261215
+      - uses: actions/checkout@v4
+        with:
+          ref: 2e376fea1bb8c14c9332885f0497eff4779f231c
+          path: production
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b46ad73075c99e970698e4e7311a8076a089bbfc
+          path: monthly
+          persist-credentials: false
+          sparse-checkout: ops
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Confirm accepted immutable candidate and monthly preservation proofs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-proof"
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = '2e376fea1bb8c14c9332885f0497eff4779f231c'
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/49550909169 --jq '.conclusion' | grep -Fx success
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/49551302321 --jq '.conclusion' | grep -Fx success
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16885002230/zip > "$RUNNER_TEMP/candidate.zip"
+          echo '94a86a3d5c7187c86fc6f013294c04690e5652333a1ff0e395f917defff30e37  '"$RUNNER_TEMP/candidate.zip" | sha256sum -c
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16883692978/zip > "$RUNNER_TEMP/monthly.zip"
+          echo '7510458cc27a0fe83c56783c37aae6d2415c39adda06a219cffe9e828568d3bd  '"$RUNNER_TEMP/monthly.zip" | sha256sum -c
+          npx -y netlify-cli@latest deploy --help > "$RUNNER_TEMP/cli-help.txt"
+          grep -q -- '--no-build' "$RUNNER_TEMP/cli-help.txt"
+      - name: Publish one exact verified bundle and immediately relock
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: python3 docs/ask-corrective-20261215/publish_verified.py production "$RUNNER_TEMP/candidate.zip" monthly "$RUNNER_TEMP/release-proof"
+      - name: Verify live bilingual dashboard and real tutorial pointer navigation
+        run: |
+          python3 -m pip install playwright
+          python3 docs/ask-corrective-20261215/live_smoke.py "$RUNNER_TEMP/release-proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-corrective-production-proof
+          path: ${{ runner.temp }}/release-proof/
+          retention-days: 30
+          if-no-files-found: warn
