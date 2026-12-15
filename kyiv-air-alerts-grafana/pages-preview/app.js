@@ -574,6 +574,13 @@ const TOUR_STEPS = [
     textEn:"Choose the city and how time is grouped, from the last 28 days to months and longer rolling windows. The default view is monthly."
   },
   {
+    selector:"#askInline",
+    titleUk:"Запитати дані",
+    titleEn:"Ask the data",
+    textUk:"Поставте запитання про історію тривог у 23 містах або натисніть на один із прикладів. Відповідь з’явиться тут, не змінюючи обране місто, період чи графіки. ШІ розпізнає запит, а розрахунок виконується за даними сайту. Відповіді враховують лише завершені доби.",
+    textEn:"Ask about historical air raid alerts in 23 cities or click an example. The answer appears here without changing the selected city, period or charts. AI interprets the question and calculations use the site data. Answers cover completed calendar days only."
+  },
+  {
     selector:"#cityIntensityChart",
     closest:".chart-card",
     titleUk:"Інтенсивність тривог",

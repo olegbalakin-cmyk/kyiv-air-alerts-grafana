@@ -74,5 +74,5 @@ assert.ok(frontend.includes('row.dataset.csvKpis = "selected-range"'));
 assert.ok(frontend.includes("state.lastCityKpi"));
 assert.ok(html.includes('id="kpiRangeNote"'));
 assert.match(html,/kpi-range\.js\?v=20261130-month-tail1/);
-assert.match(html,/app\.js\?v=20261130-month-tail1/);
+assert.match(html,/app\.js\?v=20261215-ask-production1/);
 console.log("PASS: live 23-city snapshot, partial current day, date boundaries, monthly/day nonoverlap, weighted duration, missing-data fail-closed, KPI/CSV binding");
