@@ -1,0 +1,198 @@
+name: Ask multilingual production one-shot release
+on:
+  push:
+    branches: [release/ask-multilingual-20261215]
+    paths: ['.github/workflows/ask-multilingual-publish-20261215.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: netlify-production-site
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Publish approved multilingual Ask release')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      BASELINE: 2e376fea1bb8c14c9332885f0497eff4779f231c
+      SOURCE: 49aa657f941bd61f182265d0b246b7ef8d368494
+      PREVIOUS_DEPLOY: 6b2141533b72e90484b5f91f
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/ask-multilingual-release
+      - uses: actions/checkout@v4
+        with:
+          ref: 49aa657f941bd61f182265d0b246b7ef8d368494
+          path: production
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/checkout@v4
+        with:
+          ref: 450b32d4e182f19e576aa210e1b21fed3477760a
+          path: preview-reference
+          persist-credentials: false
+          sparse-checkout: |
+            docs/test-previews/ask-clear-ordinal/
+            docs/test-previews/ask-challenge-recovery/
+            docs/test-previews/ask-diagnostics/
+            docs/test-previews/ask-multilingual/
+      - uses: actions/checkout@v4
+        with:
+          ref: 339d5fb9795a50bf5159c054c881b41329f40566
+          path: monthly
+          persist-credentials: false
+          sparse-checkout: ops
+      - uses: actions/checkout@v4
+        with:
+          ref: 49aa657f941bd61f182265d0b246b7ef8d368494
+          path: simulation-source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ef5053c2f7cc6c8d5b127ec9608fb994c7b69ac
+          path: simulation-data
+          persist-credentials: false
+          sparse-checkout: kyiv-air-alerts-grafana/data
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Confirm accepted immutable model and prior production artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$BASELINE"
+          for id in 49554663128 49550909169 49551757984; do gh api "repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/$id" --jq .conclusion | grep -Fx success; done
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16885002230/zip > "$RUNNER_TEMP/previous.zip"
+          echo '94a86a3d5c7187c86fc6f013294c04690e5652333a1ff0e395f917defff30e37  '"$RUNNER_TEMP/previous.zip" | sha256sum -c
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16887620392/zip > "$RUNNER_TEMP/preview.zip"
+          echo '62e4f5cd372d6d406018a8ffd4a74fd5f6580f3e0599bfcac2707d808080304b  '"$RUNNER_TEMP/preview.zip" | sha256sum -c
+          python3 preview-reference/docs/test-previews/ask-diagnostics/prepare.py "$RUNNER_TEMP/old"
+          python3 preview-reference/docs/test-previews/ask-multilingual/prepare.py "$RUNNER_TEMP/new"
+          python3 docs/ask-multilingual-release/bundle.py production "$RUNNER_TEMP/previous.zip" "$RUNNER_TEMP/preview.zip" "$RUNNER_TEMP/new" "$RUNNER_TEMP/old" "$RUNNER_TEMP/proof"
+      - name: Run existing calculation and new multilingual guards against unchanged production data
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/new/test.mjs" production/_site/data.json "$RUNNER_TEMP/proof/ordinal.json"
+          node "$RUNNER_TEMP/new/multilingual-test.mjs" production/_site/data.json "$RUNNER_TEMP/proof/multilingual.json"
+          node --experimental-sqlite "$RUNNER_TEMP/new/journal-test.mjs"
+          node --experimental-sqlite "$RUNNER_TEMP/new/attempts-test.mjs"
+      - name: Exact production frontend browser regression without additional model calls
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2 chart.js@4.4.7
+          python3 -m pip install playwright
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          export QA_DATA_DIR="$GITHUB_WORKSPACE/production/kyiv-air-alerts-grafana/data"
+          python3 - "$RUNNER_TEMP/new/browser.mjs" "$RUNNER_TEMP/tools/browser.mjs" <<'PY'
+          from pathlib import Path
+          import sys
+          s=Path(sys.argv[1]).read_text()
+          s=s.replace("route='review-ask-2026-12-14/'","route=''")
+          s=s.replace("dataUrl:'data.json'","dataUrl:'https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/dashboard_data.json'")
+          old="return u.startsWith(base)?r.continue():r.abort();"
+          assert s.count(old)==1
+          s=s.replace(old,"""const raw='https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/';
+          if(u.startsWith(raw)){const f=new URL(u).pathname.split('/').at(-1);return r.fulfill({path:path.join(process.env.QA_DATA_DIR,f),contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'}})}
+          if(u.startsWith('https://cdn.jsdelivr.net/npm/chart.js@4.4.7/'))return r.fulfill({path:path.join(path.dirname(process.argv[1]),'node_modules/chart.js/dist/chart.umd.js'),contentType:'application/javascript'});
+          return u.startsWith(base)?r.continue():r.abort();""")
+          Path(sys.argv[2]).write_text(s)
+          PY
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory production/_site > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/tools/browser.mjs" http://127.0.0.1:8123/ "$RUNNER_TEMP/proof/ask-browser" "$RUNNER_TEMP/proof/ordinal.json"
+      - name: Verify future monthly archive rebuild preserves exact new frontend (simulation only)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          pin=Path("monthly/ops/seo_monthly_frontend_pin.json")
+          x=json.loads(pin.read_text())
+          assert x["approved_source"]=="2e376fea1bb8c14c9332885f0497eff4779f231c"
+          assert x["approved_deploy"]=="6b2141533b72e90484b5f91f"
+          x["approved_source"]="49aa657f941bd61f182265d0b246b7ef8d368494"
+          changes=[]
+          for p,v in x["blobs"].items():
+              actual=subprocess.check_output(["git","-C","production","hash-object",p],text=True).strip()
+              if v!=actual:changes.append(p)
+              x["blobs"][p]=actual
+          assert len(changes)==5 and len(x["blobs"])==28
+          pin.write_text(json.dumps(x,indent=2)+"\n")
+          PY
+          cp simulation-data/kyiv-air-alerts-grafana/data/dashboard_data.json simulation-source/kyiv-air-alerts-grafana/data/dashboard_data.json
+          python3 monthly/ops/seo_monthly_simulate.py simulation-source "$RUNNER_TEMP/proof/monthly"
+          cp monthly/ops/seo_monthly_frontend_pin.json "$RUNNER_TEMP/proof/monthly-pin.json"
+      - name: Confirm existing production lock and exact source before mutation
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$BASELINE"
+          PYTHONPATH=production/kyiv-air-alerts-grafana/scripts python3 - <<'PY'
+          import os,one_shot_locked_netlify_deploy as p
+          assert p.verify_published_locked(os.environ["NETLIFY_AUTH_TOKEN"],os.environ["PREVIOUS_DEPLOY"])
+          print("PREVIOUS_PRODUCTION_LOCK_PASS")
+          PY
+          npx -y netlify-cli@latest deploy --help > "$RUNNER_TEMP/cli-help.txt"
+          grep -q -- '--no-build' "$RUNNER_TEMP/cli-help.txt"
+      - name: Update code only on existing production Worker
+        id: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 docs/ask-multilingual-release/runtime.py "$RUNNER_TEMP/new" "$RUNNER_TEMP/old" "$RUNNER_TEMP/proof"
+      - name: Actual protected production-origin browser negative tests
+        run: python3 docs/ask-multilingual-release/negative.py "$RUNNER_TEMP/proof"
+      - name: Advance exact production source, fast-forward only
+        id: advance
+        run: |
+          set -euo pipefail
+          test "$(git -C production rev-parse HEAD)" = "$SOURCE"
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$BASELINE"
+          git -C production merge-base --is-ancestor "$BASELINE" "$SOURCE"
+          git -C production push origin "$SOURCE:refs/heads/site-prod"
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$SOURCE"
+      - name: Publish one immutable bundle then relock and check exact live files
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: python3 docs/ask-multilingual-release/publish.py production monthly "$RUNNER_TEMP/proof"
+      - name: Actual production bilingual and tutorial browser smoke
+        run: python3 docs/ask-multilingual-release/live_smoke.py "$RUNNER_TEMP/proof"
+      - name: Recover previous runtime and source only if previous site is still published
+        if: failure() && steps.worker.outcome == 'success'
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          current=$(PYTHONPATH=production/kyiv-air-alerts-grafana/scripts python3 -c 'import os,one_shot_locked_netlify_deploy as p; print(p.current_id(os.environ["NETLIFY_AUTH_TOKEN"]))')
+          if [ "$current" != "$PREVIOUS_DEPLOY" ]; then
+            echo "New production deploy observed; no automatic rollback."
+            exit 0
+          fi
+          PYTHONPATH=production/kyiv-air-alerts-grafana/scripts python3 -c 'import os,one_shot_locked_netlify_deploy as p; assert p.verify_published_locked(os.environ["NETLIFY_AUTH_TOKEN"],os.environ["PREVIOUS_DEPLOY"])'
+          python3 docs/ask-multilingual-release/runtime.py "$RUNNER_TEMP/new" "$RUNNER_TEMP/old" "$RUNNER_TEMP/proof" restore
+          head=$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)
+          if [ "$head" = "$SOURCE" ]; then
+            git -C production checkout "$BASELINE" -- kyiv-air-alerts-grafana/pages-preview/index.html kyiv-air-alerts-grafana/pages-preview/ask-inline.mjs kyiv-air-alerts-grafana/pages-preview/ask-inline-core.mjs kyiv-air-alerts-grafana/pages-preview/ask-inline-calendar.mjs kyiv-air-alerts-grafana/scripts/build_bilingual_html.py
+            git -C production config user.name "github-actions[bot]"
+            git -C production config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C production commit -m "Restore verified previous Ask frontend after failed release [skip netlify]"
+            git -C production push origin HEAD:refs/heads/site-prod
+          else
+            test "$head" = "$BASELINE" || echo "Source advanced independently; manual reconciliation required; no overwrite."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-multilingual-production-proof
+          path: ${{ runner.temp }}/proof/
+          retention-days: 30
+          if-no-files-found: warn
