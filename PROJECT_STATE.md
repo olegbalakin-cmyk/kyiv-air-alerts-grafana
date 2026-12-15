@@ -14,7 +14,7 @@ Latest accepted research transition: **ASK-DATA-CURRENT-MONTH-PREVIEW-LIVE-2026-
 
 ## Current tracks and open release gates
 
-- **Ask data:** named-current-month fix live on protected GitHub Pages (#49501216643; 125 browser checks); real model and isolated Worker update PASS #49500908381. Next: owner positive browser retest, production copy gate and separate production GO. Netlify integration OFF.
+- **Ask data:** LIVE on locked Netlify `6b21033a428d5f71e0b06fb2` with protected Worker, current Git data and bilingual below-KPI panel. **Postcheck OPEN:** archive regressed 415→392 months; Netlify HUD blocks tour Next pointer (keyboard works). Next: owner positive question; restore archive and repair tour in one separately approved deploy.
 
 - **Late-month KPI fix DRAFT:** PR #269 offline 23-city PASS; valid early-month data falls outside daily28. Production still affected. Review UI release next; five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,10 @@ Latest accepted research transition: **ASK-DATA-CURRENT-MONTH-PREVIEW-LIVE-2026-
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-DATA-PRODUCTION-LIVE-POSTCHECK-OPEN-2026-12-15
+- Owner GO; separate production Worker/Turnstile, no paid-plan change. site-prod@78840214, #49503496836 PASS (121 Ask checks, 138 chart cases), proof #16860733329. #49504067145 published and relocked Netlify `6b21033a428d5f71e0b06fb2`; overall postcheck FAIL. #49504709610 confirms exact Ask assets/config, Netlify HTML injections and archive mismatch. #49505166257 SUCCESS, proof #16860309442 SHA256 `d09a8afd1b286b98c15c2f8d2eb37c0324c89258a71ee4e9a10ac51b6f992505`: UA/EN panel clickable, 23 cities, tour keyboard PASS but Next pointer blocked by HUD; archive regressed Dec8→Nov13, 415→392 months. No C2/Neon mutation or second deploy. Human production question pending; one corrective deploy requires owner GO.
+
+
 ## ASK-DATA-CURRENT-MONTH-PREVIEW-LIVE-2026-12-15 — research only
 - Owner reported valid named-current-month question incorrectly unsupported; approved test activation. Baseline real inference reproduced unsupported. Fixed explicit month/year calendar guard and verified-day clipping, without shortening explicit historical ranges or accepting future requests. First regression #49500263631 failed future-tense guard; corrected WIP@fc24ba7. #49500908381 SUCCESS: 31 recorded new unit checks + 10 calendar checks, 5 bounded real model calls (baseline and 4 controls), existing isolated Worker updated, route unchanged, zero new resources. Proof #16860395170 SHA256 `51b304f773115a5e71fc1f8fbf35fba19fbfcc1d0d2d65f5e8b53cd929d4752b`. Frozen Dec14 source answers exact screenshot query for Dec1–13: 59 starts, 51h58m. WIP@b01da24 #49501216643 SUCCESS, 125 mocked-browser checks, 4 live-byte witnesses, 1985 unchanged files; proof #16860745415 `5519ca65aa75299ef360335f215e4d850490896db04fb1782e6a640d37e5758d`. Both Pages routes live; actual user reported prior unsupported response, positive human retest pending. Production copy gate unchanged; Netlify, Neon and site-prod not modified. Next: owner verifies same question and approves separate production release.
 
