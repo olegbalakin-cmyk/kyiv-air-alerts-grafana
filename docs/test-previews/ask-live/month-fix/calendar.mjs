@@ -12,7 +12,7 @@ function namedCurrentMonth(question,asOf){
  const y=asOf.slice(0,4),m=Number(asOf.slice(5,7)),name='(?:'+MONTHS[m-1]+')',all='(?:'+MONTHS.join('|')+')';
  const named=new RegExp('(?<![\\p{L}\\d])'+name+'\\s+'+y+'(?![\\p{L}\\d])','iu');
  const specific=new RegExp('(?<![\\p{L}\\d])\\d{1,2}(?:st|nd|rd|th|[-–—]\\d{1,2})?\\s+'+all+'(?![\\p{L}])|(?<![\\p{L}])'+all+'\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d)|\\d{4}-\\d{2}-\\d{2}|\\b\\d{1,2}[./]\\d{1,2}[./]\\d{2,4}\\b','iu');
- const forward=/\b(?:forecast|predict|tomorrow|next month|will there be|will start|by the end of|until the end of)\b|(?:прогноз|скільки буде|почнеться|почнуться|завтра|наступного місяця|до кінця місяця)/iu;
+ const forward=/\b(?:forecast|predict|tomorrow|next month|will|by the end of|until the end of)\b|(?:прогноз|(?<![\p{L}])(?:буде|будуть|почнеться|почнуться|завтра)(?![\p{L}])|наступного місяця|до кінця місяця)/iu;
  return named.test(question)&&!specific.test(question)&&!forward.test(question);
 }
 export function calendarPeriods(question,asOf){

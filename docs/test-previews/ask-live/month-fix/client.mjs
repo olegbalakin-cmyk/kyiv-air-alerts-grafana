@@ -52,7 +52,8 @@ async function submit(){
   const token=await getToken(cfg);status.textContent=T.loading;
   const r=await fetch(cfg.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,token}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(30000)});
   if(r.status===429)throw Error('rate_limit');if(r.status===403)throw Error('challenge');if(!r.ok)throw Error('service');
-  const response=await r.json(),asOf=kyivDate(Date.now());
+  const response=await r.json(),today=kyivDate(Date.now()),asOf=response.asOf||today;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)||asOf>today)throw Error('service');
   const plan=validatePlan(response.plan),effective=validatePlan(fitOpenPeriods(plan,question,asOf,idx)),out=execute(idx,effective);
   last=formatResult(out,lang,false);answer.textContent=last;if(out.op!=='unsupported')source.textContent=formatSource(idx.meta.generated_at,lang);result.hidden=false;q('askInlineCopy').disabled=false;status.textContent='';
  }catch(e){if(String(e.message).startsWith('coverage_gap:')){last=formatDataError(e,lang);answer.textContent=last;if(idx)source.textContent=formatSource(idx.meta.generated_at,lang);result.hidden=false;q('askInlineCopy').disabled=false;status.textContent=''}else{status.textContent=e.message==='rate_limit'?T.limit:e.message==='challenge'?T.verifyError:e.message==='data'?T.dataError:T.error}}
