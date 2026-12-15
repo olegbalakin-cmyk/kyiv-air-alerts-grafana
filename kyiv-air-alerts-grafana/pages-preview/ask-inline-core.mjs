@@ -1,6 +1,6 @@
 /* Isolated prototype; no production integration. */
 export const CITIES={"kyiv":["Київ","Kyiv"],"kharkiv":["Харків","Kharkiv"],"zaporizhzhia":["Запоріжжя","Zaporizhzhia"],"cherkasy":["Черкаси","Cherkasy"],"zhytomyr":["Житомир","Zhytomyr"],"dnipro":["Дніпро","Dnipro"],"khmelnytskyi":["Хмельницький","Khmelnytskyi"],"poltava":["Полтава","Poltava"],"rivne":["Рівне","Rivne"],"sumy":["Суми","Sumy"],"vinnytsia":["Вінниця","Vinnytsia"],"kropyvnytskyi":["Кропивницький","Kropyvnytskyi"],"lviv":["Львів","Lviv"],"chernihiv":["Чернігів","Chernihiv"],"odesa":["Одеса","Odesa"],"kherson":["Херсон","Kherson"],"mykolaiv":["Миколаїв","Mykolaiv"],"lutsk":["Луцьк","Lutsk"],"uzhhorod":["Ужгород","Uzhhorod"],"ivano_frankivsk":["Івано-Франківськ","Ivano-Frankivsk"],"ternopil":["Тернопіль","Ternopil"],"chernivtsi":["Чернівці","Chernivtsi"],"sevastopol":["Севастополь","Sevastopol"]};
-export const OPS=["total","compare","rank","extreme_day","last_clear_day","last_clear_weekend","weekday_average","longest_alert","unsupported"];
+export const OPS=["total","compare","rank","extreme_day","last_clear_day","last_clear_weekend","weekday_average","longest_alert","unsupported","clarify"];
 const METRICS=["count","seconds"];
 const DAY=86400000;
 function fail(code){throw new Error(code)}
@@ -17,13 +17,13 @@ export function iso(n){return new Date(n*DAY).toISOString().slice(0,10)}
 
 export function kyivDate(s){const dt=new Date(s);if(!Number.isFinite(dt.getTime()))fail("invalid_generation");const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Kyiv",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(dt);const a=Object.fromEntries(p.map(x=>[x.type,x.value]));return a.year+"-"+a.month+"-"+a.day}
 
-export function validatePlan(p){exactKeys(p,["op","city","metric","from","to","other_city","other_from","other_to","direction","ordinal"]);if(!OPS.includes(p.op))fail("invalid_plan");if(p.op==="unsupported"){if(Object.keys(p).length!==1)fail("invalid_plan");return p}if(p.op==="longest_alert"){exactKeys(p,["op","city"]);if(Object.keys(p).length!==2||!Object.hasOwn(CITIES,p.city))fail("invalid_plan");return p}const rank=p.op==="rank",latest=p.op.startsWith("last_clear"),compare=p.op==="compare",dir=rank||p.op==="extreme_day";const allowed=["op","city",...(latest?["ordinal"]:["metric"]),...(latest?["from","to"]:["from","to"]),...(compare?["other_city","other_from","other_to"]:[]),...(dir?["direction"]:[])];exactKeys(p,allowed);if(!(Object.hasOwn(CITIES,p.city)||(rank&&["all","oblast_centers"].includes(p.city))))fail("invalid_city");if(rank&&!["all","oblast_centers"].includes(p.city))fail("invalid_city");if(latest&&p.ordinal!==undefined&&(!Number.isSafeInteger(p.ordinal)||p.ordinal<1||p.ordinal>100))fail("invalid_ordinal");if(!latest&&!METRICS.includes(p.metric))fail("invalid_metric");if(!latest||p.from!==undefined)dayNum(p.from);if(!latest||p.to!==undefined)dayNum(p.to);if(p.from!==undefined&&p.to!==undefined&&dayNum(p.from)>dayNum(p.to))fail("invalid_range");if(dir&&!["min","max"].includes(p.direction))fail("invalid_direction");if(compare){if(!Object.hasOwn(CITIES,p.other_city))fail("invalid_city");if(dayNum(p.other_from)>dayNum(p.other_to))fail("invalid_range")}return p}
+export function validatePlan(p){if(p?.op==="clarify"){exactKeys(p,["op","field"]);if(Object.keys(p).length!==2||!CLARIFICATION_FIELDS.includes(p.field))fail("invalid_plan");return p}exactKeys(p,["op","city","metric","from","to","other_city","other_from","other_to","direction","ordinal"]);if(!OPS.includes(p.op))fail("invalid_plan");if(p.op==="unsupported"){if(Object.keys(p).length!==1)fail("invalid_plan");return p}if(p.op==="longest_alert"){exactKeys(p,["op","city"]);if(Object.keys(p).length!==2||!Object.hasOwn(CITIES,p.city))fail("invalid_plan");return p}const rank=p.op==="rank",latest=p.op.startsWith("last_clear"),compare=p.op==="compare",dir=rank||p.op==="extreme_day";const allowed=["op","city",...(latest?["ordinal"]:["metric"]),...(latest?["from","to"]:["from","to"]),...(compare?["other_city","other_from","other_to"]:[]),...(dir?["direction"]:[])];exactKeys(p,allowed);if(!(Object.hasOwn(CITIES,p.city)||(rank&&["all","oblast_centers"].includes(p.city))))fail("invalid_city");if(rank&&!["all","oblast_centers"].includes(p.city))fail("invalid_city");if(latest&&p.ordinal!==undefined&&(!Number.isSafeInteger(p.ordinal)||p.ordinal<1||p.ordinal>100))fail("invalid_ordinal");if(!latest&&!METRICS.includes(p.metric))fail("invalid_metric");const optionalDates=latest||p.op==="weekday_average";if(p.op==="weekday_average"&&((p.from===undefined)!==(p.to===undefined)))fail("invalid_date");if(!optionalDates||p.from!==undefined)dayNum(p.from);if(!optionalDates||p.to!==undefined)dayNum(p.to);if(p.from!==undefined&&p.to!==undefined&&dayNum(p.from)>dayNum(p.to))fail("invalid_range");if(dir&&!["min","max"].includes(p.direction))fail("invalid_direction");if(compare){if(!Object.hasOwn(CITIES,p.other_city))fail("invalid_city");if(dayNum(p.other_from)>dayNum(p.other_to))fail("invalid_range")}return p}
 
 export function validateIndex(idx){const m=idx?.meta;if(idx?.schema!=="verified-historical-daily-start-counts-v1"||m?.timezone!=="Europe/Kyiv"||m.expected_cities!==23||m.verified_count!==23||!Array.isArray(m.verified_cities)||m.verified_cities.length!==23||new Set(m.verified_cities).size!==23||!idx.cities||Object.keys(idx.cities).length!==23)fail("unverified_index");const cutoff=dayNum(kyivDate(m.generated_at))-1;for(const key of Object.keys(CITIES)){const c=idx.cities[key];if(!m.verified_cities.includes(key)||c?.status!=="verified"||!["exact_city","raion_proxy"].includes(c.source_type))fail("unverified_city");const n=dayNum(c.end)-dayNum(c.start)+1;if(n<1||n>5000||dayNum(c.end)>cutoff||!Array.isArray(c.counts)||c.counts.length!==n||!Array.isArray(c.daily_total_alert_duration_seconds)||c.daily_total_alert_duration_seconds.length!==n)fail("invalid_series")}return idx}
 
 export function fromDashboard(d){const a=d?.meta?.publication_authority,i=d?.historical_daily_kpi;if(a?.publication_allowed!==true||a.scope!=="PRODUCTION_NEON_GIT_RELEASE"||a.delivery!=="site-prod-git"||a.branch_id!=="br-bold-mode-b5rub8pq"||a.dst_simulation!==false||a.source_fallback!==false||a.active_status!=="UNKNOWN_UNCERTIFIED"||!/^[a-f0-9]{64}$/.test(a.historical_freshness?.binding_sha256||"")||!/^[a-f0-9]{64}$/.test(a.release_manifest_sha256||"")||a.release_manifest_sha256!==i?.meta?.release_manifest_sha256||i?.meta?.source_ref!=="neon:br-bold-mode-b5rub8pq"||i?.meta?.source_dashboard_generated_at!==d.meta.generated_at)fail("release_mismatch");const keys=d.multicity_meta?.production_city_keys;if(!Array.isArray(keys)||keys.length!==23||new Set(keys).size!==23||keys.some(k=>!Object.hasOwn(CITIES,k)))fail("release_mismatch");return validateIndex(i)}
 
-export function execute(idx,p,derived=null){validatePlan(p);if(p.op==="unsupported")return {op:p.op};if(p.op==="longest_alert")return longestAlert(idx,p,derived);const info=(key,from,to)=>({city:key,scope:idx.cities[key].source_type,from,to,...total(series(idx,key,from,to))});const result={op:p.op,metric:p.metric||null,generatedAt:idx.meta.generated_at,release:idx.meta.release_manifest_sha256||null};if(p.op==="rank"){const keys=Object.keys(CITIES).filter(k=>p.city!=="oblast_centers"||k!=="sevastopol");const rows=keys.map(k=>info(k,p.from,p.to));rows.sort((a,b)=>(p.direction==="min"?1:-1)*(a[p.metric]-b[p.metric])||a.city.localeCompare(b.city));return {...result,from:p.from,to:p.to,direction:p.direction,rows}}const c=idx.cities[p.city];const from=p.from||c.start,to=p.to||c.end,rows=series(idx,p.city,from,to),summary=info(p.city,from,to);if(p.op==="total")return {...result,summary};if(p.op==="compare"){const other=info(p.other_city,p.other_from,p.other_to),delta=summary[p.metric]-other[p.metric];return {...result,summary,other,delta,percent:other[p.metric]===0?null:100*delta/other[p.metric]}}if(p.op==="extreme_day"){const value=(p.direction==="min"?Math.min:Math.max)(...rows.map(r=>r[p.metric]));return {...result,summary,direction:p.direction,value,dates:rows.filter(r=>r[p.metric]===value).map(r=>r.date)}}if(p.op==="last_clear_day"||p.op==="last_clear_weekend"){const clear=r=>r.count===0&&r.seconds===0,ordinal=p.ordinal??1;let dates=[],matches=0;for(let j=rows.length-1;j>=0;j--){if(p.op==="last_clear_day"&&clear(rows[j])){if(++matches===ordinal){dates=[rows[j].date];break}}if(p.op==="last_clear_weekend"&&j>0&&rows[j].weekday===0&&rows[j-1].weekday===6&&clear(rows[j])&&clear(rows[j-1])){if(++matches===ordinal){dates=[rows[j-1].date,rows[j].date];break}}}return {...result,summary,dates,ordinal,matches}}if(p.op==="weekday_average"){const groups=Array.from({length:7},(_,weekday)=>{const a=rows.filter(r=>r.weekday===weekday);return {weekday,days:a.length,value:a.length?total(a)[p.metric]/a.length:null}});return {...result,summary,groups}}fail("unsupported")}
+export function execute(idx,p,derived=null){validatePlan(p);if(p.op==="clarify")return {op:p.op,field:p.field};if(p.op==="unsupported")return {op:p.op};if(p.op==="longest_alert")return longestAlert(idx,p,derived);const info=(key,from,to)=>({city:key,scope:idx.cities[key].source_type,from,to,...total(series(idx,key,from,to))});const result={op:p.op,metric:p.metric||null,generatedAt:idx.meta.generated_at,release:idx.meta.release_manifest_sha256||null};if(p.op==="rank"){const keys=Object.keys(CITIES).filter(k=>p.city!=="oblast_centers"||k!=="sevastopol");const rows=keys.map(k=>info(k,p.from,p.to));rows.sort((a,b)=>(p.direction==="min"?1:-1)*(a[p.metric]-b[p.metric])||a.city.localeCompare(b.city));return {...result,from:p.from,to:p.to,direction:p.direction,rows}}const c=idx.cities[p.city];const from=p.from||c.start,to=p.to||c.end,rows=series(idx,p.city,from,to),summary=info(p.city,from,to);if(p.op==="total")return {...result,summary};if(p.op==="compare"){const other=info(p.other_city,p.other_from,p.other_to),delta=summary[p.metric]-other[p.metric];return {...result,summary,other,delta,percent:other[p.metric]===0?null:100*delta/other[p.metric]}}if(p.op==="extreme_day"){const value=(p.direction==="min"?Math.min:Math.max)(...rows.map(r=>r[p.metric]));return {...result,summary,direction:p.direction,value,dates:rows.filter(r=>r[p.metric]===value).map(r=>r.date)}}if(p.op==="last_clear_day"||p.op==="last_clear_weekend"){const clear=r=>r.count===0&&r.seconds===0,ordinal=p.ordinal??1;let dates=[],matches=0;for(let j=rows.length-1;j>=0;j--){if(p.op==="last_clear_day"&&clear(rows[j])){if(++matches===ordinal){dates=[rows[j].date];break}}if(p.op==="last_clear_weekend"&&j>0&&rows[j].weekday===0&&rows[j-1].weekday===6&&clear(rows[j])&&clear(rows[j-1])){if(++matches===ordinal){dates=[rows[j-1].date,rows[j].date];break}}}return {...result,summary,dates,ordinal,matches}}if(p.op==="weekday_average"){const groups=Array.from({length:7},(_,weekday)=>{const a=rows.filter(r=>r.weekday===weekday);return {weekday,days:a.length,value:a.length?total(a)[p.metric]/a.length:null}});return {...result,summary,groups,allHistory:p.from===undefined&&p.to===undefined}}fail("unsupported")}
 
 
 // Same-release monthly extrema are full completed episode durations, assigned
@@ -96,7 +96,7 @@ function scopeNotes(rows,uk){const unique=[...new Map(rows.map(s=>[s.city,s])).v
 export function formatDataError(error,lang="uk"){const uk=lang!=="en",m=/^coverage_gap:([^:]+):([^:]+):([^:]+)$/.exec(String(error?.message||error));if(m&&Object.hasOwn(CITIES,m[1]))return (uk?"Немає повного покриття обраного періоду. Доступна історія ":"The data do not cover the full requested period. Available history ")+loc(m[1],uk)+": "+readableRange(m[2],m[3],uk)+".";return uk?"Не вдалося підтвердити результат. Перевірте місто, період і показник.":"Unable to verify the result. Check the city, dates and metric."}
 export function formatResult(r,lang="uk",includeSource=true){
  const uk=lang!=="en",metric=r.metric,metricTitle=metricName(metric,uk),n=n=>numberText(n,uk,1),val=(v,long=false,acc=false)=>valueText(v,metric,uk,long,acc);
- if(r.op==="unsupported")return uk?"Поки що не можу відповісти на це запитання. Спробуйте уточнити місто, період і показник.":"I cannot answer this question yet. Try specifying the city, period and metric.";
+ if(r.op==="clarify")return formatClarification(r.field,lang);if(r.op==="unsupported")return uk?"Поки що не можу відповісти на це запитання. Уточніть місто та показник (кількість тривог або час під тривогою). Якщо важливий конкретний період, зазначте його.":"I cannot answer this question yet. Specify the city and metric (alert count or time under alert). Include a period if you need a specific range.";
  let out="",notes="";
  if(r.op==="total"){
   const s=r.summary,lead=capital(periodPhrase(s,uk))+" "+loc(s.city,uk);
@@ -145,8 +145,10 @@ export function formatResult(r,lang="uk",includeSource=true){
   out+="\n\n"+(uk?"Перевірений період: ":"Period checked: ")+range+".";notes=scopeNotes([s],uk);
  }else if(r.op==="weekday_average"){
   const s=r.summary,days=uk?["Неділя","Понеділок","Вівторок","Середа","Четвер","П’ятниця","Субота"]:["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-  const eligible=r.groups.filter(g=>g.value!==null);const best=Math.max(...eligible.map(g=>g.value)),leaders=eligible.filter(g=>g.value===best).map(g=>days[g.weekday]);
-  out=capital(periodPhrase(s,uk))+" "+loc(s.city,uk)+(uk?" найвищий середній показник ("+metricTitle+") припадав на такі дні тижня: ":" the highest average "+metricTitle+" occurred on: ")+leaders.join(", ")+".";
+  const eligible=r.groups.filter(g=>g.value!==null);const best=Math.max(...eligible.map(g=>g.value)),worst=Math.min(...eligible.map(g=>g.value)),leaders=eligible.filter(g=>g.value===best).map(g=>days[g.weekday]),lowest=eligible.filter(g=>g.value===worst).map(g=>days[g.weekday]);
+  const period=r.allHistory?(uk?"За всю доступну історію ("+readableRange(s.from,s.to,true)+")":"Across the full available history ("+readableRange(s.from,s.to,false)+")"):capital(periodPhrase(s,uk));
+  out=period+" "+loc(s.city,uk)+(uk?" найвищий середній показник ("+metricTitle+") припадав на такі дні тижня: ":" the highest average "+metricTitle+" occurred on: ")+leaders.join(", ")+".";
+  out+="\n"+(uk?"Найнижчий середній показник: ":"Lowest average: ")+lowest.join(", ")+".";
   out+="\n\n"+[1,2,3,4,5,6,0].map(i=>{const g=r.groups[i];return days[i]+": "+(g.value===null?(uk?"немає даних":"no observations"):val(g.value)+" ("+numberText(g.days,uk)+" "+(uk?pluralUK(g.days,["доба","доби","діб"]):g.days===1?"day":"days")+")")}).join("\n");notes=scopeNotes([s],uk);
  }else fail("unsupported");
  if(notes)out+="\n\n"+notes;
@@ -256,3 +258,76 @@ export function normalizeQueryHints(question){
  q=q.replace(/(\b\d{1,3})\.\s+from the end\b/giu,'$1 from the end');
  return q;
 }
+
+// Shared typed clarifications and in-memory follow-up context.
+export const CLARIFICATION_FIELDS=Object.freeze(['city','cities','other_city','metric','period']);
+export const CLARIFICATION_TTL=10*60*1000;
+export const MAX_CLARIFICATION_ROUNDS=3;
+const CITY_ALIASES={
+ kyiv:'київ|києв(?:і|а|у|ом)|киев(?:е|а|у|ом)?|kyiv|kiev|kiew|kyjev(?:ě|a|u)?|kij(?:ów|owie|owa|ow)',
+ kharkiv:'харків|харков(?:і|а|у|ом|е)?|kharkiv|kharkov|chark(?:ów|owie|ov|ow|iv)',
+ zaporizhzhia:'запоріжж(?:я|і|ю|ям)|запорожь(?:е|я|ю|ем)|zaporizhzhia|zaporizhia|zaporozhye|zaporischschja|zaporoże|záporoží',
+ cherkasy:'черкас(?:и|ах|ам|ами)|черкассы|cherkasy|cherkassy|czerkasy|čerkasy',
+ zhytomyr:'житомир(?:і|а|у|ом|е)?|zhytomyr|zhitomir|żytomierz|žytomyr',
+ dnipro:'дніпр(?:о|і|а|у|ом)|днепр(?:е|а|у|ом)?|dnipro|dnepr|dnipró|dniepr|dniprovi|dnipru',
+ khmelnytskyi:'хмельницьк(?:ий|ому|ого|им)|хмельницк(?:ий|ом|ого|им)|khmelnytskyi|khmelnytsky|khmelnitsky|chmielnicki|chmelnyckyj',
+ poltava:'полтав(?:а|і|и|у|ою|е|ой)|poltava|połtawa',
+ rivne:'рівн(?:е|ому|ого|им)|ровно|ровне|rivne|rovno|równe',
+ sumy:'сум(?:и|ах|ам|ами|ы)|sumy',
+ vinnytsia:'вінниц(?:я|і|ю|ею)|винниц(?:а|е|ы|у|ей)|vinnytsia|vinnitsa|winnica|vinnycja',
+ kropyvnytskyi:'кропивницьк(?:ий|ому|ого|им)|кропивницк(?:ий|ом|ого|им)|kropyvnytskyi|kropyvnytsky|kropiwnicki',
+ lviv:'львів|львов(?:і|а|у|ом|е)?|lviv|lvov|lwiw|lwów|lwowie|lvov(?:ě|a)|lemberg',
+ chernihiv:'чернігів|чернігов(?:і|а|у|ом)|чернигов(?:е|а|у|ом)?|chernihiv|chernigov|czernihów|černihiv',
+ odesa:'одес(?:а|і|и|у|ою|са|се|сы|су|сой)|odesa|odessa',
+ kherson:'херсон(?:і|а|у|ом|е)?|kherson|cherson',
+ mykolaiv:'миколаїв|миколаєв(?:і|а|у|ом)|николаев(?:е|а|у|ом)?|mykolaiv|nikolaev|mykolajiw|mikołajów',
+ lutsk:'луцьк(?:у|а|ом)?|луцк(?:е|а|у|ом)?|lutsk|luck|łuck|luc[ck]',
+ uzhhorod:'ужгород(?:і|а|у|ом|е)?|uzhhorod|uzhgorod|użhorod|užhorod',
+ ivano_frankivsk:'івано[- ]франківськ(?:у|а|ом)?|ивано[- ]франковск(?:е|а|у|ом)?|ivano[- ]frankivsk|iwanofrankiwsk|iwan[oó][- ]frankiwsk',
+ ternopil:'тернопіль|тернопол(?:і|я|ю|ем|ь|е)|ternopil|ternopol|tarnopol',
+ chernivtsi:'чернівц(?:і|ях|ям|ями|ів)|черновц(?:ы|ах|ам|ами|ов)|chernivtsi|chernovtsy|czerniowce|černivci|czernowitz',
+ sevastopol:'севастопол(?:ь|і|я|ю|ем|е)|sevastopol|sebastopol|sewastopol'
+};
+const CITY_PATTERNS=Object.keys(CITIES).map(k=>[k,new RegExp('(?<![\\p{L}\\p{N}])(?:'+CITY_ALIASES[k]+'|'+k+')(?![\\p{L}\\p{N}])','giu')]);
+export function detectedCities(question){
+ const q=String(question||'').normalize('NFC');
+ return CITY_PATTERNS.flatMap(([k,r])=>{r.lastIndex=0;const m=r.exec(q);return m?[[k,m.index]]:[]}).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+}
+export function metricHint(question){
+ const q=String(question||'').normalize('NFC');
+ const duration=/(?:час\s+під\s+тривог|скільки\s+часу|триваліст|тривалістю|годин|хвилин|длительност|время\s+под|часов|минут|duration|time\s+under|time\s+spent|hours?|minutes?|czas\s+pod|czas\s+trwania|godzin|doba\s+trvání|délk|hodin|dauer|stunden|durée|heures|duración|horas)/iu.test(q);
+ const count=/(?:кількіст|кількістю|кількість|число\s+тривог|скільки\s+(?:повітряних\s+)?тривог|частіш|найчаст|частот|(?:найбільше|найменше|більше|менше)\s+(?:повітряних\s+)?тривог|количеств|сколько\s+(?:воздушных\s+)?тревог|число\s+тревог|частот|(?:больше|меньше)\s+(?:всего\s+)?(?:воздушных\s+)?тревог|(?:alert\s+count|count\s+of|number\s+of|how\s+many|more\s+alerts|most\s+alerts|fewer\s+alerts|fewest\s+alerts|frequen)|liczb|ile\s+alarm|najwięcej\s+alarm|najmniej\s+alarm|počet|kolik\s+poplach|nejvíce\s+poplach|anzahl|wie\s+viele|meisten\s+luftalarm|nombre|combien|plus\s+d[’']alert|cantidad|cuántas?\s+alert|más\s+alert)/iu.test(q);
+ return duration&&count?'both':duration?'seconds':count?'count':null;
+}
+const CLARIFICATION_COPY={
+ city:['Для якого міста? Наприклад, Київ.','Which city? For example, Kyiv.','Наприклад, Київ','For example, Kyiv'],
+ cities:['Які два міста потрібно порівняти? Наприклад, Київ і Львів.','Which two cities should be compared? For example, Kyiv and Lviv.','Наприклад, Київ і Львів','For example, Kyiv and Lviv'],
+ other_city:['З яким містом порівняти?','Which other city should be compared?','Наприклад, Львів','For example, Lviv'],
+ metric:['За яким показником: кількістю тривог чи часом під тривогою?','Which metric: alert count or time under alert?','Наприклад, за кількістю тривог','For example, alert count'],
+ period:['За який період? Наприклад, листопад 2026 або минулий місяць.','Which period? For example, November 2026 or last month.','Наприклад, листопад 2026','For example, November 2026']
+};
+export function formatClarification(field,lang='uk',placeholder=false){
+ const copy=CLARIFICATION_COPY[field];
+ if(!CLARIFICATION_FIELDS.includes(field)||!copy)throw Error('invalid_plan');
+ return copy[(placeholder?2:0)+(lang==='en'?1:0)];
+}
+export function makeClarificationContext(question,field,rounds=0,now=Date.now()){
+ if(!CLARIFICATION_FIELDS.includes(field)||!Number.isInteger(rounds)||rounds<0||rounds>=MAX_CLARIFICATION_ROUNDS)return null;
+ return {question,field,rounds,expiresAt:now+CLARIFICATION_TTL};
+}
+export function resolveClarificationInput(input,pending,now=Date.now()){
+ const text=String(input||'').trim();
+ const fresh={question:text,rounds:0,followup:false,tooLong:text.length>500};
+ if(!pending||now>=pending.expiresAt||pending.rounds>=MAX_CLARIFICATION_ROUNDS||text.length>120)return fresh;
+ // An independently phrased question starts a new conversation; the explicit
+ // New question control and examples do so even for short fragments.
+ const startsQuestion=/^(?:[¿¡]\s*)?(?:скільки|коли|чому|наскільки|де|чи|яке|який|яка|які|у\s+який|в\s+який|порівняй|порівняйте|сколько|когда|где|какой|сравни|what|when|where|which|how|why|compare|ile|kiedy|gdzie|który|porównaj|kdy|kolik|kde|který|wann|wo|welch|wie|vergleiche|quand|où|quel|combien|comparez|cuándo|dónde|qué|cuánt|compara)(?![\p{L}])/iu.test(text);
+ const simpleCity=['city','cities','other_city'].includes(pending.field)&&detectedCities(text).length&&text.length<=65&&!startsQuestion;
+ const simpleMetric=pending.field==='metric'&&metricHint(text)&&!detectedCities(text).length&&text.length<=45;
+ if((startsQuestion||/[?？]/u.test(text))&&!simpleMetric&&!simpleCity)return fresh;
+ if(!text)return fresh;
+ const question=pending.question+'\n[Clarification: '+pending.field+'] '+text;
+ return {question,rounds:pending.rounds+1,followup:true,tooLong:question.length>500};
+}
+
+
