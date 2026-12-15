@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-12-15. **Ask corrective release LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-CORRECTIVE-PRODUCTION-LIVE-2026-12-15**.
+Latest accepted research transition: **ASK-MULTILINGUAL-PREVIEW-LIVE-2026-12-15**; production remains the corrective release.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted transition: **ASK-CORRECTIVE-PRODUCTION-LIVE-2026-12-15**.
 
 ## Current tracks and open release gates
 
-- **Ask data:** LIVE on locked Netlify `6b2141533b72e90484b5f91f`; archive 415/984 URLs and all 10 tour steps PASS. Separate EU production D1 journal and diagnostics ON, 90-day purge configured; physical purge and first actual production positive query/feedback pending. Prior Worker retained for rollback.
+- **Ask data:** LIVE on locked Netlify `6b2141533b72e90484b5f91f`; archive 415/984 URLs and all 10 tour steps PASS. Separate EU production D1 journal and diagnostics ON, 90-day purge configured; physical purge and first actual production positive query/feedback pending. Prior Worker retained for rollback. Multilingual input preview LIVE (#49554663128; 6 new tested languages); production unchanged, real preview retest and separate promotion pending.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,10 @@ Latest accepted transition: **ASK-CORRECTIVE-PRODUCTION-LIVE-2026-12-15**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-MULTILINGUAL-PREVIEW-LIVE-2026-12-15 — research only
+- `WIP@450b32d4`, #49554663128 SUCCESS; proof #16887620392 SHA256 `62e4f5cd372d6d406018a8ffd4a74fd5f6580f3e0599bfcac2707d808080304b`. Polish/Czech/German/French/Spanish/Russian input; UA/EN answers unchanged. Shared calendar/rank cues, 152 new unit checks, 14 real model cases across 8 languages, 837 browser checks, existing 23-city/diagnostic tests PASS. Five live byte witnesses, 1984 files unchanged. Test Worker updated, D1 and protection retained. Other languages best effort; real human preview retest pending. Production, Netlify, Neon unchanged.
+
+
 ## ASK-CORRECTIVE-PRODUCTION-LIVE-2026-12-15
 - `site-prod@2e376fea`, #49551757984 SUCCESS; proof #16885162083. 415 months/46 November pages, 56 asset and 50 page witnesses, UA/EN tour PASS; journal runtime #49550909169 PASS. No C6/Neon changes.
 
