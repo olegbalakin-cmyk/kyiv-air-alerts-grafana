@@ -1,6 +1,6 @@
 /* Protected, user-facing Ask Data. One request per submission, no saved answers. */
-import {fromDashboard,validatePlan,execute,formatResult,formatSource,formatDataError,kyivDate,guardClearOrdinal} from './ask-inline-core.mjs';
-import {fitOpenPeriods} from './ask-inline-calendar.mjs';
+import {fromDashboard,validatePlan,execute,formatResult,formatSource,formatDataError,kyivDate,guardClearOrdinal} from './ask-inline-core.mjs?v=20261215-multilingual1';
+import {fitOpenPeriods} from './ask-inline-calendar.mjs?v=20261215-multilingual1';
 const root=document.getElementById('askInline');if(!root)throw Error('missing ask panel');
 const q=id=>root.querySelector('#'+id),input=q('askInlineQuestion'),button=q('askInlineSubmit'),status=q('askInlineStatus'),result=q('askInlineResult'),answer=q('askInlineAnswer'),source=q('askInlineSource'),challenge=q('askInlineChallenge'),form=q('askInlineForm');
 const uk=document.documentElement.lang!=='en',lang=uk?'uk':'en';
@@ -16,7 +16,7 @@ const feedback=document.createElement('div');feedback.className='ask-inline-feed
 const feedbackLabel=document.createElement('span');feedbackLabel.textContent=uk?'Чи була відповідь корисною?':'Was this answer helpful?';feedback.append(feedbackLabel);
 const feedbackButtons=[1,-1].map(v=>{const b=document.createElement('button');b.type='button';b.className='ghost-button';b.textContent=v===1?'👍':'👎';b.setAttribute('aria-label',v===1?(uk?'Так':'Yes'):(uk?'Ні':'No'));b.addEventListener('click',()=>vote(v));feedback.append(b);return b});
 result.append(feedback);
-const privacy=q('askInlinePrivacy');if(privacy)privacy.textContent=uk?'ШІ розпізнає запит, показники розраховуються за даними сайту. Запитання та відповіді зберігаємо 90 днів для покращення сервісу (щоденне очищення). Не вводьте персональні дані.':'AI interprets questions; figures are calculated from site data. We retain questions and answers for 90 days to improve the service (daily cleanup). Do not enter personal information.';
+const privacy=q('askInlinePrivacy');if(privacy)privacy.textContent=uk?'Запитання можна ставити різними мовами; відповідь — мовою сайту. ШІ розпізнає запит, показники розраховуються за даними сайту. Запитання та відповіді зберігаємо 90 днів для покращення сервісу (щоденне очищення). Не вводьте персональні дані.':'You can ask questions in different languages; answers use the site language. AI interprets questions; figures are calculated from site data. We retain questions and answers for 90 days to improve the service (daily cleanup). Do not enter personal information.';
 async function sendJournal(path,payload){
  try{const r=await fetch(new URL(path,config.endpoint),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit',cache:'no-store',keepalive:true,signal:AbortSignal.timeout(5000)});return r.ok&&(await r.json()).saved===true}catch{return false}
 }
