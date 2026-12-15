@@ -15,8 +15,8 @@ for name in ['attempts.sql','attempts.mjs','attempts-test.mjs','worker.mjs','cli
  shutil.copy2(root/name,target/name)
 with (target/'schema.sql').open('a') as f:f.write('\n'+(target/'attempts.sql').read_text())
 change('preserve.py','16877211365','16876627606')
+change('patch.py','20261215-challenge-recovery1','20261215-diagnostics1')
 change('patch.py','20261215-clear-ordinal1','20261215-challenge-recovery1')
-change('patch.py','20261215-challenge-recovery1'))','20261215-diagnostics1'))')
 change('patch.py','ASK_CHALLENGE_RECOVERY_PATCH_PASS','ASK_DIAGNOSTICS_PATCH_PASS')
 change('browser.mjs',"eq(Object.keys(b).sort(),['notice','question','token']);","eq(Object.keys(b).sort(),['notice','question','requestId','token']);ok(/^[a-f0-9]{32}$/.test(b.requestId));")
 change('browser.mjs',"if(mode==='service_error')return send(503,{error:'unavailable_or_invalid_plan',receipt});","""if(mode==='service_error')return send(503,{error:'model_error',receipt,requestId:b.requestId});
