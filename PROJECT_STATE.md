@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-15. **Ask corrective release LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted research transition: **ASK-MULTILINGUAL-PREVIEW-LIVE-2026-12-15**; production remains the corrective release.
+**Date:** 2026-12-15. **Ask multilingual release LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest accepted transition: **ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15**.
 
 ## Working instructions
 
@@ -14,14 +14,14 @@ Latest accepted research transition: **ASK-MULTILINGUAL-PREVIEW-LIVE-2026-12-15*
 
 ## Current tracks and open release gates
 
-- **Ask data:** LIVE on locked Netlify `6b2141533b72e90484b5f91f`; archive 415/984 URLs and all 10 tour steps PASS. Separate EU production D1 journal and diagnostics ON, 90-day purge configured; physical purge and first actual production positive query/feedback pending. Prior Worker retained for rollback. Multilingual input preview LIVE (#49554663128; 6 new tested languages); production unchanged, real preview retest and separate promotion pending.
+- **Ask data:** Multilingual input LIVE on locked Netlify `6b2148e295f518fca04df7a4`; eight tested input languages, UA/EN answers, short bilingual notice. Archive 415/984 URLs and all 10 tour steps PASS. Separate EU production D1 journal and diagnostics unchanged; 90-day purge configured; physical purge and protected positive production query/feedback retest pending. Prior Worker content retained for rollback.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
 - **Neon capacity/backup:** 3/10 branches remain (live + 2 ancestors); six archived leaves removed by owner. Independent encrypted backup pending; PITR 6h; native snapshot rejected for live non-root branch. No branch consolidation or recovery test yet.
 - **Sevastopol C6 boundary fix:** PRs #261/#260 merged; exact pinned collector active for next cycle; offline PASS, physical publication pending. Last successful C6 #46123335756, failed #46151335220. No Netlify deploy.
 - **Scheduled C2/C6:** backup scheduler PR #224 merged; owner PAT saved as Netlify secret, backup enabled in isolated deploy `6b02b299b68451c6ef022581` READY (cron :47 UTC hourly). Seven actual checks verified; fallback dispatch pending. #44850889425 last confirmed data publish; #44905215404 writer/readback PASS but Git-only publish blocked after concurrent UI PR #219. PR #221 merged `main@8eba3cd7`, UI-only race recovery offline 8+12 tests PASS (#44950124198), no Netlify. Physical repeat-cycle proof pending; `C6_STABILIZATION=OPEN`; 4h cron delivery unreliable (`C6_SCHEDULE_RELIABILITY=OPEN`).
-- **UI/SEO LIVE:** bilingual archive/trends; December #275 and corrective #49551757984 PASS. Monthly guarded automation approved and enabled #274; new 28-blob pin tested #49551302321, integration in this PR; next physical month-addition proof pending.
+- **UI/SEO LIVE:** bilingual archive/trends; December #275 and corrective #49551757984 PASS. Monthly guarded automation approved and enabled #274; 28-blob multilingual pin simulated successfully #49557252001 and exact proof reused #49557935552; integration in this PR; next physical month-addition proof pending.
 
 - **Weekday UI LIVE:** PR #201 and correction PR #229 (based on PR #226), site-prod@49abd7a, Netlify `6b02d5edba0ff97b80b83052` READY/published/locked. Exact 5 JS/CSS and UA/EN markers, 23-city release parity independently PASS #45018970389. Per-weekday-bar hover/tap gives hours and its own percentages. C2/Neon unchanged; main release Actions #45018819545 published/relocked successfully but overall FAILED at byte-exact HTML smoke (Netlify-injected bytes); no redeploy required.
 - **Active23 UI LIVE:** PR #219, source-bound current day and URL rollover verified #44906316130; present in newer locked Netlify `6b02d5edba0ff97b80b83052`. Source-at-capture only.
@@ -43,6 +43,10 @@ Latest accepted research transition: **ASK-MULTILINGUAL-PREVIEW-LIVE-2026-12-15*
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15
+- `site-prod@49aa657f`, #49557935552 SUCCESS; proof #16886469920 SHA256 `421118d86d409ef3f225c4d3a014f6d99d8ac542b839569de73ac4581b865451`. Netlify `6b2148e295f518fca04df7a4` published READY+locked, one deploy. 5 files changed, 1007 unchanged; 56 asset/50 page witnesses; UA/EN live tour PASS; existing Worker code-only promotion, CORS/protection PASS. Monthly 28-blob repin and simulated 46-page addition PASS. No D1/Neon/C6/data mutation; protected positive multilingual prod retest pending.
+
+
 ## ASK-MULTILINGUAL-PREVIEW-LIVE-2026-12-15 — research only
 - `WIP@450b32d4`, #49554663128 SUCCESS; proof #16887620392 SHA256 `62e4f5cd372d6d406018a8ffd4a74fd5f6580f3e0599bfcac2707d808080304b`. Polish/Czech/German/French/Spanish/Russian input; UA/EN answers unchanged. Shared calendar/rank cues, 152 new unit checks, 14 real model cases across 8 languages, 837 browser checks, existing 23-city/diagnostic tests PASS. Five live byte witnesses, 1984 files unchanged. Test Worker updated, D1 and protection retained. Other languages best effort; real human preview retest pending. Production, Netlify, Neon unchanged.
 
