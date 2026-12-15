@@ -1,0 +1,119 @@
+name: Ask Data multilingual input (preview only)
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths: ['.github/workflows/pages-ask-multilingual-20261215.yml']
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Activate Ask multilingual preview')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs/test-previews/ask-challenge-recovery/
+            docs/test-previews/ask-clear-ordinal/
+            docs/test-previews/ask-diagnostics/
+            docs/test-previews/ask-multilingual/
+      - name: Assemble isolated multilingual candidate
+        run: python3 docs/test-previews/ask-multilingual/prepare.py "$RUNNER_TEMP/candidate"
+      - name: Preserve current live Pages and patch only the Ask client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16881610347/zip' > "$RUNNER_TEMP/old.zip"
+          echo '8124dbe9a941f3c98b8cbc90accdd0f697d0f1d677b0fff9b375c798d89335b7  '"$RUNNER_TEMP/old.zip" | sha256sum -c
+          python3 "$RUNNER_TEMP/candidate/preserve.py" "$RUNNER_TEMP/old.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json"
+          python3 "$RUNNER_TEMP/candidate/patch-multilingual.py" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json" "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/proof"
+          node --check "$RUNNER_TEMP/pages/review-ask-2026-12-14/ask-inline.mjs"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify ordinal results independently for all 23 cities 
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/candidate/test.mjs" "$RUNNER_TEMP/pages/review-ask-2026-12-14/data.json" "$RUNNER_TEMP/proof/ordinal.json"
+      - name: Verify existing journal and new pre-inference diagnostics
+        run: |
+          set -euo pipefail
+          node --experimental-sqlite "$RUNNER_TEMP/candidate/journal-test.mjs"
+          node --experimental-sqlite "$RUNNER_TEMP/candidate/attempts-test.mjs"
+      - name: Verify multilingual calendar, ordinal guards and localized output
+        run: node "$RUNNER_TEMP/candidate/multilingual-test.mjs" "$RUNNER_TEMP/pages/review-ask-2026-12-14/data.json" "$RUNNER_TEMP/proof/multilingual.json"
+      - name: Verify 14 synthetic questions with real multilingual model (no retries)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node "$RUNNER_TEMP/candidate/multilingual-model-test.mjs" "$RUNNER_TEMP/proof/model.json"
+      - name: Browser regressions, stalled widget recovery and official local Cloudflare dummy test
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -n "$PREVIEW_CHROME_PATH"
+          cp "$RUNNER_TEMP/candidate/browser.mjs" "$RUNNER_TEMP/tools/browser.mjs"
+          mkdir -p "$RUNNER_TEMP/http"
+          ln -s "$RUNNER_TEMP/pages" "$RUNNER_TEMP/http/kyiv-air-alerts-grafana"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/http" > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/tools/browser.mjs" http://127.0.0.1:8123/kyiv-air-alerts-grafana/ "$RUNNER_TEMP/proof/browser" "$RUNNER_TEMP/proof/ordinal.json"
+          cp "$RUNNER_TEMP/candidate/real-library.mjs" "$RUNNER_TEMP/tools/real-library.mjs"
+          node "$RUNNER_TEMP/tools/real-library.mjs" http://127.0.0.1:8123/ "$RUNNER_TEMP/candidate/client.mjs" "$RUNNER_TEMP/proof/real-library.json"
+          (cd "$RUNNER_TEMP/pages"; sha256sum -c "$RUNNER_TEMP/proof/changed-sha256.txt")
+      - name: Verify native isolated D1 and update only the test Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 "$RUNNER_TEMP/candidate/update-worker.py" "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-multilingual-proof
+          path: ${{ runner.temp }}/proof/
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+          retention-days: 30
+  deploy:
+    needs: build
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}review-ask-2026-12-14/
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - uses: actions/download-artifact@v4
+        with:
+          name: ask-multilingual-proof
+          path: ${{ runner.temp }}/proof
+      - name: Verify changed public bytes
+        run: |
+          set -euo pipefail
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          while read -r hash file; do
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --max-time 25 "$base$file?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live-file" && printf '%s  %s\n' "$hash" "$RUNNER_TEMP/live-file" | sha256sum -c -; then break; fi
+              test "$attempt" -lt 5
+              sleep 2
+            done
+            echo "ASK_MULTILINGUAL_LIVE_BYTE_PASS $file"
+          done < "$RUNNER_TEMP/proof/changed-sha256.txt"
+          for route in ask/ en/ask/ review-2026-12-04/ review-ask-2026-12-14/ review-ask-2026-12-14/en/; do curl -fsSL --retry 3 --max-time 25 "$base$route" -o /dev/null; done
