@@ -43,6 +43,7 @@ class MockNetlify:
     def cli(self, args, **kw):
         assert self.locks[self.prev] is False
         assert args[0:4] == ["npx", "-y", "netlify-cli@latest", "deploy"]
+        assert "--no-build" in args and "--dir=_site" in args
         if self.fail:
             return SimpleNamespace(returncode=1, stdout="", stderr="masked")
         self.current = self.new
