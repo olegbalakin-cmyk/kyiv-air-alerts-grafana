@@ -133,3 +133,7 @@ if (dst/'browser.mjs').exists():
   await ask(missing,'clarify_city');await expectReport(22,'unsupported');await newBtn.click();eq(await page.locator('#askInlineQuestion').inputValue(),'');ok(!(await newBtn.isVisible()));ok(!(await page.locator('#askInlineResult').isVisible()));
   await ask(question,'normal');await expectReport(23,'answered');eq(questions.at(-1),question);
   results.push({lang,viewport:tag,reports:23,votes:2,status:'PASS'});""")
+if (dst/'journal-test.mjs').exists():
+ # Keep the redaction test attached to a valid historical query rather than
+ # expecting a fabricated historical result for an unrelated private message.
+ c('journal-test.mjs',"ask('My email is person@example.org')","ask(question+' My email is person@example.org')")
