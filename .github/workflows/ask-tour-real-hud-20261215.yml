@@ -1,0 +1,61 @@
+name: Real Netlify HUD corrective tutorial QA (no deploy)
+on:
+  push:
+    branches: [ask-preview-diagnosis-20261215]
+    paths: ['.github/workflows/ask-tour-real-hud-20261215.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.actor == 'olegbalakin-cmyk' && github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 77f7245c5d93a1532123e9545acf92f07633a105
+          sparse-checkout: kyiv-air-alerts-grafana/pages-preview/styles.css
+          persist-credentials: false
+      - run: python3 -m pip install playwright
+      - name: Apply exact corrective CSS only within a browser and click through live tutorial
+        run: |
+          python3 - <<'PY'
+          import json,shutil
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          css=Path("kyiv-air-alerts-grafana/pages-preview/styles.css").read_text()
+          fix=css[css.index("/* Keep the tutorial above"):];assert "88px" in fix
+          rows=[]
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"),headless=True,args=["--no-sandbox"])
+              for lang,rel,w,h in [("uk","",1440,1000),("en","en/",390,844)]:
+                  ctx=browser.new_context(viewport={"width":w,"height":h},reduced_motion="reduce")
+                  ctx.add_init_script("localStorage.setItem('air-alerts-intro-tour-v6','1')")
+                  p=ctx.new_page()
+                  p.goto("https://ukraine-air-alerts.netlify.app/"+rel+"?v=corrective-hud-qa",wait_until="domcontentloaded")
+                  p.wait_for_function("document.querySelector('#citySelect')?.options.length===23 && !!window.Chart?.getChart(document.getElementById('cityIntensityChart'))",timeout=60000)
+                  p.locator("#showTour").click();p.locator("#introTour").wait_for(state="visible")
+                  hud=p.locator("#nl-badge-frame")
+                  hud.wait_for(state="visible",timeout=15000)
+                  rect=hud.bounding_box();assert rect
+                  before=p.locator("#tourNext").evaluate("(e)=>{let r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id||''}")
+                  p.add_style_tag(content=fix)
+                  p.locator("#tourNext").click(trial=True,timeout=5000)
+                  p.locator("#tourNext").click()
+                  p.locator("#askInline.tour-target").wait_for(state="visible")
+                  assert p.locator("#tourTitle").inner_text()==("Запитати дані" if lang=="uk" else "Ask the data")
+                  p.locator("#tourPrev").click(trial=True,timeout=5000);p.locator("#tourPrev").click()
+                  p.locator("#tourSkip").click(trial=True,timeout=5000);p.locator("#tourSkip").click()
+                  assert not p.locator("#introTour").is_visible()
+                  rows.append({"language":lang,"viewport":[w,h],"hud":rect,"previousHit":before,"nextBackSkip":"PASS"})
+                  ctx.close()
+              browser.close()
+          assert len(rows)==2
+          Path("real-hud-proof.json").write_text(json.dumps({"status":"PASS","cases":rows},indent=2))
+          print("REAL_NETLIFY_HUD_FIX_PASS",json.dumps(rows))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-netlify-hud-corrective-proof
+          path: real-hud-proof.json
+          retention-days: 30
