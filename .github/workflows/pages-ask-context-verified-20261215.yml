@@ -1,0 +1,68 @@
+name: Publish verified Ask context snapshot (preview only)
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths: ['.github/workflows/pages-ask-context-verified-20261215.yml']
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Publish verified Ask context preview')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Download exact already-tested snapshots, no model calls or Worker writes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pages" "$RUNNER_TEMP/proof"
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16932730276/zip' > "$RUNNER_TEMP/pages.zip"
+          echo "4712c9fd98b24ca569eb683f256567d4f4732ea849adfcdd7043006170e9bac7  $RUNNER_TEMP/pages.zip" | sha256sum -c
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16932780223/zip' > "$RUNNER_TEMP/proof.zip"
+          echo "9c481076f7ef6fc81b7cfbf5ff64e0bb4dbfe8bb8bdb541c5d80ef41c64f9d80  $RUNNER_TEMP/proof.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/proof.zip" -d "$RUNNER_TEMP/proof"
+          unzip -p "$RUNNER_TEMP/pages.zip" artifact.tar | tar -xf - -C "$RUNNER_TEMP/pages"
+          (cd "$RUNNER_TEMP/proof"; sha256sum -c candidate-sha256.txt)
+          (cd "$RUNNER_TEMP/pages"; sha256sum -c "$RUNNER_TEMP/proof/changed-sha256.txt")
+          python3 -c 'import json,sys; from pathlib import Path; p=Path(sys.argv[1]); assert all(json.loads((p/f).read_text())["status"]=="PASS" for f in ["context.json","model.json","browser/browser-proof.json","weekday.json","multilingual.json","ordinal.json"]); assert json.loads((p/"worker-update.json").read_text())["script"]=="air-alerts-ask-journal-preview"' "$RUNNER_TEMP/proof"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+          retention-days: 30
+  deploy:
+    needs: build
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}review-ask-2026-12-14/
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Verify five changed public byte witnesses
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16932780223/zip' > "$RUNNER_TEMP/proof.zip"
+          echo "9c481076f7ef6fc81b7cfbf5ff64e0bb4dbfe8bb8bdb541c5d80ef41c64f9d80  $RUNNER_TEMP/proof.zip" | sha256sum -c
+          unzip -p "$RUNNER_TEMP/proof.zip" changed-sha256.txt > "$RUNNER_TEMP/changed.txt"
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          while read -r hash file; do
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --max-time 25 "$base$file?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live-file" && printf '%s  %s\n' "$hash" "$RUNNER_TEMP/live-file" | sha256sum -c -; then break; fi
+              test "$attempt" -lt 5
+              sleep 2
+            done
+            echo "ASK_CONTEXT_LIVE_BYTE_PASS $file"
+          done < "$RUNNER_TEMP/changed.txt"
+          for route in ask/ en/ask/ review-2026-12-04/ review-ask-2026-12-14/ review-ask-2026-12-14/en/; do curl -fsSL --retry 3 --max-time 25 "$base$route" -o /dev/null; done
