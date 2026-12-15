@@ -33,6 +33,10 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### ASK-LONGEST-ALERT-OFFLINE-PASS-2026-12-15 — research only
+- Source audit #49515767581; #49516127950 PASS (109 checks, 6 model cases). All-time individual alert maximum via same-release monthly data; one coverage limitation. Not deployed; include in corrective candidate.
+
+
 **ASK-DATA-PRODUCTION-LIVE-POSTCHECK-OPEN-2026-12-15 — deployed; corrective release pending**
 - Candidate #49503496836 PASS; site-prod@78840214, Netlify #49504067145 published/locked `6b21033a428d5f71e0b06fb2`, postcheck FAIL. #49504709610/#49505166257 prove new panel and archive regression (415→392), HUD/tour click conflict. No second deploy, C2 or Neon change.
 
