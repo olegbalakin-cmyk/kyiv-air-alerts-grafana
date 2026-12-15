@@ -53,29 +53,4 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Examples fill only; single explicit challenge per submit, no verification on editing, no concurrent duplicate requests. #49524260184 SUCCESS (349 mocked browser checks; 3 live files, 1986 unchanged), proof #16871450578. Actual retest pending; production and server unchanged.
 
 
-### ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-15 — research only
-- #49519786548 verify PASS (57 SQLite, 18 native D1, 5 real-origin rejection, 289 mocked browser checks); proof #16869340362. Temporary proof Worker removed, daily 03:17 UTC purge configured, physical cron pending. #49520248361 Pages SUCCESS (6 exact live files, 1983 unchanged); longest-alert, notice and feedback live in test only. Owner real query pending; no Netlify/Neon/site-prod changes.
-
-
-### ASK-D1-STORAGE-PASS-2026-12-15 — research only
-- Owner updated D1 permission; HTTP200. Research@560baf1, #49518462038 SUCCESS: isolated EU test database created, 27 actual D1 REST checks; 90-day deletion and synthetic cleanup PASS, zero remaining rows. Proof #16868045958, SHA256 `3335a60f7464aee001d1dbcfa1fef0543a2def323c24cbc075927d5d9127bec3`. Native Worker binding, browser integration and scheduled purge pending. No production collection, Netlify or Neon changes.
-
-
-### ASK-DATA-JOURNAL-OFFLINE-PASS-2026-12-15 — research only
-- Owner approved private D1 journal, reported answers, failure categories, feedback, 90-day purge. #49517658624 PASS (53 SQLite checks, no real model calls), D1 permission check HTTP401. Longest-alert #49516127950 PASS (109 checks, 6 model cases), proof #16867037768. No production changes. Corrective release pending integration, permissions and owner GO.
-
-
-**ASK-DATA-PRODUCTION-LIVE-POSTCHECK-OPEN-2026-12-15 — deployed; corrective release pending**
-- Candidate #49503496836 PASS; site-prod@78840214, Netlify #49504067145 published/locked `6b21033a428d5f71e0b06fb2`, postcheck FAIL. #49504709610/#49505166257 prove new panel and archive regression (415→392), HUD/tour click conflict. No second deploy, C2 or Neon change.
-
-
-### ASK-DATA-CURRENT-MONTH-PREVIEW-LIVE-2026-12-15 — research only
-- Real baseline unsupported reproduced; current named month fixed and clipped to verified completed days. #49500908381 real model and Worker update PASS, #49501216643 Pages activation PASS (125 browser checks, 4 live-byte witnesses, 1985 unchanged). User positive retest pending. No production changes.
-
-### ASK-DATA-PROTECTED-PREVIEW-2026-12-15 — research only
-- Owner GO for protected runtime and clean release copy. #49405535536 SUCCESS, 105 mocked browser checks, 6 live byte witnesses; #49405290494 real browser negative Turnstile PASS. Real positive user question pending. Production copy gate mandatory; no Netlify/Neon/site-prod changes.
-
-### ASK-DATA-KPI-TOUR-PREVIEW-2026-12-14 — research only
-- Panel below KPI; 10-step UA/EN tour. #49403134553 SUCCESS (117 checks, 3 exact live-file witnesses, 1985 files unchanged); proof #16813437479 `c3d41dc96ddda85d5b8ed7f886c78233bca4587f51b1c92ccae3048808a3d24d`. Netlify/Neon/site-prod unchanged; live inference pending.
-
 <!-- coordination:history:end -->

@@ -47,30 +47,6 @@ Latest accepted transition: **ASK-CORRECTIVE-PRODUCTION-LIVE-2026-12-15**.
 - `site-prod@2e376fea`, #49551757984 SUCCESS; proof #16885162083. 415 months/46 November pages, 56 asset and 50 page witnesses, UA/EN tour PASS; journal runtime #49550909169 PASS. No C6/Neon changes.
 
 
-## ASK-CORRECTIVE-CANDIDATE-PASS-2026-12-15
-- `77f7245c`, #49548977457 PASS, proof #16885015067; 415 months/46 November pages, 6 tour and 705 Ask browser checks. Real HUD #49549364001 PASS. Retest audit #49549106597: zero new attempts; prod D1 absent. No release.
-
-
-## ASK-DIAGNOSTICS-PREVIEW-LIVE-2026-12-15 — research only
-- WIP `8714dac1`, #49542877686 SUCCESS: 1330 calculation, 57 journal, 56 attempt, 705 browser checks, 1 real model exact owner query; native D1 and Worker update PASS. 3 live-byte witnesses, 1986 unchanged. Proof #16881710202 SHA256 `a349a60a5121be21a374f676feee3c06fe96ad0a349b86a241acd17308b82732`. Pre-model verified-attempt logging and distinct failure codes; no security bypass. Actual owner browser retest pending; pre-Worker failures cannot be stored server-side. No production, Netlify or Neon changes.
-
-
-## ASK-CLEAR-ORDINAL-PREVIEW-LIVE-2026-12-15 — research only
-- Owner reported penultimate clear-day question incorrectly answered latest. WIP@f13080aa: optional ordinal 1–100 for verified clear days/weekends, independent rank guard, explicit insufficient-match answer. #49533743722 SUCCESS: 1330 calculation checks across 23 cities, 57 journal regression, 9 real model cases, 445 mocked browser checks, 4 exact live byte witnesses, 1985 unchanged files. Proof #16877691769 SHA256 `12d806d741e83434856d93700082776300112a65195e6f73fe6620104853dee4`. Kyiv second-latest clear day Aug21 2026 on Dec13 cutoff. Existing journal preview Worker updated; route, EU D1 binding and purge schedule verified unchanged. Human retest pending. Production site-prod@78840214, Netlify and Neon unchanged; include in combined corrective QA.
-
-
-## ASK-SINGLE-CHALLENGE-PREVIEW-LIVE-2026-12-15 — research only
-- Owner reported two bot checks. WIP@23ce1a4 removes example auto-submit, uses explicit Turnstile execution once per deliberate submit, removes widget after token; server verification unchanged. #49524260184 SUCCESS: 349 mocked browser checks, 3 exact live files, 1986 unchanged; proof #16871450578 SHA256 `e0eb6337c34e76965401b6d9556b8729b91e2fa0c3dadf601fe683f25c274fc5`. Actual user retest pending; include in combined corrective release. No production, Worker or Neon changes.
-
-
-## ASK-JOURNAL-NATIVE-PREVIEW-LIVE-2026-12-15 — research only
-- Owner GO for integration. Research@28829c62, #49519786548 verify job PASS: 57 SQLite, 18 actual Worker-bound EU D1, 5 real-origin rejection, 289 mocked browser checks (UA/EN, desktop/mobile); proof #16869340362 SHA256 `aa3d988cb814171f986fbed2761b81d35c7fc60cb4118f8b8c385512a8668acc`. Temporary native proof Worker removed, synthetic rows cleaned. Separate `air-alerts-ask-journal-preview` Worker uses `air-alerts-ask-journal-test` only; no public read, notice gate, negative feedback, longest-alert operation. Daily 03:17 UTC purge configured/read back; handler verified on native D1 with simulated event, first physical scheduled event pending. Initial Pages deploy job rejected before steps; established WIP@da816b2 #49520248361 SUCCESS, proof #16869100859, six live byte witnesses, 1983 unchanged files. Real human query/report/feedback retest pending. Production Worker, site-prod, Netlify, Neon unchanged. Next: owner preview test and separately approved combined archive/tutorial/longest/journal correction.
-
-
-## ASK-D1-STORAGE-PASS-2026-12-15
-- #49518462038 PASS: EU test D1 created, 27 real REST checks, synthetic rows cleaned to zero; proof #16868045958. Native Worker binding/browser and purge cron remain unverified. No production changes.
-
-
 <!-- coordination:history:end -->
 
 ## Evidence and documentation maintenance
