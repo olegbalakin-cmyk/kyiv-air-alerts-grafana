@@ -7,7 +7,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: ask-corrective-candidate
+  group: netlify-production-site
   cancel-in-progress: false
 jobs:
   verify:
@@ -102,6 +102,36 @@ jobs:
           trap 'kill $! || true' EXIT
           for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
           node "$RUNNER_TEMP/tools/browser.mjs" http://127.0.0.1:8123/ "$RUNNER_TEMP/proof/ask-browser" "$RUNNER_TEMP/proof/ordinal.json"
+      - name: Provision separate production journal after all combined gates
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          python3 docs/ask-corrective-20261215/provision_prod.py "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/proof/runtime" kyiv-air-alerts-grafana/pages-preview/ask-inline-config.json
+      - name: Actual production-origin browser negative protection proof for new endpoint
+        run: |
+          set -euo pipefail
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          cat > "$RUNNER_TEMP/tools/prod-negative.mjs" <<'JS'
+          import fs from 'node:fs';import assert from 'node:assert/strict';import {chromium} from 'playwright';
+          const out=process.argv[2],cfg=JSON.parse(fs.readFileSync(out+'/config.json','utf8'));
+          const browser=await chromium.launch({headless:true,executablePath:process.env.PREVIEW_CHROME_PATH});
+          try{
+            const p=await browser.newPage();await p.goto(cfg.origin+'/',{waitUntil:'domcontentloaded'});
+            assert.equal(new URL(p.url()).origin,cfg.origin);
+            const results=await p.evaluate(async ep=>{
+              async function req(path,body){const r=await fetch(new URL(path,ep),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit',signal:AbortSignal.timeout(20000)});return {status:r.status,error:(await r.json()).error,allowed:r.headers.get('access-control-allow-origin')}}
+              return {missing:await req('/interpret',{}),invalid:await req('/interpret',{question:'Synthetic negative protection proof',token:'invalid-token-for-negative-test',notice:'journal-v1',requestId:'a'.repeat(32)}),report:await req('/report',{}),feedback:await req('/feedback',{})};
+            },cfg.endpoint);
+            assert.equal(results.missing.status,400);assert.equal(results.missing.error,'invalid_question');
+            assert.equal(results.invalid.status,403);assert.equal(results.invalid.error,'challenge');
+            assert.equal(results.report.status,409);assert.equal(results.feedback.status,409);
+            fs.writeFileSync(out+'/browser-negative.json',JSON.stringify({status:'PASS',results,realModelCalls:0},null,2));
+            console.log('PRODUCTION_JOURNAL_BROWSER_NEGATIVE_PASS');
+          }finally{await browser.close()}
+          JS
+          node "$RUNNER_TEMP/tools/prod-negative.mjs" "$RUNNER_TEMP/proof/runtime"
       - name: Store immutable verified build, do not publish
         run: |
           set -euo pipefail
@@ -115,7 +145,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ask-corrective-candidate-proof
+          name: ask-corrective-runtime-candidate-proof
           path: ${{ runner.temp }}/proof/
           retention-days: 30
           if-no-files-found: warn
