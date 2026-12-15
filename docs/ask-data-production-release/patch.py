@@ -48,17 +48,17 @@ shutil.copyfile(preview/"docs/test-previews/ask-live/release_gate.py",gate)
 toml=src/"netlify.toml";s=toml.read_text();old=' _site/googlee4178c8bc4038601.html"'
 addition=" && cp "+" ".join("kyiv-air-alerts-grafana/pages-preview/"+f for f in ("ask-inline.css","ask-inline.mjs","ask-inline-core.mjs","ask-inline-calendar.mjs","ask-inline-config.json"))+" _site/ && python3 kyiv-air-alerts-grafana/scripts/verify_ask_data_release.py _site --production"
 s=once(s,old,old[:-1]+addition+'"');toml.write_text(s)
-# Preserve existing one-shot release safeguards and keep its inventory check accurate.
-wfs=[".github/workflows/netlify-production.yml",".github/workflows/december-combined-release-qa.yml"]
-for name in wfs:
- f=src/name;s=f.read_text();s=once(s,'test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 22','test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 27')
- f.write_text(s)
+# The owner-authenticated connector has already prepared the two workflow files
+# on the isolated candidate branch. The Actions token never edits workflows.
+for name in (".github/workflows/netlify-production.yml",".github/workflows/december-combined-release-qa.yml"):
+ f=src/name
+ assert 'test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 27' in f.read_text()
 # Preserve the legacy month-tail test's cache-busting assertion for the new app version.
 test=src/"kyiv-air-alerts-grafana/tests/test_dynamic_city_kpi.js"
 t=test.read_text()
 t=once(t,r"assert.match(html,/app\.js\?v=20261130-month-tail1/);",r"assert.match(html,/app\.js\?v=20261215-ask-production1/);")
 test.write_text(t)
-files=[str(f.relative_to(src)) for f in (index,app,gen,gate,toml,test,*[p/f for f in ("ask-inline.css","ask-inline.mjs","ask-inline-core.mjs","ask-inline-calendar.mjs","ask-inline-config.json")])]+wfs
-assert len(files)==13
+files=[str(f.relative_to(src)) for f in (index,app,gen,gate,toml,test,*[p/f for f in ("ask-inline.css","ask-inline.mjs","ask-inline-core.mjs","ask-inline-calendar.mjs","ask-inline-config.json")])]
+assert len(files)==11
 paths.write_text("\n".join(sorted(files))+"\n")
 print("ASK_PRODUCTION_PATCH_PASS",len(files),"allowlisted files; no data changes")
