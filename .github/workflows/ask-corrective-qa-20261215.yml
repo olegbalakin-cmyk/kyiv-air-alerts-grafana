@@ -1,0 +1,121 @@
+name: Ask corrective candidate — archive, tour and diagnostic QA (no deploy)
+on:
+  push:
+    branches: [release/ask-corrective-20261215]
+    paths: ['.github/workflows/ask-corrective-qa-20261215.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ask-corrective-candidate
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: 8714dac10943d2278ece24fa917c46bfd1d093c6
+          path: preview-reference
+          persist-credentials: false
+          sparse-checkout: |
+            docs/test-previews/ask-diagnostics/
+            docs/test-previews/ask-clear-ordinal/
+            docs/test-previews/ask-challenge-recovery/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm baseline and exact accepted preview files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/site-prod | cut -f1)" = '7884021465e55b8b0189008001c835f73a3d8ae8'
+          git merge-base --is-ancestor 7884021465e55b8b0189008001c835f73a3d8ae8 HEAD
+          test -z "$(git diff 7884021465e55b8b0189008001c835f73a3d8ae8 HEAD -- kyiv-air-alerts-grafana/data/ historical-daily-kpi.json)"
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16881710202/zip' > "$RUNNER_TEMP/preview-proof.zip"
+          echo 'a349a60a5121be21a374f676feee3c06fe96ad0a349b86a241acd17308b82732  '"$RUNNER_TEMP/preview-proof.zip" | sha256sum -c
+          python3 preview-reference/docs/test-previews/ask-diagnostics/prepare.py "$RUNNER_TEMP/candidate"
+          cmp "$RUNNER_TEMP/candidate/client.mjs" kyiv-air-alerts-grafana/pages-preview/ask-inline.mjs
+          cmp "$RUNNER_TEMP/candidate/core.mjs" kyiv-air-alerts-grafana/pages-preview/ask-inline-core.mjs
+          sed "s@from './core.mjs'@from './ask-inline-core.mjs'@" "$RUNNER_TEMP/candidate/calendar.mjs" | cmp - kyiv-air-alerts-grafana/pages-preview/ask-inline-calendar.mjs
+          mkdir -p "$RUNNER_TEMP/proof"
+      - name: Re-export verified current index and build exact static candidate
+        run: |
+          set -euo pipefail
+          python3 kyiv-air-alerts-grafana/scripts/export_verified_neon_historical_kpi.py --dashboard kyiv-air-alerts-grafana/data/dashboard_data.json --output "$RUNNER_TEMP/current-kpi.json"
+          cp "$RUNNER_TEMP/current-kpi.json" historical-daily-kpi.json
+          python3 - <<'PY'
+          import subprocess,tomllib
+          from pathlib import Path
+          c=tomllib.loads(Path("netlify.toml").read_text())["build"]
+          assert c["publish"]=="_site"
+          subprocess.run(["bash","-e","-o","pipefail","-c",c["command"]],check=True)
+          PY
+          python3 docs/ask-corrective-20261215/verify_archive.py "$RUNNER_TEMP/proof/archive.json"
+          python3 kyiv-air-alerts-grafana/scripts/verify_ask_data_release.py _site --production
+          python3 -m unittest discover -s kyiv-air-alerts-grafana/tests -p test_one_shot_locked_netlify_deploy.py -v
+      - name: Existing dashboard and 23-city KPI regressions
+        run: |
+          set -euo pipefail
+          node --test tests/test_kpi_month_tail.cjs tests/test_active23_live_ui.cjs tests/test_active23_daily28_url.cjs tests/test_weekday_distribution.cjs
+          for t in test_chart_share.js test_calendar_week.js test_daily28_rollover.js test_dynamic_city_kpi.js test_city_period_kpi_sync.js test_kpi_interval_windows.js test_all_time_period.js test_live_history_binding.js test_historical_max.js; do node "kyiv-air-alerts-grafana/tests/$t"; done
+          node tests/kpi_month_tail_snapshot_probe.cjs kyiv-air-alerts-grafana/data/dashboard_data.json kyiv-air-alerts-grafana/data/site_derived.json "$RUNNER_TEMP/proof/kpi-proof.json"
+          python3 -m unittest discover -s tests -p 'test_seo_*archive*.py' -v
+      - name: Exact candidate archive, KPI and tutorial pointer browser checks
+        run: |
+          set -euo pipefail
+          python3 -m pip install playwright
+          python3 tests/big_release_browser_qa.py
+          cp -a /tmp/combined-browser-proof "$RUNNER_TEMP/proof/existing-browser"
+          python3 docs/ask-corrective-20261215/tour_qa.py "$RUNNER_TEMP/proof/tour"
+      - name: Diagnostic module, exact question and integrated Ask browser regression (no new AI calls)
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/candidate/test.mjs" _site/data.json "$RUNNER_TEMP/proof/ordinal.json"
+          node --experimental-sqlite "$RUNNER_TEMP/candidate/journal-test.mjs"
+          node --experimental-sqlite "$RUNNER_TEMP/candidate/attempts-test.mjs"
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2 chart.js@4.4.7
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          export QA_DATA_DIR="$GITHUB_WORKSPACE/kyiv-air-alerts-grafana/data"
+          python3 - "$RUNNER_TEMP/candidate/browser.mjs" "$RUNNER_TEMP/tools/browser.mjs" <<'PY'
+          from pathlib import Path
+          import sys
+          s=Path(sys.argv[1]).read_text()
+          s=s.replace("route='review-ask-2026-12-14/'","route=''")
+          s=s.replace("dataUrl:'data.json'","dataUrl:'https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/dashboard_data.json'")
+          old="return u.startsWith(base)?r.continue():r.abort();"
+          assert s.count(old)==1
+          s=s.replace(old,"""const raw='https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/';
+          if(u.startsWith(raw)){const f=new URL(u).pathname.split('/').at(-1);return r.fulfill({path:path.join(process.env.QA_DATA_DIR,f),contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'}})}
+          if(u.startsWith('https://cdn.jsdelivr.net/npm/chart.js@4.4.7/'))return r.fulfill({path:path.join(path.dirname(process.argv[1]),'node_modules/chart.js/dist/chart.umd.js'),contentType:'application/javascript'});
+          return u.startsWith(base)?r.continue():r.abort();""")
+          Path(sys.argv[2]).write_text(s)
+          PY
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory _site > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/tools/browser.mjs" http://127.0.0.1:8123/ "$RUNNER_TEMP/proof/ask-browser" "$RUNNER_TEMP/proof/ordinal.json"
+      - name: Store immutable verified build, do not publish
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/site-prod | cut -f1)" = '7884021465e55b8b0189008001c835f73a3d8ae8'
+          git rev-parse HEAD > "$RUNNER_TEMP/proof/candidate-commit.txt"
+          git rev-parse HEAD^{tree} > "$RUNNER_TEMP/proof/candidate-tree.txt"
+          (cd _site; find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/proof/verified-site-files.sha256"
+          tar -czf "$RUNNER_TEMP/proof/verified-site.tar.gz" -C _site .
+          sha256sum "$RUNNER_TEMP/proof/verified-site.tar.gz" | cut -d' ' -f1 > "$RUNNER_TEMP/proof/verified-site.sha256"
+          echo "CORRECTIVE_CANDIDATE_PASS $(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-corrective-candidate-proof
+          path: ${{ runner.temp }}/proof/
+          retention-days: 30
+          if-no-files-found: warn
