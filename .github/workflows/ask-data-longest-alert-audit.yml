@@ -1,0 +1,27 @@
+name: Ask Data longest individual alert — read-only source audit
+on:
+  push:
+    branches: [research/ask-data-longest-alert-20261215]
+    paths: ['.github/workflows/ask-data-longest-alert-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research/ask-data-longest-alert/
+            kyiv-air-alerts-grafana/data/dashboard_data.json
+            kyiv-air-alerts-grafana/data/site_derived.json
+          sparse-checkout-cone-mode: false
+      - run: python3 'research/ask-data-longest-alert/audit.py' kyiv-air-alerts-grafana/data "$RUNNER_TEMP/longest-proof"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ask-longest-source-proof
+          path: ${{ runner.temp }}/longest-proof/
+          retention-days: 30
