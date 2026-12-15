@@ -3,7 +3,7 @@
 // The lexicon is deliberately bounded, not a general translation system.
 const HINT_ALIASES = [
  // Specific ordinal phrases must precede shorter word substitutions.
- ['third-to-last','предпредпоследн\\p{L}*|przedprzedostatn\\p{L}*|předpředposledn\\p{L}*|drittletzt\\p{L}*|antépénultième\\p{L}*|anteantepenúltim\\p{L}*'],
+ ['third-to-last','предпредпоследн\\p{L}*|przedprzedostatn\\p{L}*|předpředposledn\\p{L}*|drittletzt\\p{L}*|antépénultième\\p{L}*|antepenúltim\\p{L}*'],
  ['second-to-last','предпоследн\\p{L}*|przedostatn\\p{L}*|předposledn\\p{L}*|vorletzt\\p{L}*|avant[- ]dern(?:ier|ière)s?|pénultième\\p{L}*|penúltim\\p{L}*'],
  ['oldest','сам\\p{L}*\\s+(?:перв\\p{L}*|ранн\\p{L}*|давн\\p{L}*)|najwcześniejsz\\p{L}*|najstarsz\\p{L}*|nejstarš\\p{L}*|nejranějš\\p{L}*|frühest\\p{L}*|ältest\\p{L}*|le plus ancien|la plus ancienne|más antigu\\p{L}*'],
  ['first','перв(?:ый|ая|ое|ые|ого|ой|ых|ую)|pierwsz\\p{L}*|prvn\\p{L}*|erst(?:e|en|er|es|em)|premi(?:er|ère)s?|primer(?:o|a|os|as)?'],
@@ -54,5 +54,7 @@ export function normalizeQueryHints(question){
  // day-dot notation. Retain the day so it cannot become a whole month.
  q=q.replace(new RegExp('(\\b\\d{1,2})\\s*(?:\\.\\s*|de\\s+)('+HINT_MONTH+')\\b','giu'),'$1 $2')
     .replace(new RegExp('('+HINT_MONTH+')\\s+de\\s+(20\\d{2})\\b','giu'),'$1 $2');
+ // The rank parser recognizes numeric positions from the end.
+ q=q.replace(/(\b\d{1,3})\.\s+from the end\b/giu,'$1 from the end');
  return q;
 }
