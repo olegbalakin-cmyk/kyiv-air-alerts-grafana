@@ -1,0 +1,51 @@
+name: Diagnose reported Ask preview failure (read only)
+on:
+  push:
+    branches: [ask-preview-diagnosis-20261215]
+    paths: ['.github/workflows/ask-preview-diagnosis-20261215.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.ref == 'refs/heads/ask-preview-diagnosis-20261215'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Read only exact reported question status in isolated test D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, time, urllib.request, urllib.error
+          token = os.environ.get('CLOUDFLARE_API_TOKEN','').strip()
+          account = os.environ.get('CLOUDFLARE_ACCOUNT_ID','').strip()
+          assert token and re.fullmatch(r'[a-fA-F0-9]{32}',account)
+          base = 'https://api.cloudflare.com/client/v4/accounts/' + account
+          def api(path, payload=None):
+              req=urllib.request.Request(base+path,data=None if payload is None else json.dumps(payload).encode(),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='GET' if payload is None else 'POST')
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as f:
+                      body=json.load(f)
+              except urllib.error.HTTPError as e:
+                  raise SystemExit('Cloudflare HTTP '+str(e.code)) from None
+              assert body.get('success') is True, 'Cloudflare request unsuccessful'
+              return body['result']
+          dbs=api('/d1/database?per_page=100')
+          db=[d for d in dbs if d.get('name')=='air-alerts-ask-journal-test']
+          assert len(db)==1
+          settings=api('/workers/scripts/air-alerts-ask-journal-preview/settings')
+          binding=[b for b in settings['bindings'] if b.get('name')=='ASK_JOURNAL' and b.get('type')=='d1']
+          assert len(binding)==1 and binding[0].get('database_id',binding[0].get('id'))==db[0]['uuid']
+          query='SELECT interpretation_status, report_status, COUNT(*) AS n FROM ask_journal WHERE question = ? AND created_at >= ? GROUP BY interpretation_status, report_status'
+          question='Коли був передостанній день в Києві без тривог?'
+          # Only grouped statuses for the exact owner-reported question; no text, receipts, timestamps, or other users' rows.
+          results=api('/d1/database/'+db[0]['uuid']+'/query',{'sql':query,'params':[question,int((time.time()-21600)*1000)]})
+          rows=results[0]['results']
+          valid_i={'planned','unsupported','model_error','invalid_plan'}
+          valid_r={'answered','unsupported','coverage_gap','data_error','render_error','service_error',None}
+          assert all(x['interpretation_status'] in valid_i and x['report_status'] in valid_r and isinstance(x['n'],int) for x in rows)
+          print('ASK_PREVIEW_EXACT_STATUS '+json.dumps(rows))
+          print('Read only; no model calls, no deployment, no database writes.')
+          PY
