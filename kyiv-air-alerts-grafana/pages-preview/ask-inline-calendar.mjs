@@ -1,5 +1,5 @@
 // Relative dates are calculated independently of the LLM, in Europe/Kyiv calendar days.
-import {dayNum,iso} from './ask-inline-core.mjs';
+import {dayNum,iso,normalizeQueryHints} from './ask-inline-core.mjs?v=20261215-multilingual1';
 function range(from,to){return {from,to}}
 function fullRange(from,to){return dayNum(from)<=dayNum(to)?range(from,to):null}
 function monthStart(y,m){return String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-01'}
@@ -16,6 +16,7 @@ function namedCurrentMonth(question,asOf){
  return named.test(question)&&!specific.test(question)&&!forward.test(question);
 }
 export function calendarPeriods(question,asOf){
+ question=normalizeQueryHints(question);
  const n=dayNum(asOf),y=Number(asOf.slice(0,4)),m=Number(asOf.slice(5,7)),yesterday=iso(n-1),start=monthStart(y,m);
  const lastMonthStart=monthStart(m===1?y-1:y,m===1?12:m-1);
  const weekStart=n-(new Date(n*86400000).getUTCDay()+6)%7;
@@ -34,6 +35,7 @@ export function calendarPeriods(question,asOf){
  return found;
 }
 export function calendarPlanGuard(plan,question,asOf){
+ question=normalizeQueryHints(question);
  const found=calendarPeriods(question,asOf);
  if(!found.length||plan.op==='unsupported')return plan;
  if(found.some(e=>!e.period))throw Error('empty_relative_period');
