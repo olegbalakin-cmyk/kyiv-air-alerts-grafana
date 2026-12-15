@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-15. **Ask multilingual release LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-CONTEXT-CLARIFICATION-PREVIEW-LIVE-2026-12-15** (research only; production remains multilingual).
+**Date:** 2026-12-15. **Ask contextual clarifications LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest accepted transition: **ASK-CONTEXT-PRODUCTION-LIVE-2026-12-15**.
 
 ## Working instructions
 
@@ -14,9 +14,7 @@ Latest accepted transition: **ASK-CONTEXT-CLARIFICATION-PREVIEW-LIVE-2026-12-15*
 
 ## Current tracks and open release gates
 
-- **Ask data:** Multilingual input LIVE on locked Netlify `6b2148e295f518fca04df7a4`; eight tested input languages, UA/EN answers, short bilingual notice. Archive 415/984 URLs and all 10 tour steps PASS. Separate EU production D1 journal and diagnostics unchanged; 90-day purge configured; physical purge and protected positive production query/feedback retest pending. Prior Worker content retained for rollback.
-
-- **Ask development preview LIVE:** contextual city/metric/period clarifications, all-23-city ranking, randomized examples and full-history weekday answers. In-memory context expires after 10 minutes, at most three clarifications; explicit New question resets. Human preview retest and separate production approval pending.
+- **Ask LIVE** on locked Netlify 6b21b429d59c4567d5c88af6. Multilingual questions, UK/EN answers, random examples, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -45,6 +43,9 @@ Latest accepted transition: **ASK-CONTEXT-CLARIFICATION-PREVIEW-LIVE-2026-12-15*
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-CONTEXT-PRODUCTION-LIVE-2026-12-15
+- Owner GO. site-prod@988c0305 from fd48ff97, #49653919481 SUCCESS, proof #16933831803 SHA256 fc7cd69b0f06518a116d068d307c7bae1ff133e77ca2a5269090334f556789fa. Netlify 6b21b429d59c4567d5c88af6 published READY and locked. Five files changed, 1007 unchanged. 56 asset and 50 page checks, UK/EN browser and tour PASS. Verified preview #16932780223, 6 model cases, 1225 mocked browser checks. Production Worker promoted, nullable D1 diagnostic columns verified, bindings and cron unchanged. 28-blob monthly pin and simulation PASS. No Neon or data changes.
+
 ## ASK-CONTEXT-CLARIFICATION-PREVIEW-LIVE-2026-12-15 — research only
 - Candidate `fix/ask-context-clarification-20261215@6c042318`, #49649886992 verify SUCCESS; proof #16932780223 SHA256 `9c481076f7ef6fc81b7cfbf5ff64e0bb4dbfe8bb8bdb541c5d80ef41c64f9d80`. 92 context + 578 weekday + 1330 ordinal + 152 multilingual + 120 SQLite + 1225 browser checks PASS; 6 real synthetic model cases PASS (free quota gate). Test Worker + isolated D1 additive nullable diagnostic field updated; prior 90-day retention, Turnstile/rate gates unchanged. Branch Pages job denied before steps; exact tested Pages artifact #16932730276 republished via WIP@738737b3 #49650381984 SUCCESS, five live SHA witnesses, 1984 other files preserved; randomized examples and full-history weekday fix included. No production, Netlify, Neon, C6 or site-prod mutation by this track. User human positive retest pending; no production promotion without separate GO.
 
