@@ -1,0 +1,104 @@
+name: Ask weekday full-history candidate (no deployment)
+on:
+  push:
+    branches: [fix/ask-weekday-history-20261215]
+    paths: ['.github/workflows/ask-weekday-history-20261215.yml','docs/test-previews/ask-weekday-history/**']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ask-weekday-history-offline
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs/test-previews/ask-challenge-recovery/
+            docs/test-previews/ask-clear-ordinal/
+            docs/test-previews/ask-diagnostics/
+            docs/test-previews/ask-multilingual/
+            docs/test-previews/ask-random-examples/
+            docs/test-previews/ask-weekday-history/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin prior production Worker proof and randomized-example preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof" "$RUNNER_TEMP/accepted"
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16886469920/zip' > "$RUNNER_TEMP/production-proof.zip"
+          echo "421118d86d409ef3f225c4d3a014f6d99d8ac542b839569de73ac4581b865451  $RUNNER_TEMP/production-proof.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/production-proof.zip" -d "$RUNNER_TEMP/accepted"
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16899228542/zip' > "$RUNNER_TEMP/preview.zip"
+          echo "9fe2743e1896812b2457ac089076d5a8e9dda0af2b67c1fc675dbb8cede2599b  $RUNNER_TEMP/preview.zip" | sha256sum -c
+      - name: Assemble candidate and patch exactly five preview files
+        run: |
+          set -euo pipefail
+          src=docs/test-previews/ask-weekday-history
+          receipt=$(find "$RUNNER_TEMP/accepted" -name worker-promote.json -type f)
+          test -f "$receipt"
+          python3 "$src/prepare.py" "$RUNNER_TEMP/candidate" "$receipt"
+          cp "$src/weekday-test.mjs" "$src/replay.mjs" "$RUNNER_TEMP/candidate/"
+          python3 "$src/patch-preview.py" "$RUNNER_TEMP/preview.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/proof"
+          node --check "$RUNNER_TEMP/pages/review-ask-2026-12-14/ask-inline.mjs"
+      - name: Verify all 23 cities, prior ordinal/calendar guards and independent weekday means
+        run: |
+          set -euo pipefail
+          c="$RUNNER_TEMP/candidate"
+          data="$RUNNER_TEMP/pages/review-ask-2026-12-14/data.json"
+          node "$c/test.mjs" "$data" "$RUNNER_TEMP/proof/ordinal.json"
+          node "$c/multilingual-test.mjs" "$data" "$RUNNER_TEMP/proof/multilingual.json"
+          node "$c/weekday-test.mjs" "$data" "$RUNNER_TEMP/proof/weekday.json"
+      - name: Verify journal, diagnostic migration and existing challenge protection in SQLite
+        run: |
+          set -euo pipefail
+          c="$RUNNER_TEMP/candidate"
+          node --experimental-sqlite "$c/journal-test.mjs"
+          node --experimental-sqlite "$c/attempts-test.mjs"
+      - name: Browser regression on patched snapshot, Ukrainian and English desktop/mobile
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -n "$PREVIEW_CHROME_PATH"
+          cp "$RUNNER_TEMP/candidate/browser.mjs" "$RUNNER_TEMP/tools/browser.mjs"
+          mkdir -p "$RUNNER_TEMP/http"
+          ln -s "$RUNNER_TEMP/pages" "$RUNNER_TEMP/http/kyiv-air-alerts-grafana"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/http" > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/tools/browser.mjs" http://127.0.0.1:8123/kyiv-air-alerts-grafana/ "$RUNNER_TEMP/proof/browser" "$RUNNER_TEMP/proof/ordinal.json"
+          (cd "$RUNNER_TEMP/pages"; sha256sum -c "$RUNNER_TEMP/proof/changed-sha256.txt")
+      - name: Replay exact production failures privately, four bounded free-quota model calls
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/candidate/replay.mjs" "$RUNNER_TEMP/pages/review-ask-2026-12-14/data.json" "$RUNNER_TEMP/proof/replay.json"
+      - name: Pin exact candidate modules and preview files for subsequent test release
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof/worker" "$RUNNER_TEMP/proof/frontend/en"
+          for f in worker.mjs core.mjs interpreter.mjs calendar.mjs journal.mjs attempts.mjs failure-code.sql; do cp "$RUNNER_TEMP/candidate/$f" "$RUNNER_TEMP/proof/worker/$f"; done
+          cd "$RUNNER_TEMP/pages/review-ask-2026-12-14"
+          cp index.html ask-inline.mjs ask-inline-core.mjs ask-inline-calendar.mjs "$RUNNER_TEMP/proof/frontend/"
+          cp en/index.html "$RUNNER_TEMP/proof/frontend/en/index.html"
+          cd "$RUNNER_TEMP/proof"
+          find worker frontend -type f -print0 | sort -z | xargs -0 sha256sum > candidate-sha256.txt
+          echo "OFFLINE_CANDIDATE_PASS_NO_DEPLOY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-weekday-history-proof
+          path: ${{ runner.temp }}/proof/
+          retention-days: 30
