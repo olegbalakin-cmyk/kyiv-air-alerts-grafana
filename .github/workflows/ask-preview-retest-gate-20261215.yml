@@ -48,3 +48,5 @@ jobs:
           print("PRODUCTION_RUNTIME_READINESS",json.dumps({"binding_types":bs,"separate_production_journal_exists":any(d.get("name")=="air-alerts-ask-journal-prod" for d in dbs)}))
           print("No changes to Cloudflare resources, no inference calls, no raw questions/answers exported.")
           PY
+
+# Recheck after owner release approval, no inference or resource writes.
