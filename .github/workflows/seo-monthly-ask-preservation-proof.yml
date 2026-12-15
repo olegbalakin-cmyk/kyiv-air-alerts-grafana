@@ -1,0 +1,52 @@
+name: Monthly archive preserves Ask frontend (read only)
+on:
+  push:
+    branches: [fix/seo-monthly-ask-pin-20261215]
+    paths: ['.github/workflows/seo-monthly-ask-preservation-proof.yml','ops/seo_monthly_*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.actor == 'olegbalakin-cmyk' && github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2e376fea1bb8c14c9332885f0497eff4779f231c
+          path: simulation-source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ef5053c2f7cc6c8d5b127ec9608fb994c7b69ac
+          path: simulation-data
+          persist-credentials: false
+          sparse-checkout: kyiv-air-alerts-grafana/data
+      - name: Unit gates and exact pinned frontend full archive simulation
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_seo_monthly_*.py' -v
+          cp simulation-data/kyiv-air-alerts-grafana/data/dashboard_data.json simulation-source/kyiv-air-alerts-grafana/data/dashboard_data.json
+          python3 ops/seo_monthly_simulate.py simulation-source simulation-proof
+          python3 simulation-source/kyiv-air-alerts-grafana/scripts/verify_ask_data_release.py simulation-source/_site --production
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          o=Path("simulation-source/_site")
+          cfg=json.loads((o/"ask-inline-config.json").read_text())
+          assert cfg["endpoint"]=="https://air-alerts-ask-journal-prod.fototransistor.workers.dev/interpret"
+          assert "90" in (o/"index.html").read_text() and "90 days" in (o/"en/index.html").read_text()
+          m=json.loads((o/"static-archive-manifest.json").read_text())
+          assert m["verified_full_months"]==415 and m["cities"]==23
+          assert len(json.loads(Path("ops/seo_monthly_frontend_pin.json").read_text())["blobs"])==28
+          print("MONTHLY_PROTECTED_ASK_PRESERVATION_PASS")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monthly-ask-preservation-proof
+          path: simulation-proof/
+          retention-days: 30

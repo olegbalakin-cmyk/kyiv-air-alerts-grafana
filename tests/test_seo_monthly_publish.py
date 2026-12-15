@@ -66,6 +66,11 @@ class PromotionTests(unittest.TestCase):
         self.assertEqual(p.semantic(a),p.semantic(b))
         with self.assertRaises(ValueError):
             p.semantic(b.replace(b"/.netlify/scripts/rum",b"https://evil.invalid/x"))
+    def test_ask_assets_are_preserved(self):
+        for name in ("ask-inline.css", "ask-inline.mjs", "ask-inline-core.mjs",
+                     "ask-inline-calendar.mjs", "ask-inline-config.json"):
+            self.assertIn(name, p.PUBLISH_ASSETS)
+        self.assertEqual(len(set(p.PUBLISH_ASSETS)), 21)
     def test_workflow_no_change_cannot_get_token(self):
         wf=(Path(__file__).resolve().parents[1]/".github/workflows/seo-monthly-archive-prepare.yml").read_text()
         self.assertIn("steps.prepare.outputs.decision == 'AUTO_READY'",wf)

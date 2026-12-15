@@ -18,7 +18,9 @@ PUBLISH_ASSETS = ["app.js", "styles.css", "kpi-range.js", "features.json",
     "chart-share.js", "weekday-distribution.js", "weekday-ui.js", "weekday-dayparts.json",
     "active-23-provisional.js", "active-23-chart-overlay.js", "brand-mark.svg",
     "brand-horizontal-uk-dark.svg", "brand-horizontal-en-dark.svg",
-    "favicon.svg", "favicon-32.png", "googlee4178c8bc4038601.html"]
+    "favicon.svg", "favicon-32.png", "googlee4178c8bc4038601.html",
+    "ask-inline.css", "ask-inline.mjs", "ask-inline-core.mjs",
+    "ask-inline-calendar.mjs", "ask-inline-config.json"]
 GENERATED_ASSETS = [m.MANIFEST, m.INDEX, "sitemap.xml", "robots.txt",
     "stats/air-alerts-monthly.csv", "stats/air-alerts-daily.csv", "data.json"]
 DEPLOY_HOST = "https://{}--ukraine-air-alerts.netlify.app"
@@ -31,7 +33,13 @@ def digest(raw):
 def verify_pins(source):
     pin = json.loads(PIN.read_text())
     m.require(pin["schema"] == "seo-monthly-approved-frontend-v1", "BAD_FRONTEND_PIN")
-    m.require(len(pin["blobs"]) == 22, "FRONTEND_PIN_SCOPE")
+    expected = {m.PREFIX + "/pages-preview/" + a for a in PUBLISH_ASSETS + ["index.html"]}
+    expected |= {m.PREFIX + "/scripts/" + a for a in (
+        "build_bilingual_html.py", "build_historical_static_archive.py",
+        "export_verified_neon_historical_kpi.py", "one_shot_locked_netlify_deploy.py",
+        "verify_ask_data_release.py")}
+    expected.add("netlify.toml")
+    m.require(set(pin["blobs"]) == expected, "FRONTEND_PIN_SCOPE")
     for path, expected in pin["blobs"].items():
         file = source / path
         m.require(file.is_file() and not file.is_symlink() and m.blob(file.read_bytes()) == expected,
@@ -153,6 +161,9 @@ def verify_bundle(source, proof, report):
     dashboard = (source / m.PREFIX / "data/dashboard_data.json").read_bytes()
     m.require(m.blob(dashboard) == report["dashboard_git_blob"] and
               (output / "data.json").read_bytes() == dashboard, "CANDIDATE_DASHBOARD_DRIFT")
+    for asset in PUBLISH_ASSETS:
+        m.require((output / asset).read_bytes() == (source / m.PREFIX / "pages-preview" / asset).read_bytes(),
+                  "BUILT_FRONTEND_ASSET_DRIFT:" + asset)
     return output
 
 
