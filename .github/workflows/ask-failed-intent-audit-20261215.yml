@@ -1,0 +1,66 @@
+name: Ask failed questions semantic audit (private runner, read only)
+on:
+  push:
+    branches: [audit/ask-prod-journal-20261215]
+    paths: ['.github/workflows/ask-failed-intent-audit-20261215.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Classify only predefined semantic cues, never export question text
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json,os,re,urllib.request
+          token=os.environ["CLOUDFLARE_API_TOKEN"].strip()
+          account=os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+          assert token and re.fullmatch(r"[a-fA-F0-9]{32}",account)
+          base="https://api.cloudflare.com/client/v4/accounts/"+account
+          def api(path,payload=None):
+              req=urllib.request.Request(base+path,data=None if payload is None else json.dumps(payload).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+              with urllib.request.urlopen(req,timeout=25) as f:d=json.load(f)
+              assert d.get("success") is True
+              return d["result"]
+          dbs=api("/d1/database?per_page=100")
+          prod=[d for d in dbs if d.get("name")=="air-alerts-ask-journal-prod"]
+          test=[d for d in dbs if d.get("name")=="air-alerts-ask-journal-test"]
+          assert len(prod)==len(test)==1 and prod[0]["uuid"]!=test[0]["uuid"]
+          b={v["name"]:v for v in api("/workers/scripts/air-alerts-ask-journal-prod/settings")["bindings"]}
+          assert b["ASK_JOURNAL"].get("database_id",b["ASK_JOURNAL"].get("id"))==prod[0]["uuid"]
+          rows=api("/d1/database/"+prod[0]["uuid"]+"/query",{"sql":"SELECT question,redacted,stage FROM ask_attempts WHERE created_at<=? AND stage IN ('invalid_plan','unsupported') ORDER BY created_at","params":[1797363536047]})[0]["results"]
+          assert sum(x["stage"]=="invalid_plan" for x in rows)==3 and sum(x["stage"]=="unsupported" for x in rows)==1
+          cues={
+            "day_of_week":r"д[еі]н[ьіяю]\w*\s+(?:\w+\s+)?тижн|дн[іяю]\w*\s+тижн|тижнев\w*\s+дн|день\s+недел|дни\s+недел|day[s]?\s+of\s+the\s+week|weekday",
+            "week":r"тижн|недел|week",
+            "day":r"день|дні|дня|днів|доб[аиу]|дней|day",
+            "month":r"місяц|місяць|месяц|month",
+            "year":r"рок[уіів]|рік|лет|год|year",
+            "time_of_day":r"час\s+доби|годин[аи]\s+доби|вранці|зранку|ввечері|уночі|ноч|ранок|вечір|time\s+of\s+day",
+            "weekend":r"вихідн|выходн|weekend",
+            "city":r"міст[оіау]|обласн\w*\s+центр|город|city|cities",
+            "average":r"середн|средн|average|mean",
+            "frequency":r"частіш|частот|часто|frequen|how\s+often",
+            "max":r"найбільш|найчаст|найдовш|максим|більше|most|highest|longest|maximum|больш",
+            "min":r"найменш|найрід|мінім|менше|least|fewest|lowest|minimum|меньш",
+            "count":r"кількіст|числ|скільки|кільк|count|number|количеств",
+            "duration":r"триваліст|годин|час\s+(?:під|тривог)|часу|duration|hours|time\s+under|длительност",
+            "alert":r"тривог|тревог|alert|alarm",
+            "specific_period":r"\d|вчора|учора|сьогодні|завтра|минул\w+|попередн\w+|цього|поточн\w+|останні\w+|останн\w+\s+(?:тижн|місяц|рок)|січн|лют|березн|квітн|травн|червн|липн|серпн|вересн|жовтн|листопад|грудн|з\s+початку|yesterday|today|tomorrow|last\s+(?:day|week|month|year)|this\s+(?:week|month|year)|previous|since|between",
+            "all_history":r"за\s+весь\s+час|за\s+всі\s+роки|за\s+всю\s+історію|з\s+початку\s+спостереж|all[- ]time|entire\s+history",
+            "casualties":r"загибл|загину|поранен|погиб|ранен|casualt|fatalit|deaths",
+            "forecast":r"прогноз|передбач|буде|будуть|forecast|predict",
+            "kyiv":r"ки[їє]в|київ|києв|киев|kyiv|kiev",
+            "other_city":r"харків|харков|льв[іо]в|дніпр|одес|запоріж|полтав|сум[иах]|черкас|черніг|житомир|рівн|вінниц|миколаїв|херсон|луцьк|ужгород|тернопіл|чернівц|кропивницьк|хмельницьк|франків|севастопол"
+          }
+          for i,r in enumerate(rows,1):
+              q=r["question"]
+              found=[] if r["redacted"] else [k for k,v in cues.items() if re.search(v,q,re.I)]
+              print("INTENT_CASE",json.dumps({"case":i,"stage":r["stage"],"redacted":bool(r["redacted"]),"cues":found}))
+          print("No private text, model calls or production writes.")
+          PY
