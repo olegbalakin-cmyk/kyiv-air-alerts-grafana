@@ -29,12 +29,12 @@ jobs:
           gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16877211365/zip' > "$RUNNER_TEMP/old.zip"
           echo '72c95d1d9c7c12f89f096064533181f63fad4227210d271debf686ed345ffcc1  '"$RUNNER_TEMP/old.zip" | sha256sum -c
           python3 'docs/test-previews/ask-challenge-recovery/preserve.py' "$RUNNER_TEMP/old.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json"
-          python3 'docs/test-previews/ask-challenge-recovery/patch.py' "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json" 'docs/test-previews/ask-clear-ordinal' "$RUNNER_TEMP/proof"
+          python3 'docs/test-previews/ask-challenge-recovery/patch.py' "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json" 'docs/test-previews/ask-challenge-recovery' "$RUNNER_TEMP/proof"
           node --check "$RUNNER_TEMP/pages/review-ask-2026-12-14/ask-inline.mjs"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify ordinal results independently for all 23 cities and journal regressions
+      - name: Verify ordinal results independently for all 23 cities 
         run: |
           set -euo pipefail
           node 'docs/test-previews/ask-challenge-recovery/test.mjs' "$RUNNER_TEMP/pages/review-ask-2026-12-14/data.json" "$RUNNER_TEMP/proof/ordinal.json"
