@@ -1,0 +1,127 @@
+name: Ask Data journal — native D1 and bilingual preview integration
+on:
+  push:
+    branches: [research/ask-data-journal-20261215]
+    paths: ['.github/workflows/ask-data-journal-preview.yml']
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Integrate private Ask Data journal')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research/ask-data-journal/
+            research/ask-data-longest-alert/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Recover immutable source, run local checks and preserve Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/journal" "$RUNNER_TEMP/journal-proof"
+          cp 'research/ask-data-longest-alert/'{core,calendar,interpreter}.mjs "$RUNNER_TEMP/journal/"
+          cp 'research/ask-data-journal/'{worker,journal,native-proof-worker,test}.mjs 'research/ask-data-journal/schema.sql' "$RUNNER_TEMP/journal/"
+          node --experimental-sqlite "$RUNNER_TEMP/journal/test.mjs"
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16868045958/zip' > "$RUNNER_TEMP/d1.zip"
+          echo '3335a60f7464aee001d1dbcfa1fef0543a2def323c24cbc075927d5d9127bec3  '"$RUNNER_TEMP/d1.zip" | sha256sum -c
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16858939332/zip' > "$RUNNER_TEMP/pages.zip"
+          echo 'ac28f82af254001a711f69e68f69414c5913b6b02acd66d32bd97be6904a31fd  '"$RUNNER_TEMP/pages.zip" | sha256sum -c
+          python3 'research/ask-data-journal/preserve.py' "$RUNNER_TEMP/pages.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json"
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          test -n "$(command -v google-chrome || command -v chromium)"
+      - name: Bind isolated temporary proof Worker to real EU D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 'research/ask-data-journal/provision-preview.py' "$RUNNER_TEMP/journal" "$RUNNER_TEMP/journal-proof" proof
+      - name: Native D1 writes, report, feedback, deletion handler and cleanup
+        run: |
+          set -euo pipefail
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          cp 'research/ask-data-journal/probe-browser.mjs' "$RUNNER_TEMP/tools/probe-browser.mjs"
+          node "$RUNNER_TEMP/tools/probe-browser.mjs" "$RUNNER_TEMP/journal-proof" proof
+      - name: Remove temporary proof Worker and secret, even on failure
+        if: always()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 'research/ask-data-journal/provision-preview.py' "$RUNNER_TEMP/journal" "$RUNNER_TEMP/journal-proof" cleanup
+          rm -f "$RUNNER_TEMP/native-proof-key"
+      - name: Configure separate live-question preview Worker and daily purge
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 'research/ask-data-journal/provision-preview.py' "$RUNNER_TEMP/journal" "$RUNNER_TEMP/journal-proof" live
+      - name: Reject stale clients, invalid challenge, invalid receipts and public reads
+        run: |
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          node "$RUNNER_TEMP/tools/probe-browser.mjs" "$RUNNER_TEMP/journal-proof" live
+      - name: Patch only review page and run real Chromium against mocked inference
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          python3 'research/ask-data-journal/patch-preview.py' "$RUNNER_TEMP/pages" "$RUNNER_TEMP/preservation.json" 'research/ask-data-journal/' 'research/ask-data-longest-alert/' "$RUNNER_TEMP/journal-proof/config.json" "$RUNNER_TEMP/journal-proof"
+          node --check "$RUNNER_TEMP/pages/review-ask-2026-12-14/ask-inline.mjs"
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          cp 'research/ask-data-journal/browser-journal.mjs' "$RUNNER_TEMP/tools/browser-journal.mjs"
+          mkdir -p "$RUNNER_TEMP/http"
+          ln -s "$RUNNER_TEMP/pages" "$RUNNER_TEMP/http/kyiv-air-alerts-grafana"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$RUNNER_TEMP/http" > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/tools/browser-journal.mjs" http://127.0.0.1:8123/kyiv-air-alerts-grafana/ "$RUNNER_TEMP/journal-proof/browser"
+          (cd "$RUNNER_TEMP/pages"; sha256sum -c "$RUNNER_TEMP/journal-proof/changed-sha256.txt")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-journal-native-ui-proof
+          path: ${{ runner.temp }}/journal-proof/
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+          retention-days: 30
+  deploy:
+    needs: verify
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}review-ask-2026-12-14/
+    timeout-minutes: 5
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - uses: actions/download-artifact@v4
+        with:
+          name: ask-journal-native-ui-proof
+          path: ${{ runner.temp }}/proof
+      - name: Verify all changed served bytes and old routes
+        run: |
+          set -euo pipefail
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          while read -r hash file; do
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --max-time 25 "$base$file?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live-file" && printf '%s  %s\n' "$hash" "$RUNNER_TEMP/live-file" | sha256sum -c -; then break; fi
+              test "$attempt" -lt 5
+              sleep 2
+            done
+            echo "ASK_JOURNAL_LIVE_BYTE_PASS $file"
+          done < "$RUNNER_TEMP/proof/changed-sha256.txt"
+          for route in ask/ en/ask/ review-2026-12-04/ review-ask-2026-12-14/ review-ask-2026-12-14/en/; do curl -fsSL --retry 3 --max-time 25 "$base$route" -o /dev/null; done

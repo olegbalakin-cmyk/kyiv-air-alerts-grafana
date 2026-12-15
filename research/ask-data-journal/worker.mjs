@@ -22,7 +22,7 @@ export default {async scheduled(event,env,ctx){ctx.waitUntil(purge(env,event.sch
    const ok=await (path==='/report'?saveReport:saveFeedback)(env,ctx,b);
    return ok?reply({saved:true}):reply({saved:false},409);
   }
-  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).sort().join(',')!=='question,token'||typeof b.question!=='string'||b.question.trim().length<3||b.question.length>500||typeof b.token!=='string'||!b.token.trim()||b.token.length>2048)return reply({error:'invalid_question'},400);
+  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).sort().join(',')!=='notice,question,token'||b.notice!=='journal-v1'||typeof b.question!=='string'||b.question.trim().length<3||b.question.length>500||typeof b.token!=='string'||!b.token.trim()||b.token.length>2048)return reply({error:'invalid_question'},400);
   const ip=request.headers.get('CF-Connecting-IP');if(!ip)return reply({error:'identity'},403);
   const limit=await env.ASK_RATE.limit({key:ip});if(!limit.success)return reply({error:'rate_limit'},429);
   const check=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:env.TURNSTILE_SECRET,response:b.token,remoteip:ip}),signal:AbortSignal.timeout(8000)});

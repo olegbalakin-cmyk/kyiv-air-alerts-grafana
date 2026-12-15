@@ -8,10 +8,11 @@ const origin='https://owner-preview.example',host='owner-preview.example',questi
 const env={ASK_JOURNAL:binding,ASK_LOG_RATE:{limit:async()=>({success:rateAllowed})},ALLOWED_ORIGIN:origin,TURNSTILE_HOSTNAME:host,TURNSTILE_SECRET:'mock-test-secret',ASK_RATE:{limit:async()=>({success:true})},AI:{run:async()=>{aiCalls++;if(mode==='error')throw Error('private-error');return {response:mode==='invalid'?'bad JSON':JSON.stringify(mode==='unsupported'?{op:'unsupported'}:plan)}}}};
 const realFetch=globalThis.fetch;globalThis.fetch=async()=>{verificationCalls++;return Response.json({success:validChallenge,hostname:host,action:'ask_data'})};
 const post=async(path,payload,overrides={},bindings=env)=>worker.fetch(new Request('https://worker.example'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1',...overrides},body:JSON.stringify(payload)}),bindings,ctx);
-const ask=q=>post('/interpret',{question:q,token:'fake-challenge-token'});
+const ask=q=>post('/interpret',{notice:'journal-v1',question:q,token:'fake-challenge-token'});
 const report=(receipt,status='answered',answer='Verified historical answer.')=>({receipt,status,answer,release:'a'.repeat(64),generatedAt:'2026-12-15T10:00:00+02:00',language:'en'});
 try{
- eq((await post('/interpret',{question,token:'token'},{Origin:'https://other.example'})).status,403);eq(rows().length,0);
+ eq((await post('/interpret',{notice:'journal-v1',question,token:'token'},{Origin:'https://other.example'})).status,403);eq(rows().length,0);
+ eq((await post('/interpret',{question,token:'token'})).status,400);eq(rows().length,0);
  validChallenge=false;eq((await ask(question)).status,403);eq(aiCalls,0);eq(rows().length,0);validChallenge=true;
  const good=await (await ask(question)).json();eq(good.plan,plan);ok(/^[a-f0-9]{64}$/.test(good.receipt));eq(rows().length,1);eq(rows()[0].question,question);eq(rows()[0].interpretation_status,'planned');ok(rows()[0].receipt_hash!==good.receipt);
  eq((await post('/report',report(good.receipt))).status,200);eq(rows()[0].answer,'Verified historical answer.');eq(rows()[0].report_status,'answered');
@@ -24,9 +25,9 @@ try{
  mode='ok';const privateResponse=await (await ask('My email is person@example.org')).json();eq(rows().at(-1).redacted,1);ok(!rows().at(-1).question.includes('example.org'));eq((await post('/report',report(privateResponse.receipt,'answered','contact +380 (67) 123-45-67'))).status,200);ok(!rows().at(-1).answer.includes('123-45'));
  eq(sanitize("Скільки тривог 14.12.2026?",500).redacted,0);eq(sanitize('phone +380671234567',500).redacted,1);eq(sanitize('мій номер 1234',500).redacted,1);
  const now=Date.now(),expired=await recordInference(env,ctx,{question,model:'test',plan,status:'planned',now:now-RECEIPT_TTL-10});eq(await saveReport(env,ctx,report(expired),now),false);eq(await saveFeedback(env,ctx,{receipt:expired,vote:1},now),false);
- await recordInference(env,ctx,{question:'old',model:'test',plan,status:'planned',now:now-RETENTION-100});await purge(env,now);eq(rows().filter(x=>x.question==='old').length,0);
- const failure={...env,ASK_JOURNAL:{prepare(){throw Error('db down')}}};const degraded=await (await post('/interpret',{question,token:'token'},{},failure)).json();eq(degraded.plan,plan);eq(degraded.receipt,null);
- const noDb=await (await post('/interpret',{question,token:'token'},{},{...env,ASK_JOURNAL:null})).json();eq(noDb.plan,plan);eq(noDb.receipt,null);
+ await recordInference(env,ctx,{question:'old',model:'test',plan,status:'planned',now:now-RETENTION-100});await purge(env,now);eq(rows().filter(x=>x.question==='old').length,0);eq(db.prepare('SELECT deleted_rows,expired_remaining FROM ask_journal_maintenance WHERE singleton=1').get().deleted_rows,1);eq(db.prepare('SELECT expired_remaining FROM ask_journal_maintenance WHERE singleton=1').get().expired_remaining,0);
+ const failure={...env,ASK_JOURNAL:{prepare(){throw Error('db down')}}};const degraded=await (await post('/interpret',{notice:'journal-v1',question,token:'token'},{},failure)).json();eq(degraded.plan,plan);eq(degraded.receipt,null);
+ const noDb=await (await post('/interpret',{notice:'journal-v1',question,token:'token'},{},{...env,ASK_JOURNAL:null})).json();eq(noDb.plan,plan);eq(noDb.receipt,null);
  const all=JSON.stringify(rows());for(const v of ['192.0.2.1','fake-challenge-token','mock-test-secret','private-error',good.receipt])ok(!all.includes(v));
  eq((await post('/admin',{})).status,405);eq((await worker.fetch(new Request('https://worker.example/report',{headers:{Origin:origin}}),env,ctx)).status,405);
  await Promise.all(waits);

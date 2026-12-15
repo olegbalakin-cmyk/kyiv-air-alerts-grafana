@@ -53,5 +53,8 @@ export async function saveFeedback(env,ctx,b,now=Date.now()){
 export async function purge(env,now=Date.now()){
  if(!env.ASK_JOURNAL)return;
  // Bounded deletion; daily cron. Operator must monitor backlog/cron health.
- await env.ASK_JOURNAL.prepare('DELETE FROM ask_journal WHERE receipt_hash IN (SELECT receipt_hash FROM ask_journal WHERE created_at<? ORDER BY created_at LIMIT 4000)').bind(now-RETENTION).run();
+ const d=await env.ASK_JOURNAL.prepare('DELETE FROM ask_journal WHERE receipt_hash IN (SELECT receipt_hash FROM ask_journal WHERE created_at<? ORDER BY created_at LIMIT 4000)').bind(now-RETENTION).run();
+ if(d.success!==true)throw Error('purge_failed');
+ const m=await env.ASK_JOURNAL.prepare('INSERT INTO ask_journal_maintenance(singleton,last_purge_at,deleted_rows,expired_remaining) VALUES(1,?,?,(SELECT COUNT(*) FROM ask_journal WHERE created_at<?)) ON CONFLICT(singleton) DO UPDATE SET last_purge_at=excluded.last_purge_at,deleted_rows=excluded.deleted_rows,expired_remaining=excluded.expired_remaining').bind(now,d.meta?.changes??0,now-RETENTION).run();
+ if(m.success!==true)throw Error('maintenance_witness_failed');
 }

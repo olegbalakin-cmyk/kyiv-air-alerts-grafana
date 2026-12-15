@@ -18,3 +18,10 @@ CREATE TABLE IF NOT EXISTS ask_journal (
   feedback_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS ask_journal_created ON ask_journal(created_at);
+
+CREATE TABLE IF NOT EXISTS ask_journal_maintenance (
+  singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+  last_purge_at INTEGER NOT NULL,
+  deleted_rows INTEGER NOT NULL,
+  expired_remaining INTEGER NOT NULL
+);

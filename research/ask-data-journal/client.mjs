@@ -11,7 +11,7 @@ const feedback=document.createElement('div');feedback.className='ask-inline-feed
 const feedbackLabel=document.createElement('span');feedbackLabel.textContent=uk?'Чи була відповідь корисною?':'Was this answer helpful?';feedback.append(feedbackLabel);
 const feedbackButtons=[1,-1].map(v=>{const b=document.createElement('button');b.type='button';b.className='ghost-button';b.textContent=v===1?'👍':'👎';b.setAttribute('aria-label',v===1?(uk?'Так':'Yes'):(uk?'Ні':'No'));b.addEventListener('click',()=>vote(v));feedback.append(b);return b});
 result.append(feedback);
-const privacy=q('askInlinePrivacy');if(privacy)privacy.textContent=uk?'ШІ розпізнає запит, показники розраховуються за даними сайту. Запитання та відповіді зберігаються до 90 днів для покращення сервісу. Не вводьте персональні дані.':'AI interprets questions; figures are calculated from site data. Questions and answers are retained for up to 90 days to improve the service. Do not enter personal information.';
+const privacy=q('askInlinePrivacy');if(privacy)privacy.textContent=uk?'ШІ розпізнає запит, показники розраховуються за даними сайту. Запитання та відповіді зберігаємо 90 днів для покращення сервісу (щоденне очищення). Не вводьте персональні дані.':'AI interprets questions; figures are calculated from site data. We retain questions and answers for 90 days to improve the service (daily cleanup). Do not enter personal information.';
 async function sendJournal(path,payload){
  try{const r=await fetch(new URL(path,config.endpoint),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit',cache:'no-store',keepalive:true,signal:AbortSignal.timeout(5000)});return r.ok&&(await r.json()).saved===true}catch{return false}
 }
@@ -74,7 +74,7 @@ async function submit(){
  try{
   const cfg=await getConfig();idx=await loadIndex(cfg);status.textContent=T.verifying;
   const token=await getToken(cfg);status.textContent=T.loading;
-  const r=await fetch(cfg.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,token}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(30000)});
+  const r=await fetch(cfg.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,token,notice:'journal-v1'}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(30000)});
   if(r.status===429)throw Error('rate_limit');if(r.status===403)throw Error('challenge');
   const response=await r.json();activeReceipt=validReceipt(response.receipt)?response.receipt:null;
   if(!r.ok)throw Error('service');
@@ -85,12 +85,10 @@ async function submit(){
   if(effective.op==='longest_alert'){
    status.textContent=T.data;
    const url=new URL('site_derived.json',cfg.dataUrl);
-   const d=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)});
-   if(!d.ok)throw Error('data');
-   derived=await d.json();
+   try{const d=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)});if(!d.ok)throw Error('data');derived=await d.json()}catch{throw Error('data')}
   }
   const out=execute(idx,effective,derived);
-  last=formatResult(out,lang,false);answer.textContent=last;if(out.op!=='unsupported')source.textContent=formatSource(idx.meta.generated_at,lang);result.hidden=false;q('askInlineCopy').disabled=false;status.textContent='';report(activeReceipt,out.op==='unsupported'?'unsupported':'answered',last,idx,true);
+  last=formatResult(out,lang,false);answer.textContent=last;if(out.op!=='unsupported')source.textContent=formatSource(idx.meta.generated_at,lang);result.hidden=false;q('askInlineCopy').disabled=false;status.textContent='';report(activeReceipt,out.op==='unsupported'?'unsupported':out.uncertain?'coverage_gap':'answered',last,idx,true);
  }catch(e){if(String(e.message).startsWith('coverage_gap:')){last=formatDataError(e,lang);answer.textContent=last;if(idx)source.textContent=formatSource(idx.meta.generated_at,lang);result.hidden=false;q('askInlineCopy').disabled=false;status.textContent='';report(activeReceipt,'coverage_gap',last,idx,true)}else{status.textContent=e.message==='rate_limit'?T.limit:e.message==='challenge'?T.verifyError:(e.message==='data'||e.message==='episode_source_unverified')?T.dataError:T.error;report(activeReceipt,(e.message==='data'||e.message==='episode_source_unverified')?'data_error':e.message==='service'?'service_error':'render_error',status.textContent,idx,false)}}
  finally{removeWidget();setBusy(false)}
 }
