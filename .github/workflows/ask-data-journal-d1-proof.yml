@@ -1,0 +1,31 @@
+name: Ask Data journal — real private D1 test
+on:
+  push:
+    branches: [research/ask-data-journal-20261215]
+    paths: ['.github/workflows/ask-data-journal-d1-proof.yml','research/ask-data-journal/remote-test.mjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Verify private Ask Data D1')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: research/ask-data-journal/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Create or verify isolated EU database and exercise real SQL
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node 'research/ask-data-journal/remote-test.mjs' "$RUNNER_TEMP/d1-proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-d1-storage-proof
+          path: ${{ runner.temp }}/d1-proof/
+          retention-days: 30
