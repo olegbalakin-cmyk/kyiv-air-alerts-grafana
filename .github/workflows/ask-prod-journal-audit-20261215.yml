@@ -1,0 +1,51 @@
+name: Ask production journal read-only count
+on:
+  push:
+    branches: [audit/ask-prod-journal-20261215]
+    paths: ['.github/workflows/ask-prod-journal-audit-20261215.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Count only production journal records; no inference or writes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json,os,re,urllib.request,urllib.error,datetime
+          token=os.environ["CLOUDFLARE_API_TOKEN"].strip()
+          account=os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+          assert token and re.fullmatch(r"[a-fA-F0-9]{32}",account)
+          base="https://api.cloudflare.com/client/v4/accounts/"+account
+          def api(path,payload=None):
+              req=urllib.request.Request(base+path,data=None if payload is None else json.dumps(payload).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"},method="GET" if payload is None else "POST")
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as f:d=json.load(f)
+              except urllib.error.HTTPError as e:raise SystemExit("Cloudflare HTTP "+str(e.code)) from None
+              assert d.get("success") is True
+              return d["result"]
+          dbs=api("/d1/database?per_page=100")
+          db=[d for d in dbs if d.get("name")=="air-alerts-ask-journal-prod"]
+          assert len(db)==1
+          settings=api("/workers/scripts/air-alerts-ask-data-prod/settings")
+          b=[v for v in settings["bindings"] if v.get("name")=="ASK_JOURNAL" and v.get("type")=="d1"]
+          assert len(b)==1 and b[0].get("database_id",b[0].get("id"))==db[0]["uuid"]
+          def query(sql):
+              assert sql.startswith(("SELECT ","PRAGMA "))
+              return api("/d1/database/"+db[0]["uuid"]+"/query",{"sql":sql,"params":[]})[0]["results"]
+          print("OBSERVED_AT_UTC",datetime.datetime.now(datetime.timezone.utc).isoformat())
+          for table in ["ask_attempts","ask_journal"]:
+              columns=[r["name"] for r in query("PRAGMA table_info("+table+")")]
+              print("TABLE",table,"COUNT",json.dumps(query("SELECT COUNT(*) AS n FROM "+table)))
+              times=[c for c in columns if c in {"created_at","created_at_utc","created_ts","created_at_ms","started_at","submitted_at","timestamp","received_at","answered_at"}]
+              for c in times:
+                  print("TIME_RANGE",table,c,json.dumps(query("SELECT MIN("+c+") AS first, MAX("+c+") AS last FROM "+table)))
+          agg=query("SELECT a.stage, j.report_status, j.operation, COUNT(*) AS n FROM ask_attempts a LEFT JOIN ask_journal j ON j.receipt_hash=a.receipt_hash GROUP BY a.stage,j.report_status,j.operation")
+          print("PRODUCTION_ATTEMPTS_AGGREGATE",json.dumps(agg))
+          print("Read-only production aggregate; no raw questions or answers exported.")
+          PY
