@@ -53,7 +53,12 @@ wfs=[".github/workflows/netlify-production.yml",".github/workflows/december-comb
 for name in wfs:
  f=src/name;s=f.read_text();s=once(s,'test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 22','test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 27')
  f.write_text(s)
-files=[str(f.relative_to(src)) for f in (index,app,gen,gate,toml,*[p/f for f in ("ask-inline.css","ask-inline.mjs","ask-inline-core.mjs","ask-inline-calendar.mjs","ask-inline-config.json")])]+wfs
-assert len(files)==12
+# Preserve the legacy month-tail test's cache-busting assertion for the new app version.
+test=src/"kyiv-air-alerts-grafana/tests/test_dynamic_city_kpi.js"
+t=test.read_text()
+t=once(t,r"assert.match(html,/app\.js\?v=20261130-month-tail1/);",r"assert.match(html,/app\.js\?v=20261215-ask-production1/);")
+test.write_text(t)
+files=[str(f.relative_to(src)) for f in (index,app,gen,gate,toml,test,*[p/f for f in ("ask-inline.css","ask-inline.mjs","ask-inline-core.mjs","ask-inline-calendar.mjs","ask-inline-config.json")])]+wfs
+assert len(files)==13
 paths.write_text("\n".join(sorted(files))+"\n")
 print("ASK_PRODUCTION_PATCH_PASS",len(files),"allowlisted files; no data changes")

@@ -52,11 +52,29 @@ jobs:
           python3 'docs/ask-data-production-release/prepare.py' production preview-reference "$RUNNER_TEMP/pages.zip" "$RUNNER_TEMP/month" "$RUNNER_TEMP/worker" "$RUNNER_TEMP/assets"
           npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2 chart.js@4.4.7
           test -n "$(command -v google-chrome || command -v chromium)"
-      - name: Provision separate production Worker and Turnstile without plan changes
+      - name: Recover already verified production configuration (no new Cloudflare resources)
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 'docs/ask-data-production-release/provision.py' "$RUNNER_TEMP/worker" "$RUNNER_TEMP/runtime"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16861091992/zip' > "$RUNNER_TEMP/first-attempt.zip"
+          echo '9a64973f096debeee911f987907d81bac1e11fe02225473cbf42dbfbeced66ed  '"$RUNNER_TEMP/first-attempt.zip" | sha256sum -c
+          python3 - "$RUNNER_TEMP/first-attempt.zip" "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/worker" <<'PY'
+          import hashlib,json,sys,zipfile
+          from pathlib import Path
+          out=Path(sys.argv[2]);out.mkdir()
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for f in ("config.json","runtime-proof.json","browser-route-proof.json"):
+                  matches=[n for n in z.namelist() if n.endswith("/runtime/"+f)]
+                  assert len(matches)==1,f
+                  (out/f).write_bytes(z.read(matches[0]))
+          p=json.loads((out/"runtime-proof.json").read_text())
+          assert p["status"]=="PRODUCTION_CONFIG_ONLY" and not p["billingMutation"] and not p["previewMutation"]
+          assert json.loads((out/"browser-route-proof.json").read_text())["status"]=="PROTECTED_ENDPOINT_PASS"
+          for f,d in p["moduleSHA256"].items():
+              assert hashlib.sha256((Path(sys.argv[3])/f).read_bytes()).hexdigest()==d,f
+          print("ASK_REUSE_PRODUCTION_CONFIG_PASS")
+          PY
       - name: Real browser production-origin protection check, no inference
         run: |
           set -euo pipefail
