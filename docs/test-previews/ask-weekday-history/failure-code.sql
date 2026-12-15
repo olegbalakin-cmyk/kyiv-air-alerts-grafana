@@ -1,0 +1,2 @@
+-- Add only after PRAGMA table_info(ask_attempts) confirms absence.
+ALTER TABLE ask_attempts ADD COLUMN failure_code TEXT CHECK(failure_code IS NULL OR failure_code IN ('json_syntax','model_output','invalid_plan','invalid_city','invalid_ordinal','invalid_metric','invalid_range','invalid_direction','invalid_date','empty_relative_period','relative_date_mismatch','ambiguous_relative_period','weekday_period_required','other_validation_error'));
