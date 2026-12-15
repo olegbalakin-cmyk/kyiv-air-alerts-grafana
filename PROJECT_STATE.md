@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-12-15. **Ask multilingual release LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15**.
+Latest accepted research transition: **ASK-RANDOM-EXAMPLES-PREVIEW-LIVE-2026-12-15**; production remains the multilingual release.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted transition: **ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15**.
 
 ## Current tracks and open release gates
 
-- **Ask data:** Multilingual input LIVE on locked Netlify `6b2148e295f518fca04df7a4`; eight tested input languages, UA/EN answers, short bilingual notice. Archive 415/984 URLs and all 10 tour steps PASS. Separate EU production D1 journal and diagnostics unchanged; 90-day purge configured; physical purge and protected positive production query/feedback retest pending. Prior Worker content retained for rollback.
+- **Ask data:** Multilingual input LIVE on locked Netlify `6b2148e295f518fca04df7a4`; eight tested input languages, UA/EN answers, short bilingual notice. Archive 415/984 URLs and all 10 tour steps PASS. Separate EU production D1 journal and diagnostics unchanged; 90-day purge configured; physical purge and protected positive production query/feedback retest pending. Prior Worker content retained for rollback. Random examples preview LIVE (#49579868952); production promotion explicitly HOLD pending owner GO.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -43,6 +43,10 @@ Latest accepted transition: **ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-RANDOM-EXAMPLES-PREVIEW-LIVE-2026-12-15 — research only
+- `WIP@8376a7df`, #49579868952 SUCCESS, artifact #16899890797 SHA256 `b78d3c2081e3e04c550cdacdb15ea74b412c7b03ed68c23324b7f4505634f00e`. Ten bilingual example pairs; two distinct per load; 90 ordered pairs, 348 case checks/20 real model prompts, 344 browser checks, 3 public file witnesses/1986 unchanged. Click fills only; no automatic inference. Production HOLD by owner; locked Netlify `6b2148e295f518fca04df7a4` unchanged.
+
+
 ## ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15
 - `site-prod@49aa657f`, #49557935552 SUCCESS; proof #16886469920 SHA256 `421118d86d409ef3f225c4d3a014f6d99d8ac542b839569de73ac4581b865451`. Netlify `6b2148e295f518fca04df7a4` published READY+locked, one deploy. 5 files changed, 1007 unchanged; 56 asset/50 page witnesses; UA/EN live tour PASS; existing Worker code-only promotion, CORS/protection PASS. Monthly 28-blob repin and simulated 46-page addition PASS. No D1/Neon/C6/data mutation; protected positive multilingual prod retest pending.
 
