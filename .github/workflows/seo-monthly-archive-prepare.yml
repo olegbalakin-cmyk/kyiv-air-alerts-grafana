@@ -40,16 +40,26 @@ jobs:
           node-version: '24'
       - name: Unit gates (no network, no deploy)
         run: python3 -m unittest discover -s tests -p 'test_seo_monthly_*.py' -v
-      - name: Immutable release fixture for new-month integration proof
+      - name: Immutable approved frontend fixture for new-month integration proof
+        if: github.event_name == 'push'
+        uses: actions/checkout@v4
+        with:
+          ref: 2e376fea1bb8c14c9332885f0497eff4779f231c
+          path: simulation-source
+          persist-credentials: false
+      - name: Immutable historical December 8 data fixture (simulation only)
         if: github.event_name == 'push'
         uses: actions/checkout@v4
         with:
           ref: 8ef5053c2f7cc6c8d5b127ec9608fb994c7b69ac
-          path: simulation-source
+          path: simulation-data
           persist-credentials: false
-      - name: Simulate the missing-month build with actual verified data (no deployment)
+          sparse-checkout: kyiv-air-alerts-grafana/data
+      - name: Simulate missing month with pinned current frontend and verified historical fixture (no deployment)
         if: github.event_name == 'push'
-        run: python3 ops/seo_monthly_simulate.py simulation-source simulation-proof
+        run: |
+          cp simulation-data/kyiv-air-alerts-grafana/data/dashboard_data.json simulation-source/kyiv-air-alerts-grafana/data/dashboard_data.json
+          python3 ops/seo_monthly_simulate.py simulation-source simulation-proof
       - name: Read verified production generation from site-prod
         uses: actions/checkout@v4
         with:
