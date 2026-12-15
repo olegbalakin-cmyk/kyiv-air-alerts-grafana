@@ -33,6 +33,10 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### ASK-DIAGNOSTICS-PREVIEW-LIVE-2026-12-15 — research only
+- #49542877686 SUCCESS: 1330 calculation, 113 journal/attempt, 705 browser, 1 real model exact owner query; native D1 and Worker PASS. Proof #16881710202; 3 live files, 1986 unchanged. Pre-inference attempt journal and failure codes on test Pages only; human retest pending, no production changes.
+
+
 ### ASK-CLEAR-ORDINAL-PREVIEW-LIVE-2026-12-15 — research only
 - #49533743722 SUCCESS (1330 calculation, 57 journal, 9 real model, 445 mocked browser checks; 4 live files, 1985 unchanged). Independent ordinal guard prevents latest/penultimate substitution. Proof #16877691769. Existing preview Worker updated, D1 and cron preserved; production unchanged.
 
