@@ -1,0 +1,85 @@
+name: Ask Data one-shot verified production deployment
+on:
+  push:
+    branches: [release/ask-data-production-20261215]
+    paths: ['.github/workflows/ask-data-production-publish.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: netlify-production-site
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/release/ask-data-production-20261215' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Publish exact verified Ask Data production')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/ask-data-production-release/
+      - uses: actions/checkout@v4
+        with:
+          ref: '7884021465e55b8b0189008001c835f73a3d8ae8'
+          path: production
+          persist-credentials: false
+      - name: Recover immutable verified candidate and confirm current production baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git -C production rev-parse HEAD)" = '7884021465e55b8b0189008001c835f73a3d8ae8'
+          test "$(git -C production rev-parse HEAD^{tree})" = '87e11647cc371680b3941fcf1066d2b67720be01'
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = '7884021465e55b8b0189008001c835f73a3d8ae8'
+          python3 'docs/ask-data-production-release/preflight.py' "$RUNNER_TEMP/previous-deploy.json"
+          gh api 'repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16860733329/zip' > "$RUNNER_TEMP/candidate.zip"
+          echo '0649d023718ee80a2a30356a78fd72514ab922a1e63eaec479b308909eaeb1c6  '"$RUNNER_TEMP/candidate.zip" | sha256sum -c
+          python3 'docs/ask-data-production-release/restore.py' "$RUNNER_TEMP/candidate.zip" production "$RUNNER_TEMP/release-proof"
+          python3 production/kyiv-air-alerts-grafana/scripts/verify_ask_data_release.py production/_site --production
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          test -n "$(command -v google-chrome || command -v chromium)"
+      - name: One owner-approved Netlify deployment and immediate relock
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 'docs/ask-data-production-release/preflight.py' "$RUNNER_TEMP/release-preflight.json"
+          cd production
+          test "$(git ls-remote origin refs/heads/site-prod | cut -f1)" = '7884021465e55b8b0189008001c835f73a3d8ae8'
+          python3 kyiv-air-alerts-grafana/scripts/one_shot_locked_netlify_deploy.py
+          cp netlify-production-deploy.json "$RUNNER_TEMP/release-proof/netlify-production-deploy.json"
+      - name: Verify published static assets, clean bilingual UI and current lock
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 'docs/ask-data-production-release/post.py' production/_site "$RUNNER_TEMP/release-proof/live"
+          python3 - "$RUNNER_TEMP/release-proof/netlify-production-deploy.json" "$RUNNER_TEMP/release-proof/lock-proof.json" <<'PY'
+          import json,os,sys,urllib.request
+          m=json.load(open(sys.argv[1]));d=m.get("deploy_id") or m.get("id")
+          site="b5aafc46-7468-4070-baf1-db80a4d30501"
+          def get(p):
+              req=urllib.request.Request("https://api.netlify.com/api/v1"+p,headers={"Authorization":"Bearer "+os.environ["NETLIFY_AUTH_TOKEN"],"Accept":"application/json"})
+              with urllib.request.urlopen(req,timeout=25) as f:return json.load(f)
+          assert get("/sites/"+site)["published_deploy"]["id"]==d
+          q=get("/deploys/"+d);assert q["locked"] is True and q["state"]=="ready" and q["site_id"]==site
+          json.dump({"id":d,"ready":True,"published":True,"locked":True,"previous":"6b17c12162032dc4df20ecc1"},open(sys.argv[2],"w"))
+          print("ASK_PRODUCTION_READY_LOCKED_PASS",d)
+          PY
+      - name: Real published dashboard browser smoke, no inference calls
+        run: |
+          set -euo pipefail
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          cp 'docs/ask-data-production-release/live-browser.mjs' "$RUNNER_TEMP/tools/live-browser.mjs"
+          node "$RUNNER_TEMP/tools/live-browser.mjs" "$RUNNER_TEMP/release-proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-data-production-publish-proof
+          path: |
+            ${{ runner.temp }}/release-proof/
+            ${{ runner.temp }}/previous-deploy.json
+          retention-days: 30
+          if-no-files-found: warn
