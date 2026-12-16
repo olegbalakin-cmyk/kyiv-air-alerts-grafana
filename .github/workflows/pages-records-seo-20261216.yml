@@ -55,7 +55,10 @@ jobs:
           cp "$src/browser.cjs" "$t/proof/"
           npm install --prefix "$t/tools" --no-audit --no-fund playwright@1.58.2
           export NODE_PATH="$t/tools/node_modules" PREVIEW_CHROME_PATH="$(command -v google-chrome)"
-          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$t/pages" > "$t/http.log" 2>&1 &
+          mkdir "$t/http"
+          ln -s "$t/pages" "$t/http/kyiv-air-alerts-grafana"
+          sed -i 's|8123/review-ask-|8123/kyiv-air-alerts-grafana/review-ask-|' "$t/proof/browser.cjs"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$t/http" > "$t/http.log" 2>&1 &
           trap 'kill $! || true' EXIT
           sleep 1
           node "$t/proof/browser.cjs" "$t/proof"
