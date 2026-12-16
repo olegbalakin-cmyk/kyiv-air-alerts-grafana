@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-15. **Ask contextual clarifications LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-CONTEXT-PRODUCTION-LIVE-2026-12-15**.
+**Date:** 2026-12-16. **Ask contextual clarifications LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest accepted transition: **ASK-RECORDS-SEO-PREVIEW-2026-12-16** (preview only).
 
 ## Working instructions
 
@@ -31,6 +31,8 @@ Latest accepted transition: **ASK-CONTEXT-PRODUCTION-LIVE-2026-12-15**.
 
 ## Concrete next tasks
 
+- Ask records and SEO preview pending human review. Keep production unchanged until approved. Recheck Bing after release.
+
 0. Verify next real C6 run with the new Sevastopol parser: all 23 receipts, writer/readback, Git-only publish and zero Netlify. Do not mark physical proof PASS before evidence.
 1. Verify actual Netlify `c6-backup` scheduled invocation and, once both age gates permit, one owner-actor `c6_run_now` C2→Neon→Git-only publish. Production Netlify must remain locked; GitHub cron remains active but unreliable. Verify next physical 23-city C2→Git cycles after UI-race fix PR #221: writer, 21/21 continuity, reader, Git-only publication and zero Netlify. A change in data/non-UI files blocks stale publication; next scheduled cycle or separately owner-triggered `c6_run_now` collects anew. Keep stabilization OPEN.
 2. Monitor Active23 current-day rows after subsequent Git-only cycles, including URL rollover, 23-city parity, stale unclosed cap, clear behavior and trend; no regular Netlify deploys.
@@ -43,6 +45,9 @@ Latest accepted transition: **ASK-CONTEXT-PRODUCTION-LIVE-2026-12-15**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-RECORDS-SEO-PREVIEW-2026-12-16 — preview only
+- WIP@3af7c541, #49775535683 SUCCESS, proof #16986928021 SHA256 567161c9779ff67dad084410f4f0f39de7e9b3a2f840601d57eaaab5ef78570b. Full calendar day/week/month/year records, tied extrema, bilingual metadata, accessible logo heading and WebSite/Dataset JSON-LD. 284 metric comparisons, UK/EN desktop/mobile using mocked inference, six live byte checks PASS. 1983 files unchanged. Preview Worker only. Production UTF-8 headers and OG titles verified.
+
 ## ASK-CONTEXT-PRODUCTION-LIVE-2026-12-15
 - Owner GO. site-prod@988c0305 from fd48ff97, #49653919481 SUCCESS, proof #16933831803 SHA256 fc7cd69b0f06518a116d068d307c7bae1ff133e77ca2a5269090334f556789fa. Netlify 6b21b429d59c4567d5c88af6 published READY and locked. Five files changed, 1007 unchanged. 56 asset and 50 page checks, UK/EN browser and tour PASS. Verified preview #16932780223, 6 model cases, 1225 mocked browser checks. Production Worker promoted, nullable D1 diagnostic columns verified, bindings and cron unchanged. 28-blob monthly pin and simulation PASS. No Neon or data changes.
 
