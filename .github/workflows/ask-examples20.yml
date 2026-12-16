@@ -1,0 +1,68 @@
+name: Ask examples twenty
+on:
+  push:
+    branches: [research/ask-composition-20261216]
+    paths: ['.github/workflows/ask-examples20.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    if: github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Pin both parsers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16932780223/zip > old.zip
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/16986928021/zip > test.zip
+          echo '9c481076f7ef6fc81b7cfbf5ff64e0bb4dbfe8bb8bdb541c5d80ef41c64f9d80  old.zip' | sha256sum -c
+          echo '567161c9779ff67dad084410f4f0f39de7e9b3a2f840601d57eaaab5ef78570b  test.zip' | sha256sum -c
+          gh api repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/17003392519/zip > live.zip
+          echo '3dd254feffcffad932570b37423caee08cee3b4f40f60cab5e238eb5028927ed  live.zip' | sha256sum -c
+          unzip -q live.zip -d live
+          unzip -q old.zip
+          unzip -q test.zip -d test
+      - name: Paired synthetic prompts only
+        env:
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TOK: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import {MODEL,modelInput,parseModelOutput} from './test/worker/interpreter.mjs';
+          import {parseModelOutput as preview} from './test/worker/interpreter.mjs';
+          import {CITIES} from './worker/core.mjs';
+          const a=process.env.ACC.trim(),token=process.env.TOK.trim(),date='2026-12-16';
+          async function req(path,body){let r=await fetch('https://api.cloudflare.com/client/v4/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error('http '+r.status);return r.json()}
+          async function usage(){let r=await req('graphql',{query:'query($a: String!, $d: Date!) { viewer { accounts(filter: { accountTag: $a }) { aiInferenceAdaptiveGroups(limit: 1, filter: { date: $d }) { count sum { totalNeurons } } } } }',variables:{a,d:new Date().toISOString().slice(0,10)}});let groups=r.data.viewer.accounts[0].aiInferenceAdaptiveGroups;return groups.length?[groups[0].count,groups[0].sum.totalNeurons]:[0,0]}
+          let before=await usage();console.log('QUOTA',before);if(!(before[1]>=0&&before[1]<8500))throw Error('quota reserve');
+          import fs from 'node:fs'
+          import crypto from 'node:crypto'
+          import assert from 'node:assert/strict'
+          for(const [f,h] of Object.entries(JSON.parse(fs.readFileSync('live/worker-promote.json')).moduleSHA256))assert.equal(crypto.createHash('sha256').update(fs.readFileSync('test/worker/'+f)).digest('hex'),h)
+          const october={from:'2026-10-01',to:'2026-10-31'},november={from:'2026-11-01',to:'2026-11-30'};
+          const EXAMPLES=[
+           {id:'count',uk:'Скільки повітряних тривог почалося в Києві у жовтні 2026 року?',en:'How many air raid alerts started in Kyiv in October 2026?',plan:{op:'total',city:'kyiv',metric:'count',...october}},
+           {id:'clear-day',uk:'Коли у Києві востаннє був день без тривог?',en:'When was the last day without air raid alerts in Kyiv?',plan:{op:'last_clear_day',city:'kyiv'}},
+           {id:'duration',uk:'Скільки часу Харків провів під тривогою в листопаді 2026 року?',en:'How much time did Kharkiv spend under air raid alerts in November 2026?',plan:{op:'total',city:'kharkiv',metric:'seconds',...november}},
+           {id:'comparison',uk:'Порівняй кількість початків тривог у Львові й Одесі за жовтень 2026 року.',en:'Compare the number of air raid alert starts in Lviv and Odesa in October 2026.',plan:{op:'compare',city:'lviv',metric:'count',...october,other_city:'odesa',other_from:october.from,other_to:october.to}},
+           {id:'rank',uk:'У якому з усіх 23 міст у листопаді 2026 року було найбільше часу під тривогою?',en:'Which of all 23 cities spent the most time under air raid alerts in November 2026?',plan:{op:'rank',city:'all',metric:'seconds',direction:'max',...november}},
+           {id:'extreme-day',uk:'У який день жовтня 2026 року у Дніпрі почалося найбільше тривог?',en:'On which day in October 2026 did the most air raid alerts start in Dnipro?',plan:{op:'extreme_day',city:'dnipro',metric:'count',direction:'max',...october}},
+           {id:'longest-alert',uk:'Якою була найдовша тривога в Києві з початку спостережень?',en:'How long was the longest single air raid alert in Kyiv since records began?',plan:{op:'longest_alert',city:'kyiv'}},
+           {id:'clear-weekend',uk:'Коли в Києві востаннє були вихідні без тривог?',en:'When was the last alert-free weekend in Kyiv?',plan:{op:'last_clear_weekend',city:'kyiv'}},
+           {id:'weekdays',uk:'Покажи середній час під тривогою за днями тижня у Львові за жовтень 2026 року.',en:'Show the average daily time under air raid alerts by weekday in Lviv in October 2026.',plan:{op:'weekday_average',city:'lviv',metric:'seconds',...october}},
+           {id:'penultimate',uk:'Коли у Дніпрі був передостанній день без тривог?',en:'When was the second-to-last alert-free day in Dnipro?',plan:{op:'last_clear_day',city:'dnipro',ordinal:2}}
+          ];
+          let tasks=EXAMPLES.flatMap(e=>['uk','en'].map(l=>[e,l]))
+          for(let i=0;i<2;i++)tasks.push([EXAMPLES[4],'uk'],[EXAMPLES[4],'en'])
+          async function run(){while(tasks.length){
+           let [e,l]=tasks.shift(),q=e[l],out,plan
+           try{out=(await req('accounts/'+a+'/ai/run/'+MODEL,modelInput(q,date))).result;plan=parseModelOutput(out,q,date)}
+           catch{plan=out?'invalid':'network'}
+           console.log('RESULT',JSON.stringify([e.id,l,plan,out?.usage?.neurons]))
+          }}
+          await Promise.all([run(),run()])
+          JS
