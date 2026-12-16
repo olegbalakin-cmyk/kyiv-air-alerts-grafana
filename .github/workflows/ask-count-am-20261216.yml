@@ -18,7 +18,7 @@ jobs:
           python3 - <<'PY'
           import os,json,urllib.request,datetime,zoneinfo
           def get(path,p=None):
-              req=urllib.request.Request('https://api.cloudflare.com/client/v4/accounts/'+os.environ['ACCOUNT']+path,data=json.dumps(p).encode() if p else None,headers={'Authorization':'Bearer '+os.environ['TOKEN'],'Content-Type':'application/json'})
+              req=urllib.request.Request('https://api.cloudflare.com/client/v4/accounts/'+os.environ['ACCOUNT'].strip()+path,data=json.dumps(p).encode() if p else None,headers={'Authorization':'Bearer '+os.environ['TOKEN'].strip(),'Content-Type':'application/json'})
               j=json.load(urllib.request.urlopen(req,timeout=25))
               assert j['success']
               return j['result']
