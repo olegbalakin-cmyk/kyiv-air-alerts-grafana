@@ -136,8 +136,27 @@ def build_pages(template: str) -> tuple[str, str]:
     # Both pages still refer to one shared application, not copied frontends.
     if en.count('src="app.js?') != 1 or en.count('href="styles.css?') != 1:
         raise ValueError("Unexpected shared asset references")
-    return uk, en
+    return seo(uk,0), seo(en,1)
 
+
+import json
+version="20261216-hybrid1"
+descs=['Статистика повітряних тривог у 23 містах України. Порівнюйте кількість і тривалість тривог за днями, тижнями, місяцями та роками.', 'Explore air alert statistics for 23 Ukrainian cities. Compare alert counts and time under alert by day, week, month and year.']
+base='https://ukraine-air-alerts.netlify.app/'
+def seo(s,i):
+ lang=['uk','en'][i];url=base+('en/' if i else '')
+ s=s.replace('20261215-clarification1',version).replace('app.js?v=20261215-ask-live1','app.js?v='+version)
+ assert 'noindex,nofollow' not in s and len(descs[i])<=155
+ for tag in ['name="description"','property="og:description"','name="twitter:description"']:
+  s,n=re.subn('(<meta '+tag+' content=")[^"]*"',lambda m:m[1]+descs[i]+'"',s);assert n==1
+ name=['Повітряні тривоги','Air alerts'][i]
+ s,n=re.subn(r'(<img id="headerBrandLogo" [^>]+) alt=""([^>]+) aria-hidden="true">\s*<h1 [^>]+>[^<]+</h1>',lambda m:'<h1 style="margin:0">'+m[1]+' alt="'+name+'"'+m[2]+'></h1>',s);assert n==1
+ web={'@type':'WebSite','@id':base+'#website','url':base,'name':'Повітряні тривоги','alternateName':'Air alerts','inLanguage':['uk','en']}
+ data={'@type':'Dataset','@id':base+'#alerts','url':url,'isPartOf':{'@id':web['@id']},'name':re.search('property="og:title" content="([^"]+)',s)[1],'description':descs[i],'inLanguage':lang,'spatialCoverage':{'@type':'Country','name':['Україна','Ukraine'][i]},'variableMeasured':[['Кількість початків тривог','Час під тривогою'],['Alert starts','Time under alert']][i]}
+ schema=json.dumps({'@context':'https://schema.org','@graph':[web,data]},ensure_ascii=False)
+ s=s.replace('</head>','<script type="application/ld+json">'+schema+'</script>\n</head>')
+ assert 'charset="utf-8"' in s and version in s and '�' not in s
+ return s
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)

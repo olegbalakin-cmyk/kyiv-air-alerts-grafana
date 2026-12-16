@@ -1,6 +1,6 @@
 /* Protected, user-facing Ask Data. One request per submission, no saved answers. */
-import {fromDashboard,validatePlan,execute,formatResult,formatSource,formatDataError,kyivDate,guardClearOrdinal,formatClarification,makeClarificationContext,resolveClarificationInput} from './ask-inline-core.mjs?v=20261215-clarification1';
-import {fitOpenPeriods} from './ask-inline-calendar.mjs?v=20261215-clarification1';
+import {detectedCities,CITIES,dayNum,iso,fromDashboard,validatePlan,execute,formatResult,formatSource,formatDataError,kyivDate,guardClearOrdinal,formatClarification,makeClarificationContext,resolveClarificationInput} from './ask-inline-core.mjs?v=20261216-hybrid1';
+import {fitOpenPeriods} from './ask-inline-calendar.mjs?v=20261216-hybrid1';
 const root=document.getElementById('askInline');if(!root)throw Error('missing ask panel');
 const q=id=>root.querySelector('#'+id),input=q('askInlineQuestion'),button=q('askInlineSubmit'),status=q('askInlineStatus'),result=q('askInlineResult'),answer=q('askInlineAnswer'),source=q('askInlineSource'),challenge=q('askInlineChallenge'),form=q('askInlineForm');
 const uk=document.documentElement.lang!=='en',lang=uk?'uk':'en';
@@ -28,7 +28,7 @@ const feedback=document.createElement('div');feedback.className='ask-inline-feed
 const feedbackLabel=document.createElement('span');feedbackLabel.textContent=uk?'Чи була відповідь корисною?':'Was this answer helpful?';feedback.append(feedbackLabel);
 const feedbackButtons=[1,-1].map(v=>{const b=document.createElement('button');b.type='button';b.className='ghost-button';b.textContent=v===1?'👍':'👎';b.setAttribute('aria-label',v===1?(uk?'Так':'Yes'):(uk?'Ні':'No'));b.addEventListener('click',()=>vote(v));feedback.append(b);return b});
 result.append(feedback);
-const privacy=q('askInlinePrivacy');if(privacy)privacy.textContent=uk?'Запитання можна ставити різними мовами; відповідь — мовою сайту. ШІ розпізнає запит, показники розраховуються за даними сайту. Запитання та відповіді зберігаємо 90 днів для покращення сервісу (щоденне очищення). Не вводьте персональні дані.':'You can ask questions in different languages; answers use the site language. AI interprets questions; figures are calculated from site data. We retain questions and answers for 90 days to improve the service (daily cleanup). Do not enter personal information.';
+const privacy=q('askInlinePrivacy');if(privacy)privacy.textContent=uk?'ШІ розпізнає запит, показники розраховуються за даними сайту. Запитання та відповіді зберігаємо 90 днів для покращення сервісу (щоденне очищення). Не вводьте персональні дані.':'AI interprets questions; figures are calculated from site data. We retain questions and answers for 90 days to improve the service (daily cleanup). Do not enter personal information.';
 async function sendJournal(path,payload){
  try{const r=await fetch(new URL(path,config.endpoint),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit',cache:'no-store',keepalive:true,signal:AbortSignal.timeout(5000)});return r.ok&&(await r.json()).saved===true}catch{return false}
 }
@@ -104,6 +104,11 @@ async function submit(){
   if(!r.ok)throw Error(remoteErrors.has(response.error)?(response.error==='unavailable_or_invalid_plan'?'server_error':response.error):'server_error');
   const today=kyivDate(Date.now()),asOf=response.asOf||today;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)||asOf>today)throw Error('service');
+  const hybrid=hybridAnswer(question,idx);
+  if(hybrid){
+   if(hybrid.field){showClarification({op:'clarify',field:hybrid.field},question,context.rounds,idx);return}
+   resetClarification();last=hybrid.text;answer.textContent=last;source.textContent=hybrid.status==='answered'?formatSource(idx.meta.generated_at,lang):'';result.hidden=false;q('askInlineCopy').disabled=false;status.textContent='';report(activeReceipt,hybrid.status,last,idx,true);return
+  }
   const decoded=validatePlan(response.plan);
   if(decoded.op==='clarify'){showClarification(decoded,question,context.rounds,idx);return}
   resetClarification();
@@ -145,3 +150,132 @@ const exampleButtons=[...root.querySelectorAll('.ask-example')];
 if(exampleButtons.length===2)pickTwo(EXAMPLES).forEach((example,i)=>{exampleButtons[i].textContent=example[lang];exampleButtons[i].dataset.exampleId=example.id});
 root.querySelectorAll('.ask-example').forEach(el=>el.addEventListener('click',()=>{if(busy)return;if(pendingClarification){resetClarification();clearAnswer()}input.value=el.textContent.trim();input.focus();status.textContent=''}));
 q('askInlineCopy').addEventListener('click',async()=>{if(!last)return;try{await navigator.clipboard.writeText(last+(source.textContent?'\n'+source.textContent:''));status.textContent=T.copied}catch{status.textContent=T.copyFail}});
+
+const forms=new Set(["скільки днів у CITY в MONTH YEAR почалася хоча б одна тривога","скільки днів у CITY у MONTH YEAR не почалося жодної тривоги","how many days were completely alert-free in CITY in MONTH YEAR","скільки днів у CITY у MONTH YEAR були тривоги включно з перехідними","яка найдовша серія днів поспіль без тривог у CITY за YEAR рік","у які місяці YEAR року в CITY кількість тривог була принаймні вдвічі більшою ніж у попередньому місяці того ж року","який відсоток днів у CITY у MONTH YEAR минув повністю без тривог","what percentage of days had at least one alert start in CITY in MONTH YEAR","назви дати коли в CITY не почалося жодної тривоги у MONTH YEAR","скільки діб у CITY за MONTH YEAR було по 3 або більше початків тривог","longest streak of days with no new alert starts in CITY in MONTH YEAR","у CITY скільки днів за MONTH YEAR під тривогою провели понад дві години","перелічи дати з понад двома годинами під тривогою у CITY за MONTH YEAR","у скількох місяцях у CITY у YEAR році кількість тривог була принаймні на 50% вище за середньомісячну за рік","list months in CITY in YEAR with alert duration at least 50% above the annual monthly average","скільки днів у CITY в MONTH YEAR було рівно три початки тривог","скільки днів у CITY в MONTH YEAR було менше трьох тривог","скільки днів у CITY за MONTH YEAR тривоги тривали не більше двох годин сумарно","скільки днів у CITY за MONTH YEAR хоча б одна окрема тривога тривала понад дві години","скільки днів у CITY за MONTH YEAR було понад три тривоги","скільки днів у CITY у MONTH YEAR не почалося жодної нової тривоги але тривала вчорашня","скільки днів у CITY за MONTH YEAR були тривоги тільки до 8 ранку","скільки днів у CITY у MONTH YEAR не було тривог у вихідні","скільки днів поспіль у CITY не було тривог станом на 31 MONTH YEAR включно","скільки днів у CITY в першій половині MONTH YEAR минуло без тривог","скільки днів без тривог у CITY з 29 MONTH по 2 MONTH YEAR включно","скільки днів без тривог у CITY за MONTH YEAR","скільки днів без тривог було у CITY в MONTH YEAR","скільки днів у CITY у MONTH YEAR були без тривог а в CITY з тривогами","скільки днів без тривог у київській області у MONTH YEAR","скільки днів без тривог у місті CITY в MONTH YEAR","скільки днів у MONTH YEAR не було тривог","скільки днів у CITY у YEAR тривало повітряне затишшя в середньому між тривогами","у які місяці YEAR року в CITY було рівно вдвічі більше тривог ніж у попередньому місяці","у які місяці YEAR року в CITY було вдвічі менше тривог ніж у попередньому місяці","який відсоток днів із тривогами у CITY у MONTH YEAR мали понад дві години під тривогою","how many days in CITY in MONTH YEAR had no alert starts","скільки днів у CITY в MONTH YEAR минуло без відбоїв","скільки днів у CITY протягом MONTH YEAR не були повністю без тривог","скільки днів у CITY за MONTH YEAR було без тривог або з тривогами менше 10 хвилин","скільки днів у CITY у MONTH YEAR з тривогами на кожні 100 днів без тривог"])
+const months=/січ[а-яі]*|лют[а-яі]*|берез[а-яі]*|квіт[а-яі]*|трав[а-яі]*|черв[а-яі]*|лип[а-яі]*|серп[а-яі]*|верес[а-яі]*|жовт[а-яі]*|листопад[а-яі]*|груд[а-яі]*|january|february|march|april|may|june|july|august|september|october|november|december/gu
+const roots='січ лют берез квіт трав черв лип серп верес жовт листопад груд january february march april may june july august september october november december'.split(' ')
+const pad=n=>String(n).padStart(2,'0')
+function bounds(q){
+ const years=q.match(/\b20\d\d\b/g)||[],ms=[...q.matchAll(months)]
+ if(years.length!==1||ms.length>2)return null
+ const y=years[0]
+ if(!ms.length)return [y+'-01-01',y+'-12-31']
+ const dates=ms.map(m=>{
+ let month=roots.findIndex(s=>m[0].startsWith(s))%12+1
+ let d=q.slice(0,m.index).match(/\b(\d{1,2})\s*$/)?.[1]
+ let key=y+'-'+pad(month)
+ if(d)dayNum(key+'-'+pad(d))
+ return [key,d?key+'-'+pad(d):null]
+ })
+ if(ms.length===2)return dates.every(x=>x[1])?dates.map(x=>x[1]):null
+ let [k,date]=dates[0]
+ if(date)return [/станом на/.test(q)?k+'-01':date,date]
+ return [k+'-01',/першій половині/.test(q)?k+'-15':iso(dayNum(k+'-01')+new Date(Date.UTC(+y,+k.slice(5),0)).getUTCDate()-1)]
+}
+function annual(values,filter){
+ const sum=values.reduce((a,b)=>a+b,0)
+ if(filter==='mean150'&&!sum)return 'undefined_ratio'
+ return values.flatMap((x,i)=>{
+ const v=values[i-1]
+ const ok=filter==='mean150'?2*x*values.length>=3*sum:v>0&&(filter==='half'?2*x===v:filter==='twice'?x===2*v:x>=2*v)
+ return ok?[i+1]:[]
+ })
+}
+function interpret(question,plan,idx){
+ const q=question.toLowerCase(),cities=detectedCities(q)
+ if(/ночей|nights|tomorrow|відбоїв|окрема тривога|до \d+ ранку|між тривогами|област/.test(q))return 'unsupported'
+ if(/\b20\d{2}-(?:00|1[3-9]|[2-9]\d)\b/.test(q))return 'invalid_date'
+ if(!cities.length)return 'city'
+ const correction=/не (?:в|у) .+?, а (?:в|у) /.test(q)
+ const joint=cities.length===2&&/без тривог,? а (в|у) .+ з тривогами/.test(q)
+ if(cities.length>1&&!correction&&!joint)return 'clarify'
+ const city=joint?cities[0]:cities.at(-1),c=idx.cities[city]
+ let range
+ try{range=bounds(q)}catch{return 'invalid_date'}
+ if(!/днів|days|діб|дати|вдвічі|місяцях|list months/.test(q)){
+ if(!plan||plan.city!==city)return 'clarify'
+ if(correction&&plan.op==='compare'&&plan.metric==='count'&&range)plan={op:'total',city,metric:'count',from:range[0],to:range[1]}
+ if(range&&(plan.from!==range[0]||plan.to!==range[1]))return 'clarify'
+ execute(idx,plan)
+ return plan
+ }
+ if(!range||range[0]>range[1]||/другій половині|крім|за винятком/.test(q))return 'clarify'
+ let [from,to]=range
+ if(from<c.start||to>c.end)return 'coverage_gap'
+ const trailing=/станом на/.test(q)&&/поспіль/.test(q)
+ if(trailing)from=c.start
+ let rows=[]
+ for(let n=dayNum(from);n<=dayNum(to);n++){
+ let i=n-dayNum(c.start),x=c.counts[i],s=c.daily_total_alert_duration_seconds[i]
+ if(!Number.isFinite(x)||!Number.isFinite(s))return 'coverage_gap'
+ rows.push({date:iso(n),x,s,active:x>0||s>0,weekend:[0,6].includes(new Date(n*86400000).getUTCDay())})
+ }
+ if(/вдвічі|50%/.test(q)){
+ if(!from.endsWith('01-01')||!to.endsWith('12-31'))return 'clarify'
+ let totals=Array(12).fill(0)
+ for(let r of rows)totals[+r.date.slice(5,7)-1]+=/duration|триваліст/.test(q)?r.s:r.x
+ let method=/50%/.test(q)?'mean150':/менше/.test(q)?'half':/рівно/.test(q)?'twice':/принаймні/.test(q)?'double_previous':null
+ if(!method)return 'clarify'
+ let matches=annual(totals,method)
+ if(typeof matches==='string')return matches
+ return /скількох/.test(q)?matches.length:matches.map(m=>from.slice(0,5)+pad(m))
+ }
+ if(joint){
+ const other=idx.cities[cities[1]]
+ if(from<other.start||to>other.end)return 'coverage_gap'
+ return rows.filter(r=>{
+ const i=dayNum(r.date)-dayNum(other.start)
+ return !r.active&&(other.counts[i]>0||other.daily_total_alert_duration_seconds[i]>0)
+ }).length
+ }
+ const ratio=q.match(/з тривогами на кожні (\d+) днів без тривог/)
+ if(ratio){
+ const active=rows.filter(r=>r.active).length
+ return active===rows.length?'undefined_ratio':active*Number(ratio[1])/(rows.length-active)
+ }
+ if(/вихідн/.test(q))rows=rows.filter(r=>r.weekend)
+ if(/днів із тривогами/.test(q))rows=rows.filter(r=>r.active)
+ const normalized=q.replace(/початки тривог/g,'тривог').replace(/двох|дві|двома/g,'2').replace(/трьох|три(?![а-яі])/gu,'3')
+ const threshold=normalized.match(/(не більше|не менше|рівно|менше|понад|більше) (\d+) (годин|хвилин|тривог)/)
+ let test
+ if(threshold){
+ let [,op,n,unit]=threshold,limit=+n*({годин:3600,хвилин:60,тривог:1}[unit])
+ test=r=>{let v=unit==='тривог'?r.x:r.s;return ({'не більше':v<=limit,'не менше':v>=limit,'рівно':v===limit,'менше':v<limit,'понад':v>limit,'більше':v>limit})[op]}
+ }else if(/\d+ або більше початків/.test(q))test=r=>r.x>=+q.match(/(\d+) або більше/)[1]
+ else if(/не почал|no (new )?alert starts/.test(q))test=r=>!r.x&&(!/вчорашн/.test(q)||r.s>0)
+ else if(/не були повністю без|перехідн/.test(q))test=r=>r.active
+ else if(/без тривог|не було тривог|alert-free/.test(q))test=r=>!r.active
+ else if(/хоча б одна|at least one alert start/.test(q))test=r=>r.x>0
+ else return 'clarify'
+ if(/поспіль|streak/.test(q)){
+ let best=0,n=0
+ for(let r of rows){n=test(r)?n+1:0;best=Math.max(best,n)}
+ return trailing?(n===rows.length?'coverage_gap':n):best
+ }
+ const out=rows.filter(test)
+ if(/відсоток|percentage/.test(q))return rows.length?out.length*100/rows.length:'undefined_ratio'
+ return /дати/.test(q)?out.map(r=>r.date):out.length
+}
+function hybridAnswer(question,idx){
+ const text=question.toLowerCase().replace(/\[clarification: city\]/g,' ').replace(/[?.,!]/g,' ').replace(/\s+/g,' ').trim()
+ if(!/днів|\bdays\b|діб|дати |вдвічі|місяцях|list months|ночей|\bnights\b/.test(text))return null
+ if(!/тривог|alert|відбоїв/.test(text))return null
+ const cities=detectedCities(text)
+ const fail={status:'unsupported',text:uk?'Не можу надійно врахувати всі умови. Спробуйте окремо вказати місто, місяць і показник.':'I cannot reliably apply all these conditions. Please specify a city, month and metric.'}
+ if(/ночей|\bnights\b|відбоїв|окрема тривога|до \d+ ранку|між тривогами|област/.test(text))return fail
+ if(!cities.length)return {field:'city'}
+ const shape=text.replace(months,'MONTH').replace(/\b20\d\d\b/g,'YEAR').replace(/[\p{L}’'-]+/gu,w=>detectedCities(w).length?'CITY':w)
+ if(!forms.has(shape.replace(/ CITY$/,''))&&!forms.has(shape)){
+  if(/скільки днів|how many days|відсоток днів|percentage of days|вдвічі|list months|місяцях|streak of days|серія днів|дати з|назви дати|скільки діб/.test(text))return fail
+  return null
+ }
+ let value
+ try{value=interpret(text,null,idx)}catch{return fail}
+ if(value==='coverage_gap')return {status:'coverage_gap',text:uk?'Дані не охоплюють увесь запитаний період.':'Data does not cover the entire requested period.'}
+ if(typeof value!=='number'&&!Array.isArray(value))return fail
+ const fmt=new Intl.NumberFormat(uk?'uk-UA':'en-US',{maximumFractionDigits:2})
+ const where=cities.map(c=>CITIES[c][uk?0:1]).join(' / ')
+ const when=bounds(text).join(' – ')
+ const label=/відсоток|percentage/.test(text)?fmt.format(value)+'%':/на кожні/.test(text)?fmt.format(value):Array.isArray(value)?value.join(', ')||(uk?'Немає збігів':'No matches'):(/місяцях/.test(text)?(uk?'Місяців':'Months'):(uk?'Днів':'Days'))+' — '+fmt.format(value)
+ return {status:'answered',text:where+' · '+(/станом на/.test(text)?(uk?'станом на ':'as of ')+bounds(text)[1]:when)+'\n'+label}
+}
