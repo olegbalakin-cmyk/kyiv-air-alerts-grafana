@@ -33,6 +33,9 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### ASK-EXAMPLES-LIVE-2026-12-16
+- Owner GO. 33370ab7 #49819635801 PASS, proof #17008444506 SHA256 60cdb9061c49cb1f9e2beaaa6cfabdec68137ec62ab5a5790006a20a6ebbb59d. Production Worker only. Exact UK/EN examples use validated plans after rate and challenge checks, journal retained. Expanded 23-city rank recognition. 20 simulated UI submissions, four edited ranks, protection before/after, code readback and settings checks PASS. Positive human retest pending. Netlify, data and monthly pin unchanged.
+
 ### ASK-HYBRID-LIVE-2026-12-16
 - Owner GO. site-prod@61ff2931, #49803187630 published, #49804128802 PASS, Netlify 6b228df0d752650278727dc5 READY+locked. Records, guarded day/month calculations and UK/EN SEO. Proof #17003392519 SHA256 3dd254feffcffad932570b37423caee08cee3b4f40f60cab5e238eb5028927ed. Candidate #49802605530. Six files changed, 1006 unchanged. First smoke caught missing multilingual hint. Follow-up restored it and repeated live checks. Worker code updated once. 284 record checks, 1225 browser checks and four mocked UK/EN views passed. 130 research cases are separate from live tests. Monthly simulation passed. Protected positive retest and Bing recrawl pending.
 
