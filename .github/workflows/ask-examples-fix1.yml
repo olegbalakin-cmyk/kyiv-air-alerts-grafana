@@ -1,0 +1,194 @@
+name: Ask example fix 1
+on:
+  push:
+    branches: [release/ask-semantic-20261216]
+    paths: ['.github/workflows/ask-examples-fix1.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency: netlify-production-site
+jobs:
+  verify:
+    if: github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && github.event.head_commit.message == 'Test and promote approved example fix 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/ask-multilingual-release
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify pinned modules, test handler and bilingual UI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir proof baseline
+          for item in 17003392519:live 16986928021:records 16987627705:pages; do
+           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${item%:*}/zip" > "${item#*:}.zip"
+          done
+          sha256sum -c <<'HASH'
+          3dd254feffcffad932570b37423caee08cee3b4f40f60cab5e238eb5028927ed  live.zip
+          567161c9779ff67dad084410f4f0f39de7e9b3a2f840601d57eaaab5ef78570b  records.zip
+          b4def14d6ebdacd1b293217dc65e59e7b6cab3d63f6ce6afa5e00c505b05d0ec  pages.zip
+          HASH
+          unzip -q records.zip -d records
+          unzip -q live.zip -d live
+          mkdir -p web/kyiv-air-alerts-grafana
+          unzip -p pages.zip artifact.tar | tar -xf - -C web/kyiv-air-alerts-grafana
+          site=web/kyiv-air-alerts-grafana/review-ask-2026-12-14
+          for f in ask-inline.mjs ask-inline-core.mjs ask-inline-calendar.mjs; do
+           gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/kyiv-air-alerts-grafana/pages-preview/$f?ref=site-prod" > "$site/$f"
+          done
+          python3 - "$site" <<'PY'
+          from pathlib import Path
+          import sys,json,hashlib
+          for f,h in json.load(open('live/worker-promote.json'))['moduleSHA256'].items():assert hashlib.sha256((Path('records/worker')/f).read_bytes()).hexdigest()==h
+          for f in Path(sys.argv[1]).glob('ask-inline*.mjs'):assert hashlib.sha256(f.read_bytes()).hexdigest()==json.load(open('live/files.json'))[f.name]
+          PY
+          cat > make.py <<'PY'
+          from pathlib import Path
+          import re,sys,shutil
+          src,old,new=map(Path,sys.argv[1:])
+          shutil.copytree(old,new)
+          client=src.read_text()
+          examples=client[client.index('const october='):client.index('function pickTwo')]
+          assert examples.count('plan:{')==10
+          w=new/'worker.mjs'
+          s=w.read_text().replace('import {kyivDate}', 'import {kyivDate,validatePlan}')
+          s=s.replace('export default {',examples+"""
+          const presets=new Map(EXAMPLES.flatMap(e=>[e.uk,e.en].map(q=>[q,e.plan])))
+          if(presets.size!==20)throw Error('example collision')
+          export default {""")
+          s=s.replace('  const inference=await boundedModel',"""  const preset=presets.get(b.question.trim());
+            if(preset)plan=validatePlan({...preset});
+            else {
+            const inference=await boundedModel""").replace('  let receipt=null;', '  }\n  let receipt=null;').replace('model:MODEL,plan','model:preset?"builtin-example-v1":MODEL,plan')
+          w.write_text(s)
+          c=new/'calendar.mjs'
+          s=c.read_text().replace(r'const GEO_RANK=/^\s*(?:',r'const GEO_RANK=/^\s*(?:(?:у|в)\s+якому\s+(?:з|із|серед)\s+(?:(?:усіх|всіх)\s+)?(?:23\s+)?міст(?!\p{L})|which\s+of\s+(?:all\s+)?(?:23\s+)?(?:the\s+)?cities\b|')
+          s=s.replace('cue=metricHint(q);',r"cue=metricHint(q.replace(/часу\s+під/giu,'час під'));")
+          s=s.replace("if(broadRank&&['rank','clarify','unsupported'].includes(p.op)){","if(broadRank&&['rank','clarify','unsupported','total','record','extreme_day'].includes(p.op)){")
+          s=s.replace('const period=periods.length===1?', 'const period=periods.length===1?')
+          s=s.replace('const period=periods.length===1?periods[0].period:periods.length?null:bareRankMonth(q,asOf);',r"""const period=periods.length===1?periods[0].period:periods.length?null:explicitRankMonth(q,asOf)??bareRankMonth(q,asOf);""")
+          s+=r"""
+          function explicitRankMonth(q,asOf){
+           const text=q.replace(/23\s+(?:міст|cities)/giu,' ')
+           if((text.match(/\d+/g)||[]).length!==1||/since|before|after|between|після|перед|від |починаючи|за період/iu.test(text))return null
+           const found=MONTHS.flatMap((m,i)=>new RegExp('(?<![\\p{L}\\d])(?:'+m+')(?![\\p{L}\\d])','iu').test(text)?[i+1]:[])
+           const year=Number(text.match(/\b20\d\d\b/)?.[0])
+           if(!year||found.length!==1)return null
+           const month=found[0],from=monthStart(year,month)
+           const to=iso(dayNum(monthStart(month===12?year+1:year,month===12?1:month+1))-1)
+           return to<asOf?fullRange(from,to):null
+          }
+          """
+          c.write_text(s)
+          
+          PY
+          python3 make.py "$site/ask-inline.mjs" records/worker new
+          sed -i 's/{"core.mjs","interpreter.mjs","calendar.mjs"}/{"worker.mjs","calendar.mjs"}/' docs/ask-multilingual-release/runtime.py
+          node new/records.test.mjs "$site/data.json"
+          cat > run.mjs <<'JS'
+          import worker from './new/worker.mjs'
+          import {execute,fromDashboard,formatResult} from './new/core.mjs'
+          import {parseModelOutput} from './new/interpreter.mjs'
+          import assert from 'node:assert/strict'
+          import fs from 'node:fs'
+          const october={from:'2026-10-01',to:'2026-10-31'},november={from:'2026-11-01',to:'2026-11-30'};
+          const EXAMPLES=[
+           {id:'count',uk:'Скільки повітряних тривог почалося в Києві у жовтні 2026 року?',en:'How many air raid alerts started in Kyiv in October 2026?',plan:{op:'total',city:'kyiv',metric:'count',...october}},
+           {id:'clear-day',uk:'Коли у Києві востаннє був день без тривог?',en:'When was the last day without air raid alerts in Kyiv?',plan:{op:'last_clear_day',city:'kyiv'}},
+           {id:'duration',uk:'Скільки часу Харків провів під тривогою в листопаді 2026 року?',en:'How much time did Kharkiv spend under air raid alerts in November 2026?',plan:{op:'total',city:'kharkiv',metric:'seconds',...november}},
+           {id:'comparison',uk:'Порівняй кількість початків тривог у Львові й Одесі за жовтень 2026 року.',en:'Compare the number of air raid alert starts in Lviv and Odesa in October 2026.',plan:{op:'compare',city:'lviv',metric:'count',...october,other_city:'odesa',other_from:october.from,other_to:october.to}},
+           {id:'rank',uk:'У якому з усіх 23 міст у листопаді 2026 року було найбільше часу під тривогою?',en:'Which of all 23 cities spent the most time under air raid alerts in November 2026?',plan:{op:'rank',city:'all',metric:'seconds',direction:'max',...november}},
+           {id:'extreme-day',uk:'У який день жовтня 2026 року у Дніпрі почалося найбільше тривог?',en:'On which day in October 2026 did the most air raid alerts start in Dnipro?',plan:{op:'extreme_day',city:'dnipro',metric:'count',direction:'max',...october}},
+           {id:'longest-alert',uk:'Якою була найдовша тривога в Києві з початку спостережень?',en:'How long was the longest single air raid alert in Kyiv since records began?',plan:{op:'longest_alert',city:'kyiv'}},
+           {id:'clear-weekend',uk:'Коли в Києві востаннє були вихідні без тривог?',en:'When was the last alert-free weekend in Kyiv?',plan:{op:'last_clear_weekend',city:'kyiv'}},
+           {id:'weekdays',uk:'Покажи середній час під тривогою за днями тижня у Львові за жовтень 2026 року.',en:'Show the average daily time under air raid alerts by weekday in Lviv in October 2026.',plan:{op:'weekday_average',city:'lviv',metric:'seconds',...october}},
+           {id:'penultimate',uk:'Коли у Дніпрі був передостанній день без тривог?',en:'When was the second-to-last alert-free day in Dnipro?',plan:{op:'last_clear_day',city:'dnipro',ordinal:2}}
+          ];
+          
+          const dir=process.argv[2]+'/',read=f=>JSON.parse(fs.readFileSync(dir+f)),idx=fromDashboard(read('data.json')),d=read('site_derived.json')
+          let calls=0,checks=0,admit=true
+          globalThis.fetch=async()=>{checks++;return Response.json({success:admit,action:'ask_data',hostname:'example.org'})}
+          const env={AI:{run:async()=>{calls++;return {response:'{"op":"clarify","field":"city"}'}}},ALLOWED_ORIGIN:'https://example.org',TURNSTILE_HOSTNAME:'example.org',TURNSTILE_SECRET:'mock',ASK_RATE:{limit:async()=>({success:true})}}
+          async function ask(question){
+          const r=await worker.fetch(new Request('https://example.org/interpret',{method:'POST',headers:{Origin:env.ALLOWED_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({token:'test',notice:'journal-v1',question})}),env,{waitUntil(){}})
+          return await r.json()
+          }
+          admit=false;assert.equal((await ask(EXAMPLES[4].uk)).error,'challenge');admit=true
+          for(const e of EXAMPLES)for(const l of ['uk','en']){
+           const {plan}=await ask(e[l]);assert.deepEqual(plan,e.plan)
+           let result=formatResult(execute(idx,plan,d),l,false)
+           assert.ok(result.length>5)
+           if(e.id==='rank')assert.match(result,/589/)
+          }
+          assert.equal(checks,21);assert.equal(calls,0)
+          for(const q of ['У якому з 23 міст у жовтні 2026 було найбільше тривог?','В якому із усіх 23 міст у листопаді 2026 року було найменше часу під тривогою?','Which of all 23 cities spent the most time under air raid alerts in October 2026?',EXAMPLES[4].uk.replace('листопаді','жовтні')]){
+           const {plan}=await ask(q);console.log(q,plan)
+           assert.equal(plan.op,'rank');assert.equal(plan.city,'all');assert.equal(plan.from,q.includes('листопаді')?'2026-11-01':'2026-10-01');assert.equal(plan.direction,q.includes('найменше')?'min':'max');assert.equal(plan.metric,q.includes('найбільше тривог')?'count':'seconds')
+          }
+          assert.equal(calls,4)
+          assert.equal((await ask('Скільки тривог у жовтні 2026 року?')).plan.field,'city')
+          console.log('PASS 20 examples, no model calls, 4 edited ranks, missing city and challenge rejection')
+          import {chromium} from 'playwright'
+          const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']})
+          try{
+          for(const l of ['uk','en']){
+           const page=await browser.newPage({viewport:{width:l==='uk'?1440:390,height:900}})
+           await page.addInitScript(()=>localStorage.setItem('air-alerts-intro-tour-v6','1'))
+           const base='http://127.0.0.1:8123/kyiv-air-alerts-grafana/review-ask-2026-12-14/',ep='https://mock.workers.dev',headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}
+           await page.route('**/*',async r=>{
+           const u=r.request().url()
+           if(u.includes('ask-inline-config.json'))return r.fulfill({json:{mode:'live',endpoint:ep+'/interpret',siteKey:'0xLOCALMOCKTESTKEY123456789',dataUrl:'data.json',origin:new URL(base).origin}})
+           if(u.startsWith('https://challenges.cloudflare.com/turnstile/v0/api.js'))return r.fulfill({contentType:'application/javascript',body:"window.turnstile={render:(el,o)=>{setTimeout(()=>o.callback('mock-token'),50);return 'mock'},remove:()=>{}};window.onAskInlineTurnstileLoaded();"})
+           if(u.startsWith(ep)){
+           if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers})
+           if(!u.endsWith('/interpret'))return r.fulfill({json:{saved:true},headers})
+           const b=r.request().postDataJSON()
+           return r.fulfill({headers,json:{...await ask(b.question),requestId:b.requestId}})
+           }
+           return u.startsWith('http://127.0.0.1:8123/')?r.continue():r.abort()
+           })
+           await page.goto(base+(l==='uk'?'':'en/'))
+           await page.waitForSelector('.ask-example[data-example-id]')
+           for(const e of EXAMPLES){
+           await page.locator('.ask-example').first().evaluate((el,q)=>el.textContent=q,e[l])
+           await page.locator('.ask-example').first().click()
+           assert.equal(await page.inputValue('#askInlineQuestion'),e[l])
+           await page.click('#askInlineSubmit')
+           const expected=formatResult(execute(idx,e.plan,d),l,false)
+           await page.waitForFunction(t=>document.querySelector('#askInlineAnswer').textContent===t,expected,{timeout:6000})
+           console.log('UI_PASS',l,e.id)
+           }
+           await page.close()
+          }
+          assert.equal(calls,5)
+          }finally{await browser.close()}
+          
+          JS
+          npm install --no-audit --no-fund playwright@1.58.2
+          python3 -m pip install playwright -q
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory web >/tmp/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          node run.mjs "$site" | tee proof/results.txt
+          cp -r new proof/
+          python3 docs/ask-multilingual-release/negative.py baseline
+      - name: Promote only matching Worker and verify readback
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 docs/ask-multilingual-release/runtime.py new records/worker proof
+          if ! python3 docs/ask-multilingual-release/negative.py proof; then
+            python3 docs/ask-multilingual-release/runtime.py new records/worker proof restore
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: examples-proof
+          path: proof/
