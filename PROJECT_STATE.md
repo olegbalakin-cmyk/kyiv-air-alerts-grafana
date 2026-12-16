@@ -44,7 +44,8 @@ Latest accepted transition: **ASK-HYBRID-LIVE-2026-12-16**.
 
 ## Latest accepted checkpoint — full text
 
-<!-- coordination:history:start -->## ASK-HYBRID-LIVE-2026-12-16
+<!-- coordination:history:start -->
+## ASK-HYBRID-LIVE-2026-12-16
 - Owner GO. site-prod@61ff2931, #49803187630 published, #49804128802 PASS, Netlify 6b228df0d752650278727dc5 READY+locked. Records, guarded day/month calculations and UK/EN SEO. Proof #17003392519 SHA256 3dd254feffcffad932570b37423caee08cee3b4f40f60cab5e238eb5028927ed.
 
 
