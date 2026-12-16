@@ -49,28 +49,6 @@ Latest accepted transition: **ASK-HYBRID-LIVE-2026-12-16**.
 - Owner GO. site-prod@61ff2931, #49803187630 published, #49804128802 PASS, Netlify 6b228df0d752650278727dc5 READY+locked. Records, guarded day/month calculations and UK/EN SEO. Proof #17003392519 SHA256 3dd254feffcffad932570b37423caee08cee3b4f40f60cab5e238eb5028927ed.
 
 
-## ASK-RECORDS-SEO-PREVIEW-2026-12-16 — preview only
-- WIP@3af7c541, #49775535683 SUCCESS, proof #16986928021 SHA256 567161c9779ff67dad084410f4f0f39de7e9b3a2f840601d57eaaab5ef78570b. Full calendar day/week/month/year records, tied extrema, bilingual metadata, accessible logo heading and WebSite/Dataset JSON-LD. 284 metric comparisons, UK/EN desktop/mobile using mocked inference, six live byte checks PASS. 1983 files unchanged. Preview Worker only. Production UTF-8 headers and OG titles verified.
-
-## ASK-CONTEXT-PRODUCTION-LIVE-2026-12-15
-- Owner GO. site-prod@988c0305 from fd48ff97, #49653919481 SUCCESS, proof #16933831803 SHA256 fc7cd69b0f06518a116d068d307c7bae1ff133e77ca2a5269090334f556789fa. Netlify 6b21b429d59c4567d5c88af6 published READY and locked. Five files changed, 1007 unchanged. 56 asset and 50 page checks, UK/EN browser and tour PASS. Verified preview #16932780223, 6 model cases, 1225 mocked browser checks. Production Worker promoted, nullable D1 diagnostic columns verified, bindings and cron unchanged. 28-blob monthly pin and simulation PASS. No Neon or data changes.
-
-## ASK-CONTEXT-CLARIFICATION-PREVIEW-LIVE-2026-12-15 — research only
-- Candidate `fix/ask-context-clarification-20261215@6c042318`, #49649886992 verify SUCCESS; proof #16932780223 SHA256 `9c481076f7ef6fc81b7cfbf5ff64e0bb4dbfe8bb8bdb541c5d80ef41c64f9d80`. 92 context + 578 weekday + 1330 ordinal + 152 multilingual + 120 SQLite + 1225 browser checks PASS; 6 real synthetic model cases PASS (free quota gate). Test Worker + isolated D1 additive nullable diagnostic field updated; prior 90-day retention, Turnstile/rate gates unchanged. Branch Pages job denied before steps; exact tested Pages artifact #16932730276 republished via WIP@738737b3 #49650381984 SUCCESS, five live SHA witnesses, 1984 other files preserved; randomized examples and full-history weekday fix included. No production, Netlify, Neon, C6 or site-prod mutation by this track. User human positive retest pending; no production promotion without separate GO.
-
-
-## ASK-MULTILINGUAL-PRODUCTION-LIVE-2026-12-15
-- `site-prod@49aa657f`, #49557935552 SUCCESS; proof #16886469920 SHA256 `421118d86d409ef3f225c4d3a014f6d99d8ac542b839569de73ac4581b865451`. Netlify `6b2148e295f518fca04df7a4` published READY+locked, one deploy. 5 files changed, 1007 unchanged; 56 asset/50 page witnesses; UA/EN live tour PASS; existing Worker code-only promotion, CORS/protection PASS. Monthly 28-blob repin and simulated 46-page addition PASS. No D1/Neon/C6/data mutation; protected positive multilingual prod retest pending.
-
-
-## ASK-MULTILINGUAL-PREVIEW-LIVE-2026-12-15 — research only
-- `WIP@450b32d4`, #49554663128 SUCCESS; proof #16887620392 SHA256 `62e4f5cd372d6d406018a8ffd4a74fd5f6580f3e0599bfcac2707d808080304b`. Polish/Czech/German/French/Spanish/Russian input; UA/EN answers unchanged. Shared calendar/rank cues, 152 new unit checks, 14 real model cases across 8 languages, 837 browser checks, existing 23-city/diagnostic tests PASS. Five live byte witnesses, 1984 files unchanged. Test Worker updated, D1 and protection retained. Other languages best effort; real human preview retest pending. Production, Netlify, Neon unchanged.
-
-
-## ASK-CORRECTIVE-PRODUCTION-LIVE-2026-12-15
-- `site-prod@2e376fea`, #49551757984 SUCCESS; proof #16885162083. 415 months/46 November pages, 56 asset and 50 page witnesses, UA/EN tour PASS; journal runtime #49550909169 PASS. No C6/Neon changes.
-
-
 <!-- coordination:history:end -->
 
 ## Evidence and documentation maintenance
