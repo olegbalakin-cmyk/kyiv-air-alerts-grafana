@@ -1,0 +1,327 @@
+name: hybrid-restorehint02
+on:
+  push:
+    branches: [release/ask-semantic-20261216]
+    paths: ['.github/workflows/hybrid-restorehint02.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: netlify-production-site
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'Publish approved hybrid Ask release restorehint02')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      BASELINE: 302ec3466db462cbddc2c32ea310954ab9578861
+      SOURCE: 988c0305e8e4f9ce4996058a5a43ac568a4abb92
+      PREVIOUS_DEPLOY: 6b228cf0900f057268c0306a
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/ask-multilingual-release
+      - uses: actions/checkout@v4
+        with:
+          ref: 302ec3466db462cbddc2c32ea310954ab9578861
+          path: production
+          fetch-depth: 2
+          persist-credentials: true
+      - uses: actions/checkout@v4
+        with:
+          ref: 6c04231816575eb4bfaf4ec89c75ffffb37281ea
+          path: preview-reference
+          persist-credentials: false
+          sparse-checkout: |
+            docs/test-previews/ask-clear-ordinal/
+            docs/test-previews/ask-challenge-recovery/
+            docs/test-previews/ask-diagnostics/
+            docs/test-previews/ask-multilingual/
+            docs/test-previews/ask-weekday-history/
+            docs/test-previews/ask-context-clarification/
+      - uses: actions/checkout@v4
+        with:
+          ref: 80418e8c0e192138e4575d743fcaa4c1930c05ab
+          path: monthly
+          persist-credentials: false
+          sparse-checkout: ops
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ef5053c2f7cc6c8d5b127ec9608fb994c7b69ac
+          path: simulation-data
+          persist-credentials: false
+          sparse-checkout: kyiv-air-alerts-grafana/data
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Confirm accepted immutable model and prior production artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$BASELINE"
+          for id in 49653919481 49775535683 49798985072; do gh api "repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/$id" --jq .conclusion | grep -Fx success; done
+          cd "$RUNNER_TEMP"
+          fetch_artifact(){
+            gh api "repos/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/artifacts/$1/zip" > "$2.zip"
+            echo "$3  $2.zip" | sha256sum -c
+          }
+          fetch_artifact 16885002230 previous 94a86a3d5c7187c86fc6f013294c04690e5652333a1ff0e395f917defff30e37
+          fetch_artifact 16886469920 multilingual 421118d86d409ef3f225c4d3a014f6d99d8ac542b839569de73ac4581b865451
+          fetch_artifact 16933831803 accepted fc7cd69b0f06518a116d068d307c7bae1ff133e77ca2a5269090334f556789fa
+          fetch_artifact 17002781666 hybrid 5370f1a0581257576ec2720d0ebafbb4d2dc0a036319c84bd30786f819604a9b
+          unzip -q hybrid.zip -d hybrid
+          fetch_artifact 16986928021 records 567161c9779ff67dad084410f4f0f39de7e9b3a2f840601d57eaaab5ef78570b
+          fetch_artifact 16924885614 weekday cd0c1cdf60fee7e9c295288b4b385d07d4cd22688507241b0d7b455ef84572f5
+          fetch_artifact 16932780223 preview 9c481076f7ef6fc81b7cfbf5ff64e0bb4dbfe8bb8bdb541c5d80ef41c64f9d80
+          for f in weekday accepted preview multilingual records; do unzip -q "$f.zip" -d "$f"; done
+          cd "$GITHUB_WORKSPACE"
+          t="$RUNNER_TEMP"
+          ref=preview-reference/docs/test-previews
+          python3 "$ref/ask-multilingual/prepare.py" "$t/old"
+          python3 "$ref/ask-weekday-history/prepare.py" "$t/new" "$t/multilingual/worker-promote.json"
+          cp "$ref/ask-weekday-history/weekday-test.mjs" "$ref/ask-context-clarification/context-test.mjs" "$t/new/"
+          mkdir "$t/pages"
+          cp -r "$t/weekday/frontend" "$t/pages/review-ask-2026-12-14"
+          python3 "$ref/ask-context-clarification/prepare.py" "$t/new" "$t/pages" "$t/proof" "$t/weekday"
+          cp "$t/preview/worker/"*.mjs "$t/old/"
+          cat > docs/ask-multilingual-release/context.py <<'BUILDER'
+          import os,shutil
+          """Restore the verified production bundle and change only five Ask UI files."""
+          import hashlib,io,json,re,subprocess,sys,tarfile,zipfile
+          from pathlib import Path
+          src,previous,preview,new,old,proof=map(lambda x:Path(x).resolve(),sys.argv[1:7]);proof.mkdir(parents=True,exist_ok=True)
+          baseline=os.environ["BASELINE"];expected=os.environ["SOURCE"]
+          version="20261216-hybrid2";p=src/"kyiv-air-alerts-grafana/pages-preview";root=src/"_site"
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def read(z,suffix):
+           matches=[x for x in z.namelist() if x==suffix or x.endswith("/"+suffix)]
+           assert len(matches)==1,suffix
+           return z.read(matches[0])
+          def git(*a):return subprocess.check_output(["git","-C",str(src),*a],text=True).strip()
+          changed_source={"kyiv-air-alerts-grafana/pages-preview/"+f for f in ("index.html","ask-inline.mjs","ask-inline-core.mjs","ask-inline-calendar.mjs")}
+          
+          assert git('rev-parse','HEAD')==baseline
+          assert git('ls-remote','origin','refs/heads/site-prod').split()[0]==baseline
+          def inv(root):return {str(f.relative_to(root)):sha(f.read_bytes()) for f in root.rglob("*") if f.is_file()}
+          modules=("worker.mjs","core.mjs","interpreter.mjs","calendar.mjs","journal.mjs","attempts.mjs")
+          with zipfile.ZipFile(previous) as z:
+           a=json.loads(read(z,"archive.json"));assert a["candidateMonths"]==415 and a["cities"]==23
+           raw=read(z,"verified-site.tar.gz");assert sha(raw)==read(z,"verified-site.sha256").decode().strip()
+           assert not root.exists();root.mkdir()
+           with tarfile.open(fileobj=io.BytesIO(raw),mode="r:gz") as t:
+            seen=set()
+            for m in t.getmembers():
+             dst=(root/m.name).resolve();assert dst.is_relative_to(root.resolve()) and dst not in seen;seen.add(dst)
+             if m.isdir():dst.mkdir(parents=True,exist_ok=True);continue
+             assert m.isfile() and not m.issym() and not m.islnk()
+             dst.parent.mkdir(parents=True,exist_ok=True);dst.write_bytes(t.extractfile(m).read())
+           previous_files=inv(root)
+           witness={}
+           for line in read(z,"verified-site-files.sha256").decode().splitlines():
+            m=re.fullmatch(r"([a-f0-9]{64})  \./(.+)",line);assert m
+            witness[m[2]]=m[1]
+           assert witness==previous_files
+          
+          t=proof.parent
+          for f in ("ask-inline-core.mjs","ask-inline-calendar.mjs","ask-inline.mjs"):shutil.copyfile(p/f,root/f)
+          shutil.copyfile(p/"app.js",root/"app.js")
+          def build():
+           subprocess.run(["python3",str(src/"kyiv-air-alerts-grafana/scripts/build_bilingual_html.py"),"--source",str(p/"index.html"),"--output-dir",str(root)],check=True)
+          build()
+          previous_files=inv(root)
+          assert previous_files==json.loads((t/'hybrid/files.json').read_text())
+          for f in modules:shutil.copyfile(t/'records/worker'/f,new/f)
+          assert json.loads((t/'hybrid/worker-promote.json').read_text())['moduleSHA256']=={f:sha((new/f).read_bytes()) for f in modules}
+          shutil.copyfile(t/'hybrid/worker-promote.json',proof/'worker-promote.json')
+          client=p/'ask-inline.mjs'
+          text=client.read_text()
+          for a,b in [('ШІ розпізнає запит','Запитання можна ставити різними мовами; відповідь — мовою сайту. ШІ розпізнає запит'),('AI interprets questions','You can ask questions in different languages; answers use the site language. AI interprets questions')]:
+           assert text.count(a)==1
+           text=text.replace(a,b)
+          client.write_text(text)
+          index=p/'index.html'
+          assert index.read_text().count('20261216-hybrid1')==1
+          index.write_text(index.read_text().replace('20261216-hybrid1',version))
+          builder=src/'kyiv-air-alerts-grafana/scripts/build_bilingual_html.py'
+          assert builder.read_text().count('20261216-hybrid1')==1
+          builder.write_text(builder.read_text().replace('20261216-hybrid1',version))
+          changed_source={str(f.relative_to(src)) for f in (client,index,builder)}
+          subprocess.run(['git','-C',str(src),'add','--',*sorted(changed_source)],check=True)
+          assert set(git('diff','--cached','--name-only').splitlines())==changed_source
+          subprocess.run(['git','-C',str(src),'commit','-m','Release verified hybrid Ask frontend [skip netlify]'],check=True)
+          expected=git('rev-parse','HEAD')
+          with open(os.environ['GITHUB_ENV'],'a') as h:h.write('SOURCE='+expected+'\n')
+          for f in ("ask-inline-core.mjs","ask-inline-calendar.mjs","ask-inline.mjs"):(root/f).write_bytes((p/f).read_bytes())
+          subprocess.run(["python3",str(src/"kyiv-air-alerts-grafana/scripts/build_bilingual_html.py"),"--source",str(p/"index.html"),"--output-dir",str(root)],check=True)
+          after=inv(root);assert set(after)==set(previous_files)
+          changed={f for f in after if after[f]!=previous_files[f]};assert changed=={"index.html","en/index.html","ask-inline.mjs"},changed
+          assert all("application/ld+json" in (root/f).read_text() for f in ["index.html","en/index.html"])
+          assert version in (root/"index.html").read_text() and version in (root/"en/index.html").read_text()
+          manifest=json.loads((root/"static-archive-manifest.json").read_text())
+          assert manifest["verified_full_months"]==415 and manifest["cities"]==23 and manifest["sitemap_url_count"]==984
+          assert manifest["source_sha256"]==sha((root/"historical-daily-kpi.json").read_bytes())
+          subprocess.run(["python3",str(src/"kyiv-air-alerts-grafana/scripts/verify_ask_data_release.py"),str(root),"--production"],check=True)
+          (proof/"files.json").write_text(json.dumps(after,sort_keys=True))
+          (proof/"bundle.json").write_text(json.dumps({"status":"PASS","source":expected,"previous":baseline,"changed":sorted(changed),"unchanged":len(after)-len(changed),"archiveMonths":415,"sitemapURLs":984,"dataUnchanged":True},indent=2))
+          print("MULTILINGUAL_EXACT_BUNDLE_PASS",len(changed),len(after)-len(changed))
+          
+          
+          def patch(file,a,b):
+           path=Path(__file__).parent/file
+           x=path.read_text();assert x.count(a)==1,a
+           path.write_text(x.replace(a,b))
+          patch('publish.py','expected="49aa657f941bd61f182265d0b246b7ef8d368494"','expected=os.environ["SOURCE"]')
+          patch('publish.py','6b2141533b72e90484b5f91f','6b228cf0900f057268c0306a')
+          patch('live_smoke.py','20261215-multilingual1',version)
+          BUILDER
+          git -C production config user.name "github-actions[bot]"
+          git -C production config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 docs/ask-multilingual-release/context.py production "$t/previous.zip" "$t/preview.zip" "$t/new" "$t/old" "$t/proof"
+          node --check production/_site/ask-inline.mjs
+          node "$t/records/worker/records.test.mjs" production/_site/data.json
+          cp "$t/preview/model.json" "$t/proof/"
+          node "$t/new/context-test.mjs" production/_site/data.json "$t/proof/context.json"
+          node "$t/new/weekday-test.mjs" production/_site/data.json "$t/proof/weekday.json"
+      - name: Run existing calculation and new multilingual guards against unchanged production data
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/new/test.mjs" production/_site/data.json "$RUNNER_TEMP/proof/ordinal.json"
+          node "$RUNNER_TEMP/new/multilingual-test.mjs" production/_site/data.json "$RUNNER_TEMP/proof/multilingual.json"
+          node --experimental-sqlite "$RUNNER_TEMP/new/journal-test.mjs"
+          node --experimental-sqlite "$RUNNER_TEMP/new/attempts-test.mjs"
+      - name: Exact production frontend browser regression without additional model calls
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-audit --no-fund playwright@1.58.2 chart.js@4.4.7
+          python3 -m pip install playwright
+          export PREVIEW_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          export QA_DATA_DIR="$GITHUB_WORKSPACE/production/kyiv-air-alerts-grafana/data"
+          python3 - "$RUNNER_TEMP/new/browser.mjs" "$RUNNER_TEMP/tools/browser.mjs" <<'PY'
+          from pathlib import Path
+          import sys
+          s=Path(sys.argv[1]).read_text()
+          s=s.replace("route='review-ask-2026-12-14/'","route=''")
+          s=s.replace("dataUrl:'data.json'","dataUrl:'https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/dashboard_data.json'")
+          old="return u.startsWith(base)?r.continue():r.abort();"
+          assert s.count(old)==1
+          s=s.replace(old,"""const raw='https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/site-prod/kyiv-air-alerts-grafana/data/';
+          if(u.startsWith(raw)){const f=new URL(u).pathname.split('/').at(-1);return r.fulfill({path:path.join(process.env.QA_DATA_DIR,f),contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'}})}
+          if(u.startsWith('https://cdn.jsdelivr.net/npm/chart.js@4.4.7/'))return r.fulfill({path:path.join(path.dirname(process.argv[1]),'node_modules/chart.js/dist/chart.umd.js'),contentType:'application/javascript'});
+          return u.startsWith(base)?r.continue():r.abort();""")
+          Path(sys.argv[2]).write_text(s)
+          PY
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory production/_site > "$RUNNER_TEMP/http.log" 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8123/ >/dev/null && break; sleep 1; done
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          t=Path(os.environ['RUNNER_TEMP'])
+          src=(t/'records/browser.cjs').read_text().replace('/kyiv-air-alerts-grafana/review-ask-2026-12-14/','/').replace("import('./worker/interpreter.mjs')","import('../new/interpreter.mjs')")
+          src=src.replace("assert.equal(calls,3);", """assert.equal(calls,3);
+            await ask('Скільки днів у Львові в жовтні 2026 було менше трьох тривог?', '— 25');
+            await ask('Який відсоток днів із тривогами у Львові у жовтні 2026 мали понад дві години під тривогою?',uk?'38,46%':'38.46%');
+            await ask('Скільки днів у Львові у жовтні 2026 не почалося жодної нової тривоги, але тривала вчорашня?', '— 1');
+          """)
+          (t/'tools/check.cjs').write_text(src)
+          PY
+          sed -i '/assert.equal(meta.lang/i\  assert.ok((await page.locator("#askInlinePrivacy").innerText()).includes(uk?"Запитання можна ставити різними мовами":"You can ask questions in different languages"));' "$RUNNER_TEMP/tools/check.cjs"
+          node "$RUNNER_TEMP/tools/check.cjs" "$RUNNER_TEMP/proof"
+          node "$RUNNER_TEMP/tools/browser.mjs" http://127.0.0.1:8123/ "$RUNNER_TEMP/proof/ask-browser" "$RUNNER_TEMP/proof/ordinal.json"
+      - name: Verify future monthly archive rebuild preserves exact new frontend (simulation only)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,subprocess,os
+          from pathlib import Path
+          pin=Path("monthly/ops/seo_monthly_frontend_pin.json")
+          x=json.loads((Path(os.environ["RUNNER_TEMP"])/"accepted/monthly-pin.json").read_text())
+          assert x["approved_source"]=="988c0305e8e4f9ce4996058a5a43ac568a4abb92"
+          assert x["approved_deploy"]=="6b2148e295f518fca04df7a4"
+          x["approved_deploy"]=os.environ["PREVIOUS_DEPLOY"]
+          x["approved_source"]=os.environ["SOURCE"]
+          changes=[]
+          for p,v in x["blobs"].items():
+              actual=subprocess.check_output(["git","-C","production","hash-object",p],text=True).strip()
+              if v!=actual:changes.append(p)
+              x["blobs"][p]=actual
+          assert len(changes)==6 and len(x["blobs"])==28
+          pin.write_text(json.dumps(x,indent=2)+"\n")
+          PY
+          git clone production simulation-source
+          test "$(git -C simulation-source rev-parse HEAD)" = "$SOURCE"
+          cp simulation-data/kyiv-air-alerts-grafana/data/dashboard_data.json simulation-source/kyiv-air-alerts-grafana/data/dashboard_data.json
+          python3 monthly/ops/seo_monthly_simulate.py simulation-source "$RUNNER_TEMP/proof/monthly"
+          cp monthly/ops/seo_monthly_frontend_pin.json "$RUNNER_TEMP/proof/monthly-pin.json"
+      - name: Validate synchronous real-browser protection test on existing live runtime
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/baseline-proof"
+          python3 docs/ask-multilingual-release/negative.py "$RUNNER_TEMP/baseline-proof"
+          cp "$RUNNER_TEMP/baseline-proof/negative.json" "$RUNNER_TEMP/proof/baseline-negative.json"
+      - name: Confirm existing production lock and exact source before mutation
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$BASELINE"
+          PYTHONPATH=production/kyiv-air-alerts-grafana/scripts python3 - <<'PY'
+          import os,one_shot_locked_netlify_deploy as p
+          assert p.verify_published_locked(os.environ["NETLIFY_AUTH_TOKEN"],os.environ["PREVIOUS_DEPLOY"])
+          print("PREVIOUS_PRODUCTION_LOCK_PASS")
+          PY
+          npx -y netlify-cli@latest deploy --help > "$RUNNER_TEMP/cli-help.txt"
+          grep -q -- '--no-build' "$RUNNER_TEMP/cli-help.txt"
+      - name: Actual protected production-origin browser negative tests
+        run: python3 docs/ask-multilingual-release/negative.py "$RUNNER_TEMP/proof"
+      - name: Advance exact production source, fast-forward only
+        id: advance
+        run: |
+          set -euo pipefail
+          test "$(git -C production rev-parse HEAD)" = "$SOURCE"
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$BASELINE"
+          git -C production merge-base --is-ancestor "$BASELINE" "$SOURCE"
+          git -C production push origin "$SOURCE:refs/heads/site-prod"
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$SOURCE"
+      - name: Publish one immutable bundle then relock and check exact live files
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: python3 docs/ask-multilingual-release/publish.py production monthly "$RUNNER_TEMP/proof"
+      - name: Actual production bilingual and tutorial browser smoke
+        run: python3 docs/ask-multilingual-release/live_smoke.py "$RUNNER_TEMP/proof"
+      - name: Recover previous runtime and source only if previous site is still published
+        if: failure() && steps.advance.outcome == 'success'
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          current=$(PYTHONPATH=production/kyiv-air-alerts-grafana/scripts python3 -c 'import os,one_shot_locked_netlify_deploy as p; print(p.current_id(os.environ["NETLIFY_AUTH_TOKEN"]))')
+          if [ "$current" != "$PREVIOUS_DEPLOY" ]; then
+            echo "New production deploy observed; no automatic rollback."
+            exit 0
+          fi
+          PYTHONPATH=production/kyiv-air-alerts-grafana/scripts python3 -c 'import os,one_shot_locked_netlify_deploy as p; assert p.verify_published_locked(os.environ["NETLIFY_AUTH_TOKEN"],os.environ["PREVIOUS_DEPLOY"])'
+          head=$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)
+          if [ "$head" = "$SOURCE" ]; then
+            git -C production checkout "$BASELINE" -- kyiv-air-alerts-grafana/pages-preview/app.js kyiv-air-alerts-grafana/pages-preview/index.html kyiv-air-alerts-grafana/pages-preview/ask-inline.mjs kyiv-air-alerts-grafana/pages-preview/ask-inline-core.mjs kyiv-air-alerts-grafana/pages-preview/ask-inline-calendar.mjs kyiv-air-alerts-grafana/scripts/build_bilingual_html.py
+            git -C production config user.name "github-actions[bot]"
+            git -C production config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C production commit -m "Restore verified previous Ask frontend after failed release [skip netlify]"
+            git -C production push origin HEAD:refs/heads/site-prod
+          else
+            test "$head" = "$BASELINE" || echo "Source advanced independently; manual reconciliation required; no overwrite."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-hybrid-production-proof
+          path: ${{ runner.temp }}/proof/
+          retention-days: 30
+          if-no-files-found: warn
+
