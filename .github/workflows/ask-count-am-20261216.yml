@@ -1,0 +1,32 @@
+name: Ask production aggregate read only
+on:
+  push:
+    branches: [audit/ask-count-20261216-am]
+    paths: ['.github/workflows/ask-count-am-20261216.yml']
+permissions: {}
+jobs:
+  count:
+    if: github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Aggregate counts only
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,datetime,zoneinfo
+          def get(path,p=None):
+              req=urllib.request.Request('https://api.cloudflare.com/client/v4/accounts/'+os.environ['ACCOUNT']+path,data=json.dumps(p).encode() if p else None,headers={'Authorization':'Bearer '+os.environ['TOKEN'],'Content-Type':'application/json'})
+              j=json.load(urllib.request.urlopen(req,timeout=25))
+              assert j['success']
+              return j['result']
+          db,=[d['uuid'] for d in get('/d1/database?per_page=100') if d['name']=='air-alerts-ask-journal-prod']
+          now=datetime.datetime.now(zoneinfo.ZoneInfo('Europe/Kyiv'))
+          start=int(datetime.datetime.fromisoformat('2026-12-15T21:42:04.766+00:00').timestamp()*1000)
+          sql="""SELECT a.stage,a.clarification_field,j.report_status,count(*) AS n,max(a.created_at) AS latest, sum(case when a.created_at>=? then 1 else 0 end) as today FROM ask_attempts a LEFT JOIN ask_journal j ON a.receipt_hash=j.receipt_hash WHERE a.created_at>=? GROUP BY 1,2,3"""
+          x=get('/d1/database/'+db+'/query',{'sql':sql,'params':[int(now.replace(hour=0,minute=0,second=0,microsecond=0).timestamp()*1000),start]})[0]
+          assert x['success']
+          print('ASK_SUMMARY',now.isoformat(),json.dumps(x['results']))
+          PY
