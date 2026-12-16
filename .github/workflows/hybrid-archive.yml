@@ -1,0 +1,31 @@
+name: hybrid-archive
+on:
+  push:
+    branches: [release/ask-semantic-20261216]
+    paths: ['.github/workflows/hybrid-archive.yml']
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6915a824b162955d06f22601d6cce53525383031
+          fetch-depth: 8
+          sparse-checkout: |
+            scripts
+            docs/coordination-archive
+      - run: |
+          set -eu
+          python scripts/coordination_docs.py archive --dry-run --source-ref "$GITHUB_SHA_DOC"
+          python scripts/coordination_docs.py archive --source-ref "$GITHUB_SHA_DOC"
+          python scripts/coordination_docs.py verify --base-ref be5bd9cbf8b460a2218e81a3836b02b3180de267
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PROJECT_STATE.md CHANGELOG.md docs/coordination-archive
+          git commit -m "Archive previous accepted transitions with exact snapshots"
+          git push origin HEAD:refs/heads/docs/hybrid-live-20261216
+        env:
+          GITHUB_SHA_DOC: 6915a824b162955d06f22601d6cce53525383031
