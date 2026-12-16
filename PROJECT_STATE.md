@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-16. **Ask contextual clarifications LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-RECORDS-SEO-PREVIEW-2026-12-16** (preview only).
+**Date:** 2026-12-16. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest accepted transition: **ASK-HYBRID-LIVE-2026-12-16**.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted transition: **ASK-RECORDS-SEO-PREVIEW-2026-12-16** (preview only
 
 ## Current tracks and open release gates
 
-- **Ask LIVE** on locked Netlify 6b21b429d59c4567d5c88af6. Multilingual questions, UK/EN answers, random examples, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
+- **Ask LIVE** on locked Netlify 6b228df0d752650278727dc5. Multilingual questions, UK/EN answers, random examples, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -31,7 +31,7 @@ Latest accepted transition: **ASK-RECORDS-SEO-PREVIEW-2026-12-16** (preview only
 
 ## Concrete next tasks
 
-- Ask records and SEO preview pending human review. Keep production unchanged until approved. Recheck Bing after release.
+- Recheck Bing after release. Test new wording before widening support.
 
 0. Verify next real C6 run with the new Sevastopol parser: all 23 receipts, writer/readback, Git-only publish and zero Netlify. Do not mark physical proof PASS before evidence.
 1. Verify actual Netlify `c6-backup` scheduled invocation and, once both age gates permit, one owner-actor `c6_run_now` C2→Neon→Git-only publish. Production Netlify must remain locked; GitHub cron remains active but unreliable. Verify next physical 23-city C2→Git cycles after UI-race fix PR #221: writer, 21/21 continuity, reader, Git-only publication and zero Netlify. A change in data/non-UI files blocks stale publication; next scheduled cycle or separately owner-triggered `c6_run_now` collects anew. Keep stabilization OPEN.
@@ -44,7 +44,10 @@ Latest accepted transition: **ASK-RECORDS-SEO-PREVIEW-2026-12-16** (preview only
 
 ## Latest accepted checkpoint — full text
 
-<!-- coordination:history:start -->
+<!-- coordination:history:start -->## ASK-HYBRID-LIVE-2026-12-16
+- Owner GO. site-prod@61ff2931, #49803187630 published, #49804128802 PASS, Netlify 6b228df0d752650278727dc5 READY+locked. Records, guarded day/month calculations and UK/EN SEO. Proof #17003392519 SHA256 3dd254feffcffad932570b37423caee08cee3b4f40f60cab5e238eb5028927ed.
+
+
 ## ASK-RECORDS-SEO-PREVIEW-2026-12-16 — preview only
 - WIP@3af7c541, #49775535683 SUCCESS, proof #16986928021 SHA256 567161c9779ff67dad084410f4f0f39de7e9b3a2f840601d57eaaab5ef78570b. Full calendar day/week/month/year records, tied extrema, bilingual metadata, accessible logo heading and WebSite/Dataset JSON-LD. 284 metric comparisons, UK/EN desktop/mobile using mocked inference, six live byte checks PASS. 1983 files unchanged. Preview Worker only. Production UTF-8 headers and OG titles verified.
 
