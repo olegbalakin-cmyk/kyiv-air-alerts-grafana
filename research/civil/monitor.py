@@ -57,6 +57,8 @@ def scan(item):
             link=it.findtext('link','')
             if not link.startswith('https://news.google.com/') or not re.search(death,title.lower()):
                 continue
+            if mentions(title)!=[key] or not re.search(air+r'|атак|удар|обстріл',title.lower()) or re.search('захисник|військов|фронт|дтп|герой|воїн',title.lower()):
+                continue
             h=hashlib.sha256(title.encode()).hexdigest()
             docs.setdefault(link,[dict(city=key,url=link,official=False,dates=[],count=None,excerpt=title[:180],publisher=it.findtext('source'),sha=h,observed=now.isoformat())])
             hits+=1
@@ -133,8 +135,84 @@ def scan(item):
             time.sleep(.4)
         yield dict(city=key,feed=base,links=len(seen),hits=found,errors=errors,stop=stop)
 
+
+def mentions(txt):
+    return [k for k,pattern in aliases.items() if pattern.search(txt.lower())]
+aliases={}
+for r in cities:
+    k=r['city']
+    name=r['display_name'].lower()
+    stem=name.rstrip('аиояіь')
+    variants=[name,feeds[k][2],stem+'а',stem+'у',stem+'и',stem+'і',stem+'ом',stem+'ою']
+    variants+=dict(kyiv=['києва','києву','києвом'],lviv=['львова','львову'],kharkiv=['харкова','харкову'],sumy=['сум','сумах'],chernivtsi=['чернівців'],cherkasy=['черкас'],kropyvnytskyi=['кропивницького'],khmelnytskyi=['хмельницького']).get(k,[])
+    aliases[k]=re.compile(r'\b(?:'+'|'.join(variants)+r')\b')
+def telegram(channel):
+    session=http_session()
+    before=''
+    hits=posts=0
+    stop='limit'
+    for page in range(5 if mode=='daily' else 65):
+        try:
+            url='https://t.me/s/'+channel+before
+            res=session.get(url,timeout=14,allow_redirects=False)
+            if res.status_code!=200:
+                raise ValueError(str(res.status_code))
+            soup=BeautifulSoup(res.content,'html.parser')
+            ids=[]
+            past=False
+            for el in soup.select('[data-post]'):
+                post=el['data-post']
+                if not re.fullmatch(re.escape(channel)+r'/\d+',post,re.I):
+                    continue
+                ids.append(int(post.split('/')[-1]))
+                node=el.select_one('.tgme_widget_message_text')
+                stamp=el.select_one('time[datetime]')
+                if not node or not stamp:
+                    continue
+                published=datetime.fromisoformat(stamp['datetime']).astimezone(TZ).date()
+                if published<start:
+                    past=True
+                    continue
+                posts+=1
+                txt=' '.join(node.stripped_strings).lower()
+                keys=mentions(txt)
+                m=re.search(death,txt)
+                if not m or not keys or not re.search(air+r'|атак|удар|обстріл',txt):
+                    continue
+                link='https://t.me/'+post
+                raw=str(node).encode()
+                h=hashlib.sha256(raw).hexdigest()
+                if archive and link not in docs:
+                    archive.store(target_id=hashlib.sha256(link.encode()).hexdigest(),url=link,content_type='text/html',raw=raw,decoded=raw,captured_at=now.isoformat())
+                dates=[]
+                for d,month in re.findall(r'\b(\d\d?) ('+'|'.join(MONTH_NAMES)+r')\b',txt):
+                    dt=date(published.year-int(published.month==1 and MONTH_NAMES[month]==12),MONTH_NAMES[month],int(d))
+                    dates.append(dt.isoformat())
+                if not dates and 'сьогодні' in txt:
+                    dates=[published.isoformat()]
+                loc=feeds[keys[0]][2]
+                lines=[s for s in re.split(r'[.!?\n]',txt) if re.search(death,s)]
+                line=lines[0] if len(lines)==1 else ''
+                count=re.findall(r'загинул[ои] (\d{1,3}) (?:цивільн|мирн)',line)
+                ok=len(keys)==1 and len(count)==1 and re.search(r'\b[ув] '+loc+r'\b',line) and re.search(air,line) and re.search(r'сьогодні|\d+ (?:'+'|'.join(MONTH_NAMES)+')',line) and not re.search('област|селі|громад|військов|попередн|артилер|не підтверд|за добу|районі',txt)
+                doc=dict(city=keys[0] if len(keys)==1 else 'multiple',url=link,official=True,dates=sorted(set(dates)),count=int(count[0]) if ok else None,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel)
+                versions=docs.setdefault(link,[])
+                if not versions or versions[-1]['sha']!=h:
+                    versions.append(doc)
+                hits+=1
+            if past or not ids or before=='?before='+str(min(ids)):
+                stop='boundary' if past else 'empty/repeated'
+                break
+            before='?before='+str(min(ids))
+            time.sleep(.6)
+        except Exception as exc:
+            stop=str(exc)[:65]
+            break
+    return dict(city='national',feed=channel,links=posts,hits=hits,stop=stop,errors=int(stop!='boundary'))
+
 with ThreadPoolExecutor(5) as pool:
     coverage=sum(pool.map(lambda x:list(scan(x)),feeds.items()),[])
+    coverage.extend(pool.map(telegram,['UA_National_Police','dsns_telegram','pgo_gov_ua']))
 for row in coverage:
     print(row)
 if archive:
