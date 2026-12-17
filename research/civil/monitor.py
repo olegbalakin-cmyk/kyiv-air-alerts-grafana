@@ -57,7 +57,7 @@ def scan(item):
             link=it.findtext('link','')
             if not link.startswith('https://news.google.com/') or not re.search(death,title.lower()):
                 continue
-            if mentions(title)!=[key] or not re.search(air+r'|атак|удар|обстріл',title.lower()) or re.search('захисник|військов|фронт|дтп|герой|воїн',title.lower()):
+            if re.search(r'\b(біля|поблизу|під|неподалік) ',title.lower()) or mentions(title)!=[key] or not re.search(air+r'|атак|удар|обстріл',title.lower()) or re.search('захисник|військов|фронт|дтп|герой|воїн',title.lower()):
                 continue
             h=hashlib.sha256(title.encode()).hexdigest()
             docs.setdefault(link,[dict(city=key,url=link,official=False,dates=[],count=None,excerpt=title[:180],publisher=it.findtext('source'),sha=h,observed=now.isoformat())])
@@ -108,7 +108,7 @@ def scan(item):
                         continue
                     digest=hashlib.sha256(body).hexdigest()
                     if archive:
-                        archive.store(target_id=digest,url=link,content_type='text/html',raw=body,decoded=body,captured_at=now.isoformat())
+                        archive.verify(archive.store(target_id=digest,url=link,content_type='text/html',raw=body,decoded=body,captured_at=now.isoformat()))
                     dates=set()
                     for d,month,y in re.findall(r'\b(\d\d?) ('+'|'.join(MONTH_NAMES)+r')(?: (20\d\d))?\b',txt):
                         year=int(y or today.year)
@@ -151,7 +151,7 @@ def telegram(channel):
     before=''
     hits=posts=0
     stop='limit'
-    for page in range(5 if mode=='daily' else 65):
+    for page in range(12 if mode=='daily' else 65):
         try:
             url='https://t.me/s/'+channel+before
             res=session.get(url,timeout=14,allow_redirects=False)
@@ -183,19 +183,30 @@ def telegram(channel):
                 raw=str(node).encode()
                 h=hashlib.sha256(raw).hexdigest()
                 if archive and link not in docs:
-                    archive.store(target_id=hashlib.sha256(link.encode()).hexdigest(),url=link,content_type='text/html',raw=raw,decoded=raw,captured_at=now.isoformat())
+                    archive.verify(archive.store(target_id=hashlib.sha256(link.encode()).hexdigest(),url=link,content_type='text/html',raw=raw,decoded=raw,captured_at=now.isoformat()))
                 dates=[]
                 for d,month in re.findall(r'\b(\d\d?) ('+'|'.join(MONTH_NAMES)+r')\b',txt):
                     dt=date(published.year-int(published.month==1 and MONTH_NAMES[month]==12),MONTH_NAMES[month],int(d))
                     dates.append(dt.isoformat())
-                if not dates and 'сьогодні' in txt:
+                if not dates and 'сьогодні' in txt and 'вчора' not in txt:
                     dates=[published.isoformat()]
+                if not dates and re.search(r'\bвчора\b|минулої доби',txt):
+                    dates=[(published-timedelta(days=1)).isoformat()]
+                if re.search(r'загиблих.{0,25}немає',txt) and len(re.findall(death,txt))==1:
+                    continue
+                words='нуль одна двоє троє четверо п’ятеро шестеро семеро восьмеро дев’ятеро десятеро'.split()
+                numbers={w:i for i,w in enumerate(words)}
+                numbers.update({'один':1,'дві':2,'три':3,'чотири':4})
+                normalized=txt.replace("'",'’')
+                for w,n in numbers.items():
+                    normalized=re.sub(r'\b'+w+r'\b',str(n),normalized)
+                reported=re.findall(r'загинул[аои]?\s+(\d{1,3})\s+(?:люд|ос[іо]б|мирн|цивільн)',normalized)
                 loc=feeds[keys[0]][2]
-                lines=[s for s in re.split(r'[.!?\n]',txt) if re.search(death,s)]
+                lines=[s for s in re.split(r'[.!?\n]',normalized) if re.search(death,s)]
                 line=lines[0] if len(lines)==1 else ''
                 count=re.findall(r'загинул[ои] (\d{1,3}) (?:цивільн|мирн)',line)
                 ok=len(keys)==1 and len(count)==1 and re.search(r'\b[ув] '+loc+r'\b',line) and re.search(air,line) and re.search(r'сьогодні|\d+ (?:'+'|'.join(MONTH_NAMES)+')',line) and not re.search('област|селі|громад|військов|попередн|артилер|не підтверд|за добу|районі',txt)
-                doc=dict(city=keys[0] if len(keys)==1 else 'multiple',url=link,official=True,dates=sorted(set(dates)),count=int(count[0]) if ok else None,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel)
+                doc=dict(city=keys[0] if len(keys)==1 else 'multiple',url=link,official=True,dates=sorted(set(dates)),count=int(count[0]) if ok else None,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel,reported_total=int(reported[0]) if len(reported)==1 and len(keys)==1 else None,air_signal=bool(re.search(air,txt)))
                 versions=docs.setdefault(link,[])
                 if not versions or versions[-1]['sha']!=h:
                     versions.append(doc)
@@ -217,6 +228,7 @@ for row in coverage:
     print(row)
 if archive:
     archive.write_index()
+    print('encrypted replay',len(archive.index))
 state.write_text(json.dumps(docs,ensure_ascii=False))
 out=Path('report')
 out.mkdir(exist_ok=True)
@@ -227,4 +239,15 @@ from reconcile import preview
 review=preview(docs,today.isoformat(),out)
 (out/'review.json').write_text(json.dumps(review))
 print('review',len(review),'cities with candidate',len({v[-1]['city'] for v in docs.values()}))
+summary={}
+for k in feeds:
+    local=[r for r in coverage if r['city']==k]
+    active=[v[-1] for v in docs.values() if v[-1]['city']==k and v[-1]['observed'][:10]>=start.isoformat()]
+    summary[k]=dict(period_start=start.isoformat(),through=today.isoformat(),mode=mode,
+        total_deaths=None,complete=False,local_feeds_with_links=sum(bool(r['links']) for r in local),
+        official_documents=sum(bool(d['official']) for d in active),
+        review=sum(d['url'] in review for d in active),
+        gaps=[r['feed'] for r in local if r['errors'] or r['stop']!='date boundary'])
+(out/'audit.json').write_text(json.dumps(summary,indent=2))
+assert len(summary)==23
 assert any(r['hits'] for r in coverage)

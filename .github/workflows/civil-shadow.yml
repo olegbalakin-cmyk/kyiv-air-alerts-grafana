@@ -25,17 +25,22 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: state.json
-          key: civil-v2-${{ github.run_id }}
-          restore-keys: civil-v2-
+          key: civil-v3-${{ github.run_id }}
+          restore-keys: civil-v3-
       - run: python research/civil/test_reconcile.py
-      - run: python research/civil/monitor.py
+      - run: |
+          if [ -z "$ARCHIVE" ]; then
+            export ARCHIVE="$(openssl rand -base64 32)"
+            echo "Ephemeral test key. Replay verified within job only."
+          fi
+          python research/civil/monitor.py
         env:
           MODE: ${{ inputs.mode }}
           ARCHIVE: ${{ github.event_name != 'pull_request' && secrets.CASUALTY_MONTHLY_ARCHIVE_KEY_B64 || '' }}
       - uses: actions/cache/save@v4
         with:
           path: state.json
-          key: civil-v2-${{ github.run_id }}
+          key: civil-v3-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
