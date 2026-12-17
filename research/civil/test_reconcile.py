@@ -29,3 +29,5 @@ report=('В Оболонському районі загинули семеро 
 assert parse(report)==(['2026-12-31'],7)
 for bad in [report.replace('семеро','троє',1),report.replace('Оболонському','Броварському'),report+' Загинула дитина.']:
     assert parse(bad)[1] is None
+assert check([doc(4)],[doc(5,regional=True)])['kyiv',day]['count']==4
+assert not check([doc(5,regional=True)])

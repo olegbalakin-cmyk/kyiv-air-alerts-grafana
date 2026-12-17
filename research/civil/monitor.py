@@ -123,7 +123,7 @@ def scan(item):
                     if archive:
                         archive.verify(archive.store(target_id=digest,url=link,content_type='text/html',raw=body,decoded=body,captured_at=now.isoformat()))
                     dates,n=parse(txt,key,pubday)
-                    doc=dict(city=key,url=link,official=official,dates=dates,count=n,published=str(pubday),publisher=urlparse(link).hostname,origin='npu' if official else None,excerpt=txt[max(0,m.start()-85):m.end()+100],sha=digest,observed=now.isoformat())
+                    doc=dict(regional=regional(txt),city=key,url=link,official=official,dates=dates,count=n,published=str(pubday),publisher=urlparse(link).hostname,origin='npu' if official else None,excerpt=txt[max(0,m.start()-85):m.end()+100],sha=digest,observed=now.isoformat())
                     docs.setdefault(link,[])
                     if docs[link] and docs[link][-1]['sha']==digest:
                         docs[link][-1]=doc
@@ -152,7 +152,18 @@ for r in cities:
     variants=[name,feeds[k][2],stem+'а',stem+'у',stem+'и',stem+'і',stem+'ом',stem+'ою']
     variants+=dict(kyiv=['києва','києву','києвом'],lviv=['львова','львову'],kharkiv=['харкова','харкову'],sumy=['сум','сумах'],chernivtsi=['чернівців'],cherkasy=['черкас'],kropyvnytskyi=['кропивницького'],khmelnytskyi=['хмельницького']).get(k,[])
     aliases[k]=re.compile(r'\b(?:'+'|'.join(variants)+r')\b')
+def regional(txt):
+    return bool(re.search(r'\bна запоріжжі\b|\bна [а-яіїєґ]+щині\b|по області|в області|по території області',txt[:220]))
+
 def parse(txt,key,published):
+    # A regional capital named in a headline can anchor "обласний центр".
+    name=next(r['display_name'].lower() for r in cities if r['city']==key)
+    if (key not in ('kyiv','sevastopol') and not regional(txt)
+            and re.match(r'^[^а-яіїєґ]{0,12}'+re.escape(name)+r'\s*[:–—]',txt)
+            and 'по обласному центру' in txt[:300]):
+        txt=txt.replace('по обласному центру','у '+feeds[key][2],1)
+    if regional(txt):
+        return extract(txt,published,MONTH_NAMES,[feeds[key][2],genitive[key]],air)[0],None
     dates,n=extract(txt,published,MONTH_NAMES,[feeds[key][2],genitive[key]],air)
     return dates,n if mentions(txt)==[key] else None
 genitive=dict(zip(feeds,"києва вінниці луцька дніпра житомира ужгорода запоріжжя івано-франківська кропивницького львова миколаєва одеси полтави рівного сум тернополя харкова херсона хмельницького черкас чернівців чернігова севастополя".split(),strict=True))
@@ -194,12 +205,14 @@ def telegram(channel):
                 link='https://t.me/'+post
                 raw=str(node).encode()
                 h=hashlib.sha256(raw).hexdigest()
-                if archive and link not in docs:
+                if archive and (link not in docs or docs[link][-1]['sha']!=h):
                     archive.verify(archive.store(target_id=hashlib.sha256(link.encode()).hexdigest(),url=link,content_type='text/html',raw=raw,decoded=raw,captured_at=now.isoformat()))
                 dates,n=parse(txt,keys[0],published)
                 if post.lower()=='ua_national_police/84665':
                     print('target result',dates,n)
-                doc=dict(city=keys[0] if len(keys)==1 else 'multiple',url=link,official=not el.select_one('.tgme_widget_message_forwarded_from'),dates=dates,count=n,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel,origin={'UA_National_Police':'npu','pgo_gov_ua':'pgo','dsns_telegram':'dsns'}[channel] if not el.select_one('.tgme_widget_message_forwarded_from') else None,reported_total=n,air_signal=bool(re.search(air,txt)))
+                doc=dict(regional=regional(txt),city=keys[0] if len(keys)==1 else 'multiple',url=link,official=not el.select_one('.tgme_widget_message_forwarded_from'),dates=dates,count=n,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel,origin={'UA_National_Police':'npu','pgo_gov_ua':'pgo','dsns_telegram':'dsns'}[channel] if not el.select_one('.tgme_widget_message_forwarded_from') else None,reported_total=n,air_signal=bool(re.search(air,txt)))
+                if n or dates:
+                    print('decision',post,doc['city'],dates,n,doc['regional'],txt[:205] if n else '')
                 versions=docs.setdefault(link,[])
                 if versions and versions[-1]['sha']==h:
                     versions[-1]=doc

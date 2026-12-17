@@ -6,6 +6,9 @@ def reconcile(docs,today):
     review={}
     for url,versions in docs.items():
         d=versions[-1]
+        if d.get('regional'):
+            review[url]='regional bulletin'
+            continue
         if len(d['dates'])!=1 or d['dates'][0]>today:
             review[url]='date'
             continue
