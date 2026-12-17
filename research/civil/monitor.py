@@ -7,9 +7,10 @@ sys.path.insert(0,'kyiv-air-alerts-grafana/scripts')
 from update_casualties import http_session, BeautifulSoup, normalize_url, TZ, MONTH_NAMES
 from private_body_archive import PrivateBodyArchive
 
+from context import extract
 now=datetime.now(TZ)
 today=now.date()
-mode=os.getenv('MODE') or ('monthly' if today.day==1 else 'weekly' if today.weekday()==0 else 'daily')
+mode=os.getenv('MODE') or ('weekly' if os.getenv('GITHUB_EVENT_NAME')=='pull_request' else None) or ('monthly' if today.day==1 else 'weekly' if today.weekday()==0 else 'daily')
 start=today-timedelta(days=29 if mode=='weekly' else 1)
 if mode=='monthly':
     start=(today.replace(day=1)-timedelta(days=1)).replace(day=1)
@@ -29,7 +30,7 @@ for r,p,loc in zip(cities,police,patterns,strict=True):
 archive=PrivateBodyArchive(Path(os.environ['RUNNER_TEMP'])/'encrypted',os.environ['ARCHIVE'],checkout_root=Path.cwd()) if os.getenv('ARCHIVE') else None
 state=Path('state.json')
 docs=json.loads(state.read_text()) if state.exists() else {}
-death=r'заги[бн]|помер|жертв|смерт'
+death=r'заги[бн]|помер|жертв|смерт|вбито|забра[вл]а? життя'
 air=r'ракет|дрон|бпла|шахед|авіа|каб\b|безпілот'
 def scan(item):
     key,(host,section,loc)=item
@@ -109,19 +110,11 @@ def scan(item):
                     digest=hashlib.sha256(body).hexdigest()
                     if archive:
                         archive.verify(archive.store(target_id=digest,url=link,content_type='text/html',raw=body,decoded=body,captured_at=now.isoformat()))
-                    dates=set()
-                    for d,month,y in re.findall(r'\b(\d\d?) ('+'|'.join(MONTH_NAMES)+r')(?: (20\d\d))?\b',txt):
-                        year=int(y or today.year)
-                        dt=date(year,MONTH_NAMES[month],int(d))
-                        if not y and dt>today and today.month==1 and dt.month==12:
-                            dt=dt.replace(year=year-1)
-                        dates.add(dt.isoformat())
-                    lines=[s for s in re.split(r'[.!?]',txt) if re.search(death,s)]
-                    counts=re.findall(r'\bзагинул[ои] (\d{1,3}) (?:цивільн|мирн)',lines[0]) if len(lines)==1 else []
-                    ok=bool(counts and len(counts)==1 and len(dates)==1 and re.search(r'\b[ув] '+loc+r'\b',lines[0]) and re.search(air,lines[0]) and not re.search(r'област|громад|селі|селищ|артилер|міномет|військов|схоже|попередн|не підтверд|за добу',txt))
-                    doc=dict(city=key,url=link,official=official,dates=sorted(dates),count=int(counts[0]) if ok else None,excerpt=txt[max(0,m.start()-85):m.end()+100],sha=digest,observed=now.isoformat())
+                    pubday=datetime.fromisoformat(pub.get('content') or pub.get('datetime')).astimezone(TZ).date() if pub and stamp else None
+                    dates,n=parse(txt,key,pubday)
+                    doc=dict(city=key,url=link,official=official,dates=dates,count=n,published=str(pubday),publisher=urlparse(link).hostname,origin='npu' if official else None,excerpt=txt[max(0,m.start()-85):m.end()+100],sha=digest,observed=now.isoformat())
                     docs.setdefault(link,[])
-                    if not docs[link] or docs[link][-1]['sha']!=digest:
+                    if not docs[link] or docs[link][-1]['sha']!=digest or docs[link][-1]['observed']!=now.isoformat():
                         docs[link].append(doc)
                     found+=1
                 except Exception:
@@ -146,6 +139,10 @@ for r in cities:
     variants=[name,feeds[k][2],stem+'а',stem+'у',stem+'и',stem+'і',stem+'ом',stem+'ою']
     variants+=dict(kyiv=['києва','києву','києвом'],lviv=['львова','львову'],kharkiv=['харкова','харкову'],sumy=['сум','сумах'],chernivtsi=['чернівців'],cherkasy=['черкас'],kropyvnytskyi=['кропивницького'],khmelnytskyi=['хмельницького']).get(k,[])
     aliases[k]=re.compile(r'\b(?:'+'|'.join(variants)+r')\b')
+def parse(txt,key,published):
+    dates,n=extract(txt,published,MONTH_NAMES,[feeds[key][2],genitive[key]],air)
+    return dates,n if mentions(txt)==[key] else None
+genitive=dict(zip(feeds,"києва вінниці луцька дніпра житомира ужгорода запоріжжя івано-франківська кропивницького львова миколаєва одеси полтави рівного сум тернополя харкова херсона хмельницького черкас чернівців чернігова севастополя".split(),strict=True))
 def telegram(channel):
     session=http_session()
     before=''
@@ -175,6 +172,8 @@ def telegram(channel):
                     continue
                 posts+=1
                 txt=' '.join(node.stripped_strings).lower()
+                if post.lower()=='ua_national_police/84665':
+                    print('84665',published,mentions(txt),txt[:1100])
                 keys=mentions(txt)
                 m=re.search(death,txt)
                 if not m or not keys or not re.search(air+r'|атак|удар|обстріл',txt):
@@ -184,31 +183,10 @@ def telegram(channel):
                 h=hashlib.sha256(raw).hexdigest()
                 if archive and link not in docs:
                     archive.verify(archive.store(target_id=hashlib.sha256(link.encode()).hexdigest(),url=link,content_type='text/html',raw=raw,decoded=raw,captured_at=now.isoformat()))
-                dates=[]
-                for d,month in re.findall(r'\b(\d\d?) ('+'|'.join(MONTH_NAMES)+r')\b',txt):
-                    dt=date(published.year-int(published.month==1 and MONTH_NAMES[month]==12),MONTH_NAMES[month],int(d))
-                    dates.append(dt.isoformat())
-                if not dates and 'сьогодні' in txt and 'вчора' not in txt:
-                    dates=[published.isoformat()]
-                if not dates and re.search(r'\bвчора\b|минулої доби',txt):
-                    dates=[(published-timedelta(days=1)).isoformat()]
-                if re.search(r'загиблих.{0,25}немає',txt) and len(re.findall(death,txt))==1:
-                    continue
-                words='нуль одна двоє троє четверо п’ятеро шестеро семеро восьмеро дев’ятеро десятеро'.split()
-                numbers={w:i for i,w in enumerate(words)}
-                numbers.update({'один':1,'дві':2,'три':3,'чотири':4})
-                normalized=txt.replace("'",'’')
-                for w,n in numbers.items():
-                    normalized=re.sub(r'\b'+w+r'\b',str(n),normalized)
-                reported=re.findall(r'загинул[аои]?\s+(\d{1,3})\s+(?:люд|ос[іо]б|мирн|цивільн)',normalized)
-                loc=feeds[keys[0]][2]
-                lines=[s for s in re.split(r'[.!?\n]',normalized) if re.search(death,s)]
-                line=lines[0] if len(lines)==1 else ''
-                count=re.findall(r'загинул[ои] (\d{1,3}) (?:цивільн|мирн)',line)
-                ok=len(keys)==1 and len(count)==1 and re.search(r'\b[ув] '+loc+r'\b',line) and re.search(air,line) and re.search(r'сьогодні|\d+ (?:'+'|'.join(MONTH_NAMES)+')',line) and not re.search('област|селі|громад|військов|попередн|артилер|не підтверд|за добу|районі',txt)
-                doc=dict(city=keys[0] if len(keys)==1 else 'multiple',url=link,official=True,dates=sorted(set(dates)),count=int(count[0]) if ok else None,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel,reported_total=int(reported[0]) if len(reported)==1 and len(keys)==1 else None,air_signal=bool(re.search(air,txt)))
+                dates,n=parse(txt,keys[0],published)
+                doc=dict(city=keys[0] if len(keys)==1 else 'multiple',url=link,official=not el.select_one('.tgme_widget_message_forwarded_from'),dates=dates,count=n,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel,reported_total=n,air_signal=bool(re.search(air,txt)))
                 versions=docs.setdefault(link,[])
-                if not versions or versions[-1]['sha']!=h:
+                if not versions or versions[-1]['sha']!=h or versions[-1]['observed']!=now.isoformat():
                     versions.append(doc)
                 hits+=1
             if past or not ids or before=='?before='+str(min(ids)):
@@ -236,7 +214,7 @@ out.mkdir(exist_ok=True)
 (out/'sources.json').write_bytes(state.read_bytes())
 print('documents',len(docs))
 from reconcile import preview
-review=preview(docs,today.isoformat(),out)
+review=preview({u:v for u,v in docs.items() if v[-1]['observed']==now.isoformat() and all(day>=start.isoformat() for day in v[-1]['dates'])},today.isoformat(),out)
 (out/'review.json').write_text(json.dumps(review))
 print('review',len(review),'cities with candidate',len({v[-1]['city'] for v in docs.values()}))
 summary={}

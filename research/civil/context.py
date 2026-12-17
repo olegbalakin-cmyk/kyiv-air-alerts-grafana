@@ -1,0 +1,45 @@
+import re
+from datetime import timedelta, date
+
+numbers={}
+for n, forms in enumerate(["нуль","один одна одну одне","два дві двоє","три троє","чотири четверо","п'ять п'ятеро","шість шестеро","сім семеро","вісім восьмеро","дев'ять дев'ятеро","десять десятеро","одинадцять","дванадцять"]):
+    numbers.update(dict.fromkeys(forms.split(),n))
+verb=r"(?:загину(?:в|ла|ли|ло)|помер(?:ла|ли|ло)?|було вбито|вбито|забрала життя|забрав життя)"
+victim=r"(?:(?:цивільн|мирн)\w*|люд(?:ина|ини|ей|ину)|ос(?:оба|оби|іб)|мешкан\w*|жител\w*|жінк[ауи]|чоловік(?:а|ів)?)"
+person=rf"(?:\d{{1,3}}\s+{victim}|(?:\d+-річн\w+ )?(?:жінка|чоловік|людина|дитина))"
+claim=re.compile(rf"\b(?:{verb} ({person})|({person}) {verb}|(\d{{1,3}}) загиблих)\b")
+unsafe=r"област|громад|селі|село|селищ|передміст|поблизу|околиці|артилер|міномет|рсзв|військов|воїн|захисник|окупант|попередн|ймовір|можливо|не підтверд|за добу|минулої доби|без загиб|не загину|не помер|спрост|ще од|зокрема|інша атака|раніше|напередодні ввечері та"
+def extract(text, published, months, locations, air):
+    t=' '.join(text.lower().replace('’',"'").replace('ʼ',"'").split())
+    dates=set()
+    for d,m,y in re.findall(r'\b(\d\d?) ('+'|'.join(months)+r')(?: (20\d\d))?\b',t):
+        if not published and not y:
+            return [],None
+        try:
+            dates.add(date(int(y or published.year-int(published.month==1 and months[m]==12)),months[m],int(d)))
+        except ValueError:
+            return [],None
+    for word in re.findall(r'\b(?:сьогодні|вчора|учора|позавчора|позавчорашній|напередодні|цієї ночі)\b',t):
+        if not published or word.startswith(('наперед','позавчораш')):
+            return [],None
+        dates.add(published-timedelta(days=0 if word in ('сьогодні','цієї ночі') else 2 if word=='позавчора' else 1))
+    days=sorted(x.isoformat() for x in dates)
+    if len(days)!=1 or not published or max(dates)>published or re.search(unsafe,t):
+        return days,None
+    if re.search('район',t) and (len(re.findall('район',t))!=1 or not re.search(r'районі (?:міста )?(?:'+'|'.join(re.escape(x) for x in locations[1:])+r')\b',t)):
+        return days,None
+    t=re.sub(r"\b[а-яіїєґ']+\b",lambda m:str(numbers.get(m[0],m[0])),t)
+    parts=re.split(r'[.!?]+',t)
+    idx=[i for i,s in enumerate(parts) if re.search(verb+'|загиблих',s)]
+    if len(idx)!=1 or len(re.findall(verb+'|загиблих',t))!=1:
+        return days,None
+    i=idx[0]
+    window=' '.join(parts[max(0,i-2):i+1])
+    place=r'\b(?:[ув] (?:місті )?'+re.escape(locations[0])+r'|районі (?:міста )?(?:'+'|'.join(map(re.escape,locations[1:]))+r'))\b'
+    if not re.search(place,window) or not re.search(air,window) or not re.search(r'сьогодні|вчора|учора|цієї ночі|\d+ (?:'+'|'.join(months)+')',window):
+        return days,None
+    match=claim.search(parts[i])
+    if not match or re.search(r'\b(?:ще|щонайменше|понад|близько|до) \d|\d[-–]\d|\d+ загиблих (?:немає|нема)',window):
+        return days,None
+    value=next(v for v in match.groups() if v)
+    return days,int(value.split()[0]) if value.split()[0].isdigit() else 1
