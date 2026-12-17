@@ -1,0 +1,44 @@
+name: Civil monitor shadow
+on:
+  push:
+    branches: [research/civil-monitor-20261217]
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [daily, weekly, monthly]
+        default: daily
+  # schedule:
+  #   - cron: '41 5 * * *'
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install requests beautifulsoup4 cryptography==46.0.4
+      - uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: civil-v1-${{ github.run_id }}
+          restore-keys: civil-v1-
+      - run: python research/civil/monitor.py
+        env:
+          MODE: ${{ inputs.mode }}
+          ARCHIVE: ${{ secrets.CASUALTY_MONTHLY_ARCHIVE_KEY_B64 }}
+      - uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: civil-v1-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shadow
+          path: |
+            report/
+            ${{ runner.temp }}/encrypted/
+          retention-days: 30
