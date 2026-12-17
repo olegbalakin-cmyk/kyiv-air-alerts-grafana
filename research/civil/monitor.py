@@ -45,6 +45,7 @@ def scan(item):
             return BeautifulSoup(body,'html.parser'),body
     for official,base in enumerate([section,host+'/timeline?&type=posts']):
         seen=set()
+        past=False
         found=errors=0
         stop='limit'
         for page in range(1,4 if mode=='daily' else 76):
@@ -72,6 +73,11 @@ def scan(item):
                     txt=' '.join(txt.split()).lower()
                     if not txt:
                         raise ValueError('empty')
+                    pub=article.select_one('meta[property="article:published_time"],time[datetime]')
+                    stamp=(pub.get('content') or pub.get('datetime') or '')[:10] if pub else ''
+                    if re.fullmatch(r'20\d\d-\d\d-\d\d',stamp) and stamp<start.isoformat():
+                        past=True
+                        continue
                     m=re.search(death,txt)
                     if not m or not re.search(air+'|обстріл|удар|атак',txt):
                         continue
@@ -95,6 +101,9 @@ def scan(item):
                     found+=1
                 except Exception:
                     errors+=1
+            if past:
+                stop='date boundary'
+                break
             if len(seen)==before:
                 stop='empty/repeated'
                 break

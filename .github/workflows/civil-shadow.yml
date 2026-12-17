@@ -1,7 +1,7 @@
 name: Civil monitor shadow
 on:
-  push:
-    branches: [research/civil-monitor-20261217]
+  pull_request:
+    paths: ['research/civil/**', '.github/workflows/civil-shadow.yml']
   workflow_dispatch:
     inputs:
       mode:
@@ -14,6 +14,7 @@ permissions:
   contents: read
 jobs:
   collect:
+    if: github.event_name != 'pull_request' || github.head_ref == 'research/civil-monitor-20261217'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -29,7 +30,7 @@ jobs:
       - run: python research/civil/monitor.py
         env:
           MODE: ${{ inputs.mode }}
-          ARCHIVE: ${{ secrets.CASUALTY_MONTHLY_ARCHIVE_KEY_B64 }}
+          ARCHIVE: ${{ github.event_name != 'pull_request' && secrets.CASUALTY_MONTHLY_ARCHIVE_KEY_B64 || '' }}
       - uses: actions/cache/save@v4
         with:
           path: state.json
