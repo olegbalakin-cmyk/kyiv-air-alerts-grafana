@@ -14,11 +14,15 @@ def reconcile(docs,today):
     for key,rows in groups.items():
         counts={d['count'] for d in rows}
         # Different publishers alone do not prove independent sourcing.
-        origins={d.get('origin') for d in rows if d.get('origin')}
-        media={d.get('publisher') for d in rows if d.get('origin') and d.get('publisher')}
+        independent=any(
+            a.get('origin') and b.get('origin') and a['origin']!=b['origin']
+            and a.get('publisher') and b.get('publisher') and a['publisher']!=b['publisher']
+            and not (a.get('sha') and a['sha']==b.get('sha'))
+            and not (a.get('excerpt') and a['excerpt']==b.get('excerpt'))
+            for a in rows for b in rows)
         if len(counts)!=1 or None in counts or 0 in counts:
             reason='ambiguous or conflicting totals'
-        elif not any(d['official'] for d in rows) and min(len(origins),len(media))<2:
+        elif not any(d['official'] for d in rows) and not independent:
             reason='independence unverified'
         else:
             confirmed[key]=max(rows,key=lambda d:(d['official'],d['observed']))
@@ -32,5 +36,5 @@ def preview(docs,today,out):
         w=csv.writer(f)
         w.writerow('record_id,city_key,observed_at,attack_date,deaths_delta,status,source_name,source_url,note,candidate_ids'.split(','))
         for (city,day),d in sorted(accepted.items()):
-            w.writerow([f'civil:{city}:{day}',city,d['observed'],day,d['count'],'confirmed','NPU' if d['official'] else 'media',d['url'],'shadow replacement snapshot only',d['sha']])
+            w.writerow([f'civil:{city}:{day}',city,d['observed'],day,d['count'],'confirmed',d.get('publisher') or 'unknown',d['url'],'shadow replacement snapshot only',d['sha']])
     return review

@@ -13,3 +13,13 @@ assert check([doc(),doc(3)])['kyiv',day]['count']==3
 assert not check([dict(doc(),dates=[])])
 assert not check([dict(doc(),dates=['2027-01-01'])])
 print('8 reconciliation checks passed')
+from context import extract
+from datetime import date
+def parse(t):
+    return extract(t,date(2027,1,1),{'грудня':12},['києві','києва'],'дрон|ракет')
+assert parse('Вчора у Києві вдарив дрон. Загинули двоє людей.')==(['2026-12-31'],2)
+assert parse('Позавчора у Дарницькому районі Києва влучила ракета. Три людини загинули.')==(['2026-12-30'],3)
+assert parse('Сьогодні у Києві влучила ракета. У лікарні помер 45-річний чоловік.')[1]==1
+for t in ['У Броварському районі області','У Броварському районі','Вчора','Загинула одна людина.','ДТП','Військовий','Попередньо']:
+    assert parse('Сьогодні у Києві влучила ракета. '+t+' загинули двоє людей.')[1] is None,t
+assert not check([doc(2,False,publisher='a',origin='a',sha='x')],[doc(2,False,publisher='b',origin='b',sha='x')])

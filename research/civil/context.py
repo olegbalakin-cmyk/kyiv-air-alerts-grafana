@@ -4,9 +4,9 @@ from datetime import timedelta, date
 numbers={}
 for n, forms in enumerate(["нуль","один одна одну одне","два дві двоє","три троє","чотири четверо","п'ять п'ятеро","шість шестеро","сім семеро","вісім восьмеро","дев'ять дев'ятеро","десять десятеро","одинадцять","дванадцять"]):
     numbers.update(dict.fromkeys(forms.split(),n))
-verb=r"(?:загину(?:в|ла|ли|ло)|помер(?:ла|ли|ло)?|було вбито|вбито|забрала життя|забрав життя)"
+verb=r"(?:загину(?:в|ла|ли|ло)|помер(?:ла|ли|ло)?|було вбито|вбито|забра(?:ла|в)(?: вже)?)"
 victim=r"(?:(?:цивільн|мирн)\w*|люд(?:ина|ини|ей|ину)|ос(?:оба|оби|іб)|мешкан\w*|жител\w*|жінк[ауи]|чоловік(?:а|ів)?)"
-person=rf"(?:\d{{1,3}}\s+{victim}|(?:\d+-річн\w+ )?(?:жінка|чоловік|людина|дитина))"
+person=rf"(?:\d{{1,3}}\s+{victim}|(?:\d+-річн\w+ )?(?:жінка|чоловік|людина|дитина|дівчина|хлопчик|охоронець|лікар))"
 claim=re.compile(rf"\b(?:{verb} ({person})|({person}) {verb}|(\d{{1,3}}) загиблих)\b")
 unsafe=r"област|громад|селі|село|селищ|передміст|поблизу|околиці|артилер|міномет|рсзв|військов|воїн|захисник|окупант|попередн|ймовір|можливо|не підтверд|за добу|минулої доби|без загиб|не загину|не помер|спрост|ще од|зокрема|інша атака|раніше|напередодні ввечері та"
 def extract(text, published, months, locations, air):
@@ -38,8 +38,16 @@ def extract(text, published, months, locations, air):
     place=r'\b(?:[ув] (?:місті )?'+re.escape(locations[0])+r'|районі (?:міста )?(?:'+'|'.join(map(re.escape,locations[1:]))+r'))\b'
     if not re.search(place,window) or not re.search(air,window) or not re.search(r'сьогодні|вчора|учора|цієї ночі|\d+ (?:'+'|'.join(months)+')',window):
         return days,None
-    match=claim.search(parts[i])
-    if not match or re.search(r'\b(?:ще|щонайменше|понад|близько|до) \d|\d[-–]\d|\d+ загиблих (?:немає|нема)',window):
+    if re.search(r'дтп|пожежа через|іншого удару|під час інш|від хвороби|підрив|міна\b|внаслідок аварії|збили всі|населених пункт|на фронті|під час навчань|за словами очевидців',t):
         return days,None
+    return days,count_claim(window)
+
+def count_claim(window):
+    window=re.sub(r"\b[а-яіїєґ']+\b",lambda m:str(numbers.get(m[0],m[0])),window.replace('’',"'").replace('ʼ',"'"))
+    if len(re.findall(verb+'|загиблих',window))!=1:
+        return None
+    match=claim.search(window)
+    if not match or re.search(r'\bне |\d+ (?:чи|або) \d+|\d+ \d+|(?:жінка|дитина|чоловік) (?:та|і|й) |(?:дві|двоє|троє|\d+) (?:особи|людини|людей) (?:та|і|й) |\d+ загиблих немає',window) or re.search(r'\b(?:ще|щонайменше|понад|близько|до) \d|\d[-–]\d|\d+ загиблих (?:немає|нема)',window):
+        return None
     value=next(v for v in match.groups() if v)
-    return days,int(value.split()[0]) if value.split()[0].isdigit() else 1
+    return int(value.split()[0]) if value.split()[0].isdigit() else 1

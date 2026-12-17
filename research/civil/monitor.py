@@ -73,7 +73,11 @@ def scan(item):
         past=False
         found=errors=0
         stop='limit'
+        deadline=time.monotonic()+26 if os.getenv('GITHUB_EVENT_NAME')=='pull_request' else float('inf')
         for page in range(1,4 if mode=='daily' else 76):
+            if time.monotonic()>deadline:
+                stop='time budget'
+                break
             url=base if page==1 else (host+'/timeline?type=posts&page=' if official else base+'?page=')+str(page)
             try:
                 soup,_=get(url)
@@ -82,6 +86,9 @@ def scan(item):
                 break
             before=len(seen)
             for a in soup.select('a[href]'):
+                if time.monotonic()>deadline:
+                    stop='time budget'
+                    break
                 link=normalize_url(base,a['href'])
                 if not link or link in seen or not (link.startswith(host+'/news/') if official else re.match(re.escape(section)+r'\d+-',link)):
                     continue
@@ -114,7 +121,9 @@ def scan(item):
                     dates,n=parse(txt,key,pubday)
                     doc=dict(city=key,url=link,official=official,dates=dates,count=n,published=str(pubday),publisher=urlparse(link).hostname,origin='npu' if official else None,excerpt=txt[max(0,m.start()-85):m.end()+100],sha=digest,observed=now.isoformat())
                     docs.setdefault(link,[])
-                    if not docs[link] or docs[link][-1]['sha']!=digest or docs[link][-1]['observed']!=now.isoformat():
+                    if docs[link] and docs[link][-1]['sha']==digest:
+                        docs[link][-1]=doc
+                    else:
                         docs[link].append(doc)
                     found+=1
                 except Exception:
@@ -186,7 +195,9 @@ def telegram(channel):
                 dates,n=parse(txt,keys[0],published)
                 doc=dict(city=keys[0] if len(keys)==1 else 'multiple',url=link,official=not el.select_one('.tgme_widget_message_forwarded_from'),dates=dates,count=n,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel,reported_total=n,air_signal=bool(re.search(air,txt)))
                 versions=docs.setdefault(link,[])
-                if not versions or versions[-1]['sha']!=h or versions[-1]['observed']!=now.isoformat():
+                if versions and versions[-1]['sha']==h:
+                    versions[-1]=doc
+                else:
                     versions.append(doc)
                 hits+=1
             if past or not ids or before=='?before='+str(min(ids)):
@@ -199,9 +210,22 @@ def telegram(channel):
             break
     return dict(city='national',feed=channel,links=posts,hits=hits,stop=stop,errors=int(stop!='boundary'))
 
-with ThreadPoolExecutor(5) as pool:
+if os.getenv('GITHUB_EVENT_NAME')=='pull_request':
+    try:
+        resp=http_session().get('https://t.me/s/UA_National_Police?before=84666',timeout=15,allow_redirects=False)
+        node=BeautifulSoup(resp.content,'html.parser').select_one('[data-post="UA_National_Police/84665"]')
+        if node:
+            body=' '.join(node.select_one('.tgme_widget_message_text').stripped_strings).lower()
+            pub=datetime.fromisoformat(node.select_one('time')['datetime']).astimezone(TZ).date()
+            print('target',pub,body[:1800],[(k,parse(body,k,pub)) for k in mentions(body)])
+        else:
+            print('target missing',resp.status_code)
+    except Exception as exc:
+        print('target error',str(exc)[:100])
+with ThreadPoolExecutor(8) as pool:
+    tg=[pool.submit(telegram,c) for c in ['UA_National_Police','dsns_telegram','pgo_gov_ua']]
     coverage=sum(pool.map(lambda x:list(scan(x)),feeds.items()),[])
-    coverage.extend(pool.map(telegram,['UA_National_Police','dsns_telegram','pgo_gov_ua']))
+    coverage.extend(f.result() for f in tg)
 for row in coverage:
     print(row)
 if archive:
@@ -213,8 +237,11 @@ out.mkdir(exist_ok=True)
 (out/'coverage.json').write_text(json.dumps(coverage))
 (out/'sources.json').write_bytes(state.read_bytes())
 print('documents',len(docs))
-from reconcile import preview
-review=preview({u:v for u,v in docs.items() if v[-1]['observed']==now.isoformat() and all(day>=start.isoformat() for day in v[-1]['dates'])},today.isoformat(),out)
+from reconcile import preview,reconcile
+from evaluate import score
+current={u:v for u,v in docs.items() if v[-1]['observed']==now.isoformat() and all(day>=start.isoformat() for day in v[-1]['dates'])}
+review=preview(current,today.isoformat(),out)
+score(reconcile(current,today.isoformat())[0],start.isoformat(),today.isoformat())
 (out/'review.json').write_text(json.dumps(review))
 print('review',len(review),'cities with candidate',len({v[-1]['city'] for v in docs.values()}))
 summary={}
