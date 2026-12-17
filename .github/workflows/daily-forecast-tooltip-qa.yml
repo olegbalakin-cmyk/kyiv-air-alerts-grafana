@@ -1,0 +1,37 @@
+name: Daily forecast tooltip isolated QA (no deploy)
+on:
+  push:
+    branches: [fix/daily-forecast-tooltip-20261217]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax, tooltip grammar and source/model regressions
+        run: |
+          node --check kyiv-air-alerts-grafana/pages-preview/app.js
+          node --test tests/test_daily_forecast_tooltip.cjs tests/test_active23_live_ui.cjs tests/test_active23_daily28_url.cjs
+          node kyiv-air-alerts-grafana/tests/test_current_period_completion.js
+      - name: Real Chart.js browser comparison on pinned Git generation
+        run: |
+          set -euo pipefail
+          git show 0e7fb7fa9ab8e7e5244912c8de7c453f1d4a9c4e:kyiv-air-alerts-grafana/pages-preview/app.js > /tmp/baseline-app.js
+          curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js -o /tmp/chart.js
+          python -m pip install playwright
+          BASELINE_APP=/tmp/baseline-app.js CHART_JS=/tmp/chart.js python tests/daily_forecast_tooltip_browser.py
+      - name: Archive browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-forecast-tooltip-proof
+          path: /tmp/daily-forecast-tooltip-proof/
+          if-no-files-found: warn
