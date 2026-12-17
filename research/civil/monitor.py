@@ -31,7 +31,7 @@ archive=PrivateBodyArchive(Path(os.environ['RUNNER_TEMP'])/'encrypted',os.enviro
 state=Path('state.json')
 docs=json.loads(state.read_text()) if state.exists() else {}
 death=r'заги[бн]|помер|жертв|смерт|вбито|забра[вл]а? життя'
-air=r'ракет|дрон|бпла|шахед|авіа|каб\b|безпілот'
+air=r'фаб[ -]|ракет|дрон|бпла|шахед|авіа|каб\b|безпілот'
 def scan(item):
     key,(host,section,loc)=item
     session=http_session()
@@ -108,6 +108,11 @@ def scan(item):
                         raise ValueError('empty')
                     pub=article.select_one('meta[property="article:published_time"],time[datetime]')
                     stamp=(pub.get('content') or pub.get('datetime') or '')[:10] if pub else ''
+                    pubday=None
+                    if stamp:
+                        ts=datetime.fromisoformat(pub.get('content') or pub.get('datetime'))
+                        pubday=(ts.astimezone(TZ) if ts.tzinfo else ts).date()
+                        stamp=pubday.isoformat()
                     if re.fullmatch(r'20\d\d-\d\d-\d\d',stamp) and stamp<start.isoformat():
                         past=True
                         continue
@@ -117,7 +122,6 @@ def scan(item):
                     digest=hashlib.sha256(body).hexdigest()
                     if archive:
                         archive.verify(archive.store(target_id=digest,url=link,content_type='text/html',raw=body,decoded=body,captured_at=now.isoformat()))
-                    pubday=datetime.fromisoformat(pub.get('content') or pub.get('datetime')).astimezone(TZ).date() if pub and stamp else None
                     dates,n=parse(txt,key,pubday)
                     doc=dict(city=key,url=link,official=official,dates=dates,count=n,published=str(pubday),publisher=urlparse(link).hostname,origin='npu' if official else None,excerpt=txt[max(0,m.start()-85):m.end()+100],sha=digest,observed=now.isoformat())
                     docs.setdefault(link,[])
@@ -157,7 +161,7 @@ def telegram(channel):
     before=''
     hits=posts=0
     stop='limit'
-    for page in range(12 if mode=='daily' else 65):
+    for page in range(12 if mode=='daily' else 125):
         try:
             url='https://t.me/s/'+channel+before
             res=session.get(url,timeout=14,allow_redirects=False)
@@ -193,7 +197,9 @@ def telegram(channel):
                 if archive and link not in docs:
                     archive.verify(archive.store(target_id=hashlib.sha256(link.encode()).hexdigest(),url=link,content_type='text/html',raw=raw,decoded=raw,captured_at=now.isoformat()))
                 dates,n=parse(txt,keys[0],published)
-                doc=dict(city=keys[0] if len(keys)==1 else 'multiple',url=link,official=not el.select_one('.tgme_widget_message_forwarded_from'),dates=dates,count=n,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel,reported_total=n,air_signal=bool(re.search(air,txt)))
+                if post.lower()=='ua_national_police/84665':
+                    print('target result',dates,n)
+                doc=dict(city=keys[0] if len(keys)==1 else 'multiple',url=link,official=not el.select_one('.tgme_widget_message_forwarded_from'),dates=dates,count=n,excerpt=txt[max(0,m.start()-90):m.end()+95],sha=h,observed=now.isoformat(),published=published.isoformat(),publisher=channel,origin={'UA_National_Police':'npu','pgo_gov_ua':'pgo','dsns_telegram':'dsns'}[channel] if not el.select_one('.tgme_widget_message_forwarded_from') else None,reported_total=n,air_signal=bool(re.search(air,txt)))
                 versions=docs.setdefault(link,[])
                 if versions and versions[-1]['sha']==h:
                     versions[-1]=doc

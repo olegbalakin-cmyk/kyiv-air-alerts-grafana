@@ -8,7 +8,7 @@ verb=r"(?:загину(?:в|ла|ли|ло)|помер(?:ла|ли|ло)?|бул
 victim=r"(?:(?:цивільн|мирн)\w*|люд(?:ина|ини|ей|ину)|ос(?:оба|оби|іб)|мешкан\w*|жител\w*|жінк[ауи]|чоловік(?:а|ів)?)"
 person=rf"(?:\d{{1,3}}\s+{victim}|(?:\d+-річн\w+ )?(?:жінка|чоловік|людина|дитина|дівчина|хлопчик|охоронець|лікар))"
 claim=re.compile(rf"\b(?:{verb} ({person})|({person}) {verb}|(\d{{1,3}}) загиблих)\b")
-unsafe=r"област|громад|селі|село|селищ|передміст|поблизу|околиці|артилер|міномет|рсзв|військов|воїн|захисник|окупант|попередн|ймовір|можливо|не підтверд|за добу|минулої доби|без загиб|не загину|не помер|спрост|ще од|зокрема|інша атака|раніше|напередодні ввечері та"
+unsafe=r"област|громад(?:а|і|и|у|ою|ах|и|\b)\b|селі|село|селищ|передміст|поблизу|околиці|артилер|міномет|рсзв|військов|воїн|захисник|окупант|попередн|ймовір|можливо|не підтверд|за добу|минулої доби|без загиб|не загину|не помер|спрост|ще од|зокрема|інша атака|раніше|напередодні ввечері та"
 def extract(text, published, months, locations, air):
     t=' '.join(text.lower().replace('’',"'").replace('ʼ',"'").split())
     dates=set()
@@ -26,6 +26,10 @@ def extract(text, published, months, locations, air):
     days=sorted(x.isoformat() for x in dates)
     if len(days)!=1 or not published or max(dates)>published or re.search(unsafe,t):
         return days,None
+    if locations[0]=='києві' and 'район' in t:
+        n=city_report(t,air)
+        if n:
+            return days,n
     if re.search('район',t) and (len(re.findall('район',t))!=1 or not re.search(r'районі (?:міста )?(?:'+'|'.join(re.escape(x) for x in locations[1:])+r')\b',t)):
         return days,None
     t=re.sub(r"\b[а-яіїєґ']+\b",lambda m:str(numbers.get(m[0],m[0])),t)
@@ -47,7 +51,36 @@ def count_claim(window):
     if len(re.findall(verb+'|загиблих',window))!=1:
         return None
     match=claim.search(window)
-    if not match or re.search(r'\bне |\d+ (?:чи|або) \d+|\d+ \d+|(?:жінка|дитина|чоловік) (?:та|і|й) |(?:дві|двоє|троє|\d+) (?:особи|людини|людей) (?:та|і|й) |\d+ загиблих немає',window) or re.search(r'\b(?:ще|щонайменше|понад|близько|до) \d|\d[-–]\d|\d+ загиблих (?:немає|нема)',window):
+    if not match:
+        return None
+    scope=window[:match.end()]
+    if re.search(r'\bне |\d+ (?:чи|або) \d+|\d+ \d+|(?:жінка|дитина|чоловік) (?:та|і|й) |(?:дві|двоє|троє|\d+) (?:особи|людини|людей) (?:та|і|й) |\d+ загиблих немає',window) or re.search(r'\b(?:ще|щонайменше|понад|близько|до) \d|\d[-–]\d',scope):
         return None
     value=next(v for v in match.groups() if v)
     return int(value.split()[0]) if value.split()[0].isdigit() else 1
+
+# Only unambiguous city districts with an explicit attack on Kyiv.
+kyiv_districts=set('оболонському подільському голосіївському дарницькому деснянському дніпровському печерському святошинському солом\'янському шевченківському'.split())
+
+def city_report(t,air):
+    if not re.search(r'\b(?:атакували|атакував|атакувала) київ\b',t):
+        return None
+    districts=re.findall(r"([а-яіїєґ']+) районі\b",t)
+    if not districts or set(districts)-kyiv_districts or len(districts)!=t.count('район'):
+        return None
+    # In police releases the headline runs into the lead without a full stop.
+    lead=re.search(r'\b(?:вчора|учора|сьогодні|позавчора|\d{1,2} [а-яіїєґ]+) [^.?!]{0,100}атакувал[аи]? київ\b[^.?!]*[.!?]',t)
+    if not lead or not re.search(air,lead[0]):
+        return None
+    first=re.split(r'[.!?]',t[lead.end():].strip())[0]
+    if not re.match(r'[ув] [^ ]+ районі ',first) or re.search(r'інш|повторн|ще |окрем|дтп|міна\b',first):
+        return None
+    n=count_claim(first)
+    header=t[:lead.start()]
+    deaths=verb+'|загиблих|загибель|жертв|смерт'
+    if re.search(deaths,t[lead.end():].strip()[len(first):]):
+        return None
+    if re.search(deaths,header):
+        if len(districts)<2 or districts[0]!=districts[1] or count_claim(header)!=n:
+            return None
+    return n
