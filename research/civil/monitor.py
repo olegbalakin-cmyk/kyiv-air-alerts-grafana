@@ -43,13 +43,35 @@ def scan(item):
             if len(body)>2097152 or res.headers.get('Content-Encoding','identity')!='identity':
                 raise ValueError('size/encoding')
             return BeautifulSoup(body,'html.parser'),body
-    for official,base in enumerate([section,host+'/timeline?&type=posts']):
+    from urllib.parse import quote
+    import xml.etree.ElementTree as ET
+    name=next(r['display_name'] for r in cities if r['city']==key)
+    q=quote(f'("{name}" OR "{loc}") (загинули OR загинув OR загинула OR помер OR загиблих) (атака OR удар OR обстріл OR дрон OR ракета) after:{start-timedelta(days=1)}')
+    rss='https://news.google.com/rss/search?q='+q+'&hl=uk&gl=UA&ceid=UA:uk'
+    hits=0
+    try:
+        res=session.get(rss,timeout=15,allow_redirects=False)
+        items=ET.fromstring(res.content).findall('.//item')
+        for it in items:
+            title=it.findtext('title','')
+            link=it.findtext('link','')
+            if not link.startswith('https://news.google.com/') or not re.search(death,title.lower()):
+                continue
+            h=hashlib.sha256(title.encode()).hexdigest()
+            docs.setdefault(link,[dict(city=key,url=link,official=False,dates=[],count=None,excerpt=title[:180],publisher=it.findtext('source'),sha=h,observed=now.isoformat())])
+            hits+=1
+        stop='capped' if len(items)>=100 else 'search only'
+    except Exception as e:
+        items=[]
+        stop=type(e).__name__
+    yield dict(city=key,feed='Google News',links=len(items),hits=hits,errors=int(not items),stop=stop)
+    for official,base in enumerate([section,host+'/']):
         seen=set()
         past=False
         found=errors=0
         stop='limit'
         for page in range(1,4 if mode=='daily' else 76):
-            url=base if page==1 else base+('&' if official else '?')+'page='+str(page)
+            url=base if page==1 else (host+'/timeline?type=posts&page=' if official else base+'?page=')+str(page)
             try:
                 soup,_=get(url)
             except Exception as exc:
@@ -61,6 +83,7 @@ def scan(item):
                 if not link or link in seen or not (link.startswith(host+'/news/') if official else re.match(re.escape(section)+r'\d+-',link)):
                     continue
                 title=' '.join(a.stripped_strings)
+                title=title or link.split('/')[-1]
                 if not title:
                     continue
                 seen.add(link)
@@ -101,7 +124,7 @@ def scan(item):
                     found+=1
                 except Exception:
                     errors+=1
-            if past:
+            if past and page>1:
                 stop='date boundary'
                 break
             if len(seen)==before:
@@ -122,4 +145,8 @@ out.mkdir(exist_ok=True)
 (out/'coverage.json').write_text(json.dumps(coverage))
 (out/'sources.json').write_bytes(state.read_bytes())
 print('documents',len(docs))
-assert any(r['links'] for r in coverage)
+from reconcile import preview
+review=preview(docs,today.isoformat(),out)
+(out/'review.json').write_text(json.dumps(review))
+print('review',len(review),'cities with candidate',len({v[-1]['city'] for v in docs.values()}))
+assert any(r['hits'] for r in coverage)
