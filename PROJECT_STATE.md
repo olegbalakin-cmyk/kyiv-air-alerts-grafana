@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-16. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-EXAMPLES-LIVE-2026-12-16**.
+**Date:** 2026-12-17. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest accepted transition: **UI-DAILY-FORECAST-TOOLTIP-TEST-PASS-2026-12-17**.
 
 ## Working instructions
 
@@ -13,6 +13,8 @@ Latest accepted transition: **ASK-EXAMPLES-LIVE-2026-12-16**.
 6. Never load entire historical archives, large JSON/SQL dumps or full Actions logs into Work context. Search an exact checkpoint ID and read bounded lines. Save reproducible work promptly; recover interrupted commits before new research.
 
 ## Current tracks and open release gates
+
+- **Daily forecast tooltip TEST PASS, not LIVE:** per-day integer counts and localized full-day duration labels; raw chart values and weekly/monthly/quarterly tooltips unchanged. Candidate and proof below; owner GO required before any release.
 
 - **Ask LIVE** on locked Netlify 6b228df0d752650278727dc5. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
 
@@ -31,6 +33,8 @@ Latest accepted transition: **ASK-EXAMPLES-LIVE-2026-12-16**.
 
 ## Concrete next tasks
 
+- Daily forecast tooltip: await owner production GO; port only the verified frontend diff onto the then-current site-prod and recheck the release guards. No deployment authorized by this test.
+
 - Recheck Bing after recrawl. Monthly pin refreshed for 28 blobs in PR #300. Test new wording before widening support.
 
 0. Verify next real C6 run with the new Sevastopol parser: all 23 receipts, writer/readback, Git-only publish and zero Netlify. Do not mark physical proof PASS before evidence.
@@ -45,6 +49,9 @@ Latest accepted transition: **ASK-EXAMPLES-LIVE-2026-12-16**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## UI-DAILY-FORECAST-TOOLTIP-TEST-PASS-2026-12-17
+- Candidate `fix/daily-forecast-tooltip-20261217@a6b0c96e`, Actions #50091275052 SUCCESS; proof #17134460706 SHA256 2802556f20c6a9d327c3d94235eec274c323fabb6d5c44ce1026f5ff0e41fc06. 20 Node tests + completion-model regression, 28 actual Chromium chart cases (UK desktop/EN mobile; Kyiv/Kharkiv, including open-alert cap) PASS. Daily labels/counts rounded for display only, raw series and non-daily tooltip exact parity. First #50090677359 failed on missing generated English route; test-only bilingual build corrected. No site-prod, Netlify, Neon, data or scheduled changes by this track. Owner GO required for production release.
+
 ## ASK-EXAMPLES-LIVE-2026-12-16
 - Owner GO. 33370ab7 #49819635801 PASS, proof #17008444506 SHA256 60cdb9061c49cb1f9e2beaaa6cfabdec68137ec62ab5a5790006a20a6ebbb59d. Production Worker only. Exact UK/EN examples use validated plans after rate and challenge checks, journal retained. Expanded 23-city rank recognition. 20 simulated UI submissions, four edited ranks, protection before/after, code readback and settings checks PASS. Positive human retest pending. Netlify, data and monthly pin unchanged.
 
