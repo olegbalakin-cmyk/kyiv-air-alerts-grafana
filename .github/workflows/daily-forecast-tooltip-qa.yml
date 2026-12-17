@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -27,7 +27,8 @@ jobs:
           git show 0e7fb7fa9ab8e7e5244912c8de7c453f1d4a9c4e:kyiv-air-alerts-grafana/pages-preview/app.js > /tmp/baseline-app.js
           curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js -o /tmp/chart.js
           python -m pip install playwright
-          BASELINE_APP=/tmp/baseline-app.js CHART_JS=/tmp/chart.js python tests/daily_forecast_tooltip_browser.py
+          python kyiv-air-alerts-grafana/scripts/build_bilingual_html.py --source kyiv-air-alerts-grafana/pages-preview/index.html --output-dir /tmp/forecast-html
+          BASELINE_APP=/tmp/baseline-app.js CHART_JS=/tmp/chart.js PREVIEW_HTML=/tmp/forecast-html python tests/daily_forecast_tooltip_browser.py
       - name: Archive browser evidence
         if: always()
         uses: actions/upload-artifact@v4

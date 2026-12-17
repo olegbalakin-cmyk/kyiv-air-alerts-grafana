@@ -17,6 +17,7 @@ out = Path("/tmp/daily-forecast-tooltip-proof")
 out.mkdir(parents=True, exist_ok=True)
 original = Path(os.environ["BASELINE_APP"]).resolve()
 chart_js = Path(os.environ["CHART_JS"]).resolve()
+html_root = Path(os.environ["PREVIEW_HTML"]).resolve()
 report = {"source_generated_at": dash["meta"]["generated_at"], "cases": [], "errors": []}
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root)))
 threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -26,7 +27,9 @@ def probe(browser, lang, baseline):
     def route(r):
         u = urlparse(r.request.url)
         if r.request.url.startswith(base):
-            if baseline and u.path == "/app.js":
+            if u.path in ("/", "/en/"):
+                r.fulfill(path=html_root / ("en/index.html" if u.path == "/en/" else "index.html"), content_type="text/html; charset=utf-8")
+            elif baseline and u.path == "/app.js":
                 r.fulfill(path=original, content_type="application/javascript")
             else:
                 r.continue_()
@@ -45,8 +48,9 @@ def probe(browser, lang, baseline):
     page = ctx.new_page()
     page.on("pageerror", lambda e: report["errors"].append(str(e)))
     page.clock.set_fixed_time(dash["meta"]["generated_at"])
-    page.goto(base + "?lang=" + lang, wait_until="domcontentloaded")
+    page.goto(base + ("en/" if lang == "en" else ""), wait_until="domcontentloaded")
     page.wait_for_function("typeof state !== 'undefined' && !!state.charts.cityIntensityChart", timeout=90000)
+    assert page.locator("html").get_attribute("lang") == lang
     results = {}
     for city in ("kyiv", "kharkiv"):
         page.locator("#citySelect").select_option(city)
