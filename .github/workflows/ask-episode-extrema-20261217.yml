@@ -45,6 +45,19 @@ jobs:
           node "$c/worker-tests.mjs" proof/worker/worker.mjs | tee proof/worker.txt
           node old/new/records.test.mjs "$p/data/dashboard_data.json" | tee proof/records-before.txt
           node proof/worker/records.test.mjs "$p/data/dashboard_data.json" | tee proof/records-after.txt
+          python3 "$c/producer-tests.py" proof/producer.py | tee proof/producer-test.txt
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16987627705/zip" > pages.zip
+          echo "b4def14d6ebdacd1b293217dc65e59e7b6cab3d63f6ce6afa5e00c505b05d0ec  pages.zip" | sha256sum -c
+          mkdir -p web/kyiv-air-alerts-grafana
+          unzip -p pages.zip artifact.tar | tar -xf - -C web/kyiv-air-alerts-grafana
+          site=web/kyiv-air-alerts-grafana/review-ask-2026-12-14
+          cp "$c"/ask-inline*.mjs "$site/"
+          cp "$p/data/dashboard_data.json" "$site/data.json"
+          cp "$p/data/site_derived.json" "$site/site_derived.json"
+          npm install --no-audit --no-fund playwright@1.58.2
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory web >/tmp/episode-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          node "$c/browser-tests.mjs" "$site" proof/worker/worker.mjs proof | tee proof/browser.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
