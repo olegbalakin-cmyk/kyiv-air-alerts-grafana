@@ -31,3 +31,4 @@ for bad in [report.replace('семеро','троє',1),report.replace('Обол
     assert parse(bad)[1] is None
 assert check([doc(4)],[doc(5,regional=True)])['kyiv',day]['count']==4
 assert not check([doc(5,regional=True)])
+assert parse('У ніч проти 31 грудня у Києві влучила ракета. Загинула людина.')==([],None)

@@ -18,3 +18,9 @@ def score(accepted,start,end):
         positives=[(n,q) for p,c,d,n,q in controls if p==pr and n and start<=d<=end]
         print(pr,'count only, at least one matching quote',
               sum(any(count_claim(s.lower())==n for s in q) for n,q in positives),'of',len(positives))
+    # Report adjacent days separately. Never merge by date proximity alone.
+    from datetime import date
+    for (city,day),n in actual.items():
+        for (c,d),expected in gold.items():
+            if c==city and n==expected and abs((date.fromisoformat(d)-date.fromisoformat(day)).days)==1:
+                print('possible adjacent-day overlap',city,day,d,n)
