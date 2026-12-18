@@ -1,0 +1,179 @@
+name: Guarded Ask episode and daily tooltip release
+on:
+  push:
+    branches: [release/ask-episode-records-20261218]
+    paths: ['.github/workflows/ask-episode-guarded-release.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: netlify-production-site
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && github.event.head_commit.message == 'Publish approved episode records and daily integer forecast'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BASELINE: d5517f571e0dc5019a3fc6f6a3500b8fbde79e1c
+      PREVIOUS_DEPLOY: 6b228df0d752650278727dc5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d5517f571e0dc5019a3fc6f6a3500b8fbde79e1c
+          path: production
+          persist-credentials: true
+          fetch-depth: 2
+      - uses: actions/checkout@v4
+        with:
+          ref: 4fdd425dd0e231a6868a8413648df48242e02843
+          path: candidate
+          sparse-checkout: docs/ask-episode-extrema-20261217
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ef5053c2f7cc6c8d5b127ec9608fb994c7b69ac
+          path: simulation-data
+          sparse-checkout: kyiv-air-alerts-grafana/data
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a6b0c96ec9960b66f7b3d60891fb6cc44136f1ac
+          path: forecast
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify accepted archive and restore exact baseline assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir live actual proof accepted old
+          for item in 16885002230:previous 17003392519:live 17210865023:actual 17008444506:old 17211033544:accepted 17134460706:forecast-proof; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${item%:*}/zip" > "${item#*:}.zip"
+          done
+          sha256sum -c <<'HASH'
+          94a86a3d5c7187c86fc6f013294c04690e5652333a1ff0e395f917defff30e37  previous.zip
+          3dd254feffcffad932570b37423caee08cee3b4f40f60cab5e238eb5028927ed  live.zip
+          596456b0dd25f81ab9e4a816b7cc96387ffa78d844f27f9d90524c3153891366  actual.zip
+          60cdb9061c49cb1f9e2beaaa6cfabdec68137ec62ab5a5790006a20a6ebbb59d  old.zip
+          7686092edc592f9e6959e82bf988d9d479bcd45c3c3fe2df3316d44dd635e59b  accepted.zip
+          2802556f20c6a9d327c3d94235eec274c323fabb6d5c44ce1026f5ff0e41fc06  forecast-proof.zip
+          HASH
+          unzip -q live.zip -d live
+          unzip -q actual.zip -d actual
+          unzip -q old.zip -d old
+          unzip -q accepted.zip -d accepted
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$BASELINE"
+          for id in 50288800607 50263562652 50091275052; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .conclusion | grep -Fx success; done
+          python docs/ask-episode-release-20261218/prepare.py production previous.zip live actual proof
+          cmp proof/files.json accepted/files.json
+          python3 docs/ask-episode-release-20261218/combine.py
+          c=candidate/docs/ask-episode-extrema-20261217
+          p=production/kyiv-air-alerts-grafana
+          node "$c/actual-tests.mjs" "$p/data/dashboard_data.json" current-without-episode.json "$p/data/site_derived.json" | tee proof/actual-tests.txt
+          node "$c/worker-tests.mjs" actual/worker/worker.mjs | tee proof/worker-tests.txt
+          node actual/worker/records.test.mjs "$p/data/dashboard_data.json" | tee proof/old-record-tests.txt
+          mkdir -p web/kyiv-air-alerts-grafana/review-ask-2026-12-14
+          w=web/kyiv-air-alerts-grafana/review-ask-2026-12-14
+          cp -a production/_site/. "$w/"
+          cp "$p/data/dashboard_data.json" "$w/data.json"
+          cp "$p/data/site_derived.json" "$w/site_derived.json"
+          npm install --no-audit --no-fund playwright@1.58.2
+          sed -i "s#http://127.0.0.1:8123/kyiv-air-alerts-grafana/review-ask-2026-12-14/#http://127.0.0.1:8123/#" "$c/actual-browser.mjs"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$w" >/tmp/episode-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          node "$c/actual-browser.mjs" "$w" actual/worker/worker.mjs proof | tee proof/browser.txt
+      - name: Retest daily forecasts on accepted data fixture
+        run: |
+          set -euo pipefail
+          cmp production/_site/app.js forecast/kyiv-air-alerts-grafana/pages-preview/app.js
+          git -C production show "$BASELINE:kyiv-air-alerts-grafana/pages-preview/app.js" >/tmp/baseline-app.js
+          curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js -o /tmp/chart.js
+          python3 -m pip install playwright
+          cd forecast
+          node --check kyiv-air-alerts-grafana/pages-preview/app.js
+          node --test tests/test_daily_forecast_tooltip.cjs tests/test_active23_live_ui.cjs tests/test_active23_daily28_url.cjs
+          node kyiv-air-alerts-grafana/tests/test_current_period_completion.js
+          BASELINE_APP=/tmp/baseline-app.js CHART_JS=/tmp/chart.js PREVIEW_HTML="$GITHUB_WORKSPACE/production/_site" python3 tests/daily_forecast_tooltip_browser.py
+          cp -r /tmp/daily-forecast-tooltip-proof "$GITHUB_WORKSPACE/proof/forecast"
+      - name: Commit only approved source and simulate monthly archive
+        run: |
+          set -euo pipefail
+          git -C production config user.name "github-actions[bot]"
+          git -C production config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 docs/ask-episode-release-20261218/pin.py
+          git clone --local production simulation-source
+          cp simulation-data/kyiv-air-alerts-grafana/data/dashboard_data.json simulation-source/kyiv-air-alerts-grafana/data/dashboard_data.json
+          python3 ops/seo_monthly_simulate.py simulation-source proof/monthly | tee proof/monthly.txt
+          cp ops/seo_monthly_frontend_pin.json proof/monthly-pin-candidate.json
+          python3 -c 'import json;from pathlib import Path;p=Path("proof/bundle.json");x=json.loads(p.read_text());x["status"]="PASS";p.write_text(json.dumps(x))'
+          tar -czf proof/production-bundle.tar.gz -C production/_site .
+          sha256sum proof/production-bundle.tar.gz > proof/bundle.sha256
+      - name: Confirm production lock, source and old protection
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$BASELINE"
+          PYTHONPATH=production/kyiv-air-alerts-grafana/scripts python3 -c 'import os,one_shot_locked_netlify_deploy as p; assert p.verify_published_locked(os.environ["NETLIFY_AUTH_TOKEN"],os.environ["PREVIOUS_DEPLOY"])'
+          npx -y netlify-cli@latest deploy --help >/tmp/netlify-cli-help.txt
+          grep -q -- '--no-build' /tmp/netlify-cli-help.txt
+          mkdir baseline-proof
+          python3 docs/ask-episode-release-20261218/negative.py baseline-proof
+          cp baseline-proof/negative.json proof/baseline-negative.json
+      - name: Promote exact Worker modules and verify protection
+        id: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          python3 docs/ask-episode-release-20261218/runtime.py actual/worker old/new proof
+          if ! python3 docs/ask-episode-release-20261218/negative.py proof; then
+            python3 docs/ask-episode-release-20261218/runtime.py actual/worker old/new proof restore
+            exit 1
+          fi
+      - name: Advance exact source fast-forward only
+        id: advance
+        run: |
+          set -euo pipefail
+          test "$(git -C production rev-parse HEAD)" = "$SOURCE"
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$BASELINE"
+          git -C production merge-base --is-ancestor "$BASELINE" "$SOURCE"
+          git -C production push origin "$SOURCE:refs/heads/site-prod"
+          test "$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)" = "$SOURCE"
+      - name: One guarded Netlify deploy, relock, check live assets
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: python3 docs/ask-episode-release-20261218/publish.py production . proof
+      - name: Actual bilingual production smoke
+        run: python3 docs/ask-episode-release-20261218/live_smoke.py proof
+      - name: Recover prior Worker and frontend if old deploy remains published
+        if: failure() && steps.worker.outcome == 'success'
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          current=$(PYTHONPATH=production/kyiv-air-alerts-grafana/scripts python3 -c 'import os,one_shot_locked_netlify_deploy as p; print(p.current_id(os.environ["NETLIFY_AUTH_TOKEN"]))')
+          if [ "$current" != "$PREVIOUS_DEPLOY" ]; then echo "New deploy observed; retain matching Worker and source for reconciliation."; exit 0; fi
+          PYTHONPATH=production/kyiv-air-alerts-grafana/scripts python3 -c 'import os,one_shot_locked_netlify_deploy as p; assert p.verify_published_locked(os.environ["NETLIFY_AUTH_TOKEN"],os.environ["PREVIOUS_DEPLOY"])'
+          python3 docs/ask-episode-release-20261218/runtime.py actual/worker old/new proof restore
+          head=$(git -C production ls-remote origin refs/heads/site-prod | cut -f1)
+          if [ "$head" = "$SOURCE" ]; then
+            git -C production checkout "$BASELINE" -- kyiv-air-alerts-grafana/pages-preview/app.js kyiv-air-alerts-grafana/pages-preview/index.html kyiv-air-alerts-grafana/pages-preview/ask-inline.mjs kyiv-air-alerts-grafana/pages-preview/ask-inline-core.mjs kyiv-air-alerts-grafana/pages-preview/ask-inline-calendar.mjs kyiv-air-alerts-grafana/scripts/build_bilingual_html.py
+            git -C production commit -m "Restore verified previous frontend after failed release [skip netlify]"
+            git -C production push origin HEAD:refs/heads/site-prod
+          else test "$head" = "$BASELINE" || echo "Source advanced independently; manual reconciliation required."; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-episode-and-daily-production-proof
+          path: proof/
+          retention-days: 30
