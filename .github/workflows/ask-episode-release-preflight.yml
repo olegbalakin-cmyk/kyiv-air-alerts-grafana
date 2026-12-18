@@ -1,0 +1,86 @@
+name: Ask episode production bundle preflight (NO DEPLOY)
+on:
+  push:
+    branches: [release/ask-episode-records-20261218]
+    paths: ['.github/workflows/ask-episode-release-preflight.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b7cef78c66cb3df8c5a28acf42dd22324fa1c684
+          path: production
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 4fdd425dd0e231a6868a8413648df48242e02843
+          path: candidate
+          sparse-checkout: docs/ask-episode-extrema-20261217
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify accepted archive and restore exact baseline assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir live actual proof
+          for item in 16885002230:previous 17003392519:live 17210865023:actual 17008444506:old; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${item%:*}/zip" > "${item#*:}.zip"
+          done
+          sha256sum -c <<'HASH'
+          94a86a3d5c7187c86fc6f013294c04690e5652333a1ff0e395f917defff30e37  previous.zip
+          3dd254feffcffad932570b37423caee08cee3b4f40f60cab5e238eb5028927ed  live.zip
+          596456b0dd25f81ab9e4a816b7cc96387ffa78d844f27f9d90524c3153891366  actual.zip
+          60cdb9061c49cb1f9e2beaaa6cfabdec68137ec62ab5a5790006a20a6ebbb59d  old.zip
+          HASH
+          unzip -q live.zip -d live
+          unzip -q actual.zip -d actual
+          unzip -q old.zip -d old
+          python docs/ask-episode-release-20261218/prepare.py production previous.zip live actual proof
+          c=candidate/docs/ask-episode-extrema-20261217
+          p=production/kyiv-air-alerts-grafana
+          node "$c/actual-tests.mjs" "$p/data/dashboard_data.json" "$p/data/site_derived.json" actual/actual/site_derived.json | tee proof/actual-tests.txt
+          node "$c/worker-tests.mjs" actual/worker/worker.mjs | tee proof/worker-tests.txt
+          node actual/worker/records.test.mjs "$p/data/dashboard_data.json" | tee proof/old-record-tests.txt
+          mkdir -p web/kyiv-air-alerts-grafana/review-ask-2026-12-14
+          w=web/kyiv-air-alerts-grafana/review-ask-2026-12-14
+          cp -a production/_site/. "$w/"
+          cp "$p/data/dashboard_data.json" "$w/data.json"
+          cp actual/actual/site_derived.json "$w/site_derived.json"
+          npm install --no-audit --no-fund playwright@1.58.2
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory web >/tmp/episode-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          node "$c/actual-browser.mjs" "$w" actual/worker/worker.mjs proof | tee proof/browser.txt
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          p=Path('ops/seo_monthly_frontend_pin.json')
+          x=json.loads(p.read_text());assert len(x['blobs'])==28
+          changed=[]
+          for k,v in x['blobs'].items():
+             actual=subprocess.check_output(['git','-C','production','hash-object',k],text=True).strip()
+             if actual!=v:changed.append(k)
+             x['blobs'][k]=actual
+          assert set(changed)==set(json.load(open('proof/bundle.json'))['source_changes']),changed
+          p.write_text(json.dumps(x,indent=2)+'\n')
+          PY
+          python3 ops/seo_monthly_simulate.py production proof/monthly | tee proof/monthly.txt
+          cp ops/seo_monthly_frontend_pin.json proof/monthly-pin-candidate.json
+          tar -czf proof/production-bundle.tar.gz -C production/_site .
+          sha256sum proof/production-bundle.tar.gz > proof/bundle.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-episode-production-preflight
+          path: proof/
+          retention-days: 30
