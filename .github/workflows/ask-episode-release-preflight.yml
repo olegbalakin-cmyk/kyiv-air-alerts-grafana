@@ -25,6 +25,12 @@ jobs:
           path: candidate
           sparse-checkout: docs/ask-episode-extrema-20261217
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ef5053c2f7cc6c8d5b127ec9608fb994c7b69ac
+          path: simulation-data
+          sparse-checkout: kyiv-air-alerts-grafana/data
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -75,6 +81,8 @@ jobs:
           assert set(changed)==set(json.load(open('proof/bundle.json'))['source_changes']),changed
           p.write_text(json.dumps(x,indent=2)+'\n')
           PY
+          # Use the same historical December 8 simulation fixture as the accepted release.
+          cp simulation-data/kyiv-air-alerts-grafana/data/dashboard_data.json production/kyiv-air-alerts-grafana/data/dashboard_data.json
           python3 ops/seo_monthly_simulate.py production proof/monthly | tee proof/monthly.txt
           cp ops/seo_monthly_frontend_pin.json proof/monthly-pin-candidate.json
           tar -czf proof/production-bundle.tar.gz -C production/_site .
