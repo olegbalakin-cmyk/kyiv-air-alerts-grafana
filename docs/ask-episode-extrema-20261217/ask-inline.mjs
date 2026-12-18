@@ -114,7 +114,7 @@ async function submit(){
   resetClarification();
   const plan=guardClearOrdinal(decoded,question),effective=validatePlan(fitOpenPeriods(plan,question,asOf,idx));
   let derived=null;
-  if(['longest_alert','shortest_alert'].includes(effective.op)){
+  if(['longest_alert','shortest_alert','first_alert','last_alert'].includes(effective.op)){
    status.textContent=T.data;
    const url=new URL('site_derived.json',cfg.dataUrl);
    try{const d=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)});if(!d.ok)throw Error('data');derived=await d.json()}catch{throw Error('data')}

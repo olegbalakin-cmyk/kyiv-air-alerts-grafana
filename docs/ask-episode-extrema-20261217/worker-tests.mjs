@@ -15,5 +15,7 @@ assert.deepEqual((await ask('How long was the shortest single air raid alert in 
 assert.deepEqual((await ask('Найкоротша тривога')).plan,{op:'clarify',field:'city'});
 assert.deepEqual((await ask('Shortest alert in Kyiv last month')).plan,{op:'unsupported'});
 assert.deepEqual((await ask('Якою була найдовша тривога в Києві з початку спостережень?')).plan,{op:'longest_alert',city:'kyiv'});
-assert.equal(calls,0);assert.equal(checks,6);
-console.log('MOCK_WORKER_PASS: 5 plans, protection, zero model calls');
+assert.deepEqual((await ask('Коли була перша тривога в Києві?')).plan,{op:'first_alert',city:'kyiv'});
+assert.deepEqual((await ask('When was the last air raid alert in Kyiv?')).plan,{op:'last_alert',city:'kyiv'});
+assert.equal(calls,0);assert.equal(checks,8);
+console.log('MOCK_WORKER_PASS: 7 plans, protection, zero model calls');
