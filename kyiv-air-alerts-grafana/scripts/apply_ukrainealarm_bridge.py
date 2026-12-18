@@ -22,6 +22,7 @@ from ukrainealarm_request_policy import (
     UkraineAlarmRetryBudgetExceeded,
 )
 import multicity_shadow_payload
+from official_history_gap_guard import filter_historical_gap_conflicts
 import c2_history_capture as history_capture
 import add_duration_unit_switch as exactmod
 import expand_multicity_production as base
@@ -878,8 +879,14 @@ def main() -> None:
         region_status = store.get("regions", {}).get(key, {})
         continuous = bool(region_status.get("continuous"))
         api_alerts = api_store_alerts(store, key) if continuous else []
+        historical, gap_evidence = filter_historical_gap_conflicts(
+            exact_base[key], api_alerts, coverage_floor=parse_dt(static_info["coverage_end_exclusive"]),
+            continuous=continuous, city=key,
+        )
+        if gap_evidence:
+            print("OFFICIAL_HISTORY_GAP_CONFLICTS", json.dumps(gap_evidence, ensure_ascii=False), flush=True)
         combined = union_alerts(
-            [*exact_base[key], *static[key], *api_alerts],
+            [*historical, *static[key], *api_alerts],
             "historical_plus_alertsinua_plus_ukrainealarm",
         )
         meta = dict(cities.get(key, {}).get("meta", {}))
@@ -916,8 +923,14 @@ def main() -> None:
         region_status = store.get("regions", {}).get(key, {})
         continuous = bool(region_status.get("continuous"))
         api_alerts = api_store_alerts(store, key) if continuous else []
+        historical, gap_evidence = filter_historical_gap_conflicts(
+            proxy_base[key], api_alerts, coverage_floor=parse_dt(static_info["coverage_end_exclusive"]),
+            continuous=continuous, city=key,
+        )
+        if gap_evidence:
+            print("OFFICIAL_HISTORY_GAP_CONFLICTS", json.dumps(gap_evidence, ensure_ascii=False), flush=True)
         combined = union_alerts(
-            [*proxy_base[key], *static[key], *api_alerts],
+            [*historical, *static[key], *api_alerts],
             "historical_proxy_plus_alertsinua_plus_ukrainealarm",
         )
         meta = dict(cities.get(key, {}).get("meta", {}))
