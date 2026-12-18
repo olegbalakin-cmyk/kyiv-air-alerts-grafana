@@ -1,0 +1,126 @@
+name: Publish verified episode records (preview only)
+on:
+  push:
+    branches: [multicity-wip-2026-09-16]
+    paths: ['.github/workflows/pages-ask-episode-extrema-20261218.yml']
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && github.event.head_commit.message == 'Publish verified episode records on isolated preview only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/test-previews/ask-episode-extrema-20261218
+      - name: Verify the exact tested candidate and current preview files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP"
+          mkdir -p "$t/actual" "$t/prior" "$t/old-pages" "$t/pages" "$t/proof"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17210865023/zip" > "$t/actual.zip"
+          echo "596456b0dd25f81ab9e4a816b7cc96387ffa78d844f27f9d90524c3153891366  $t/actual.zip" | sha256sum -c
+          unzip -q "$t/actual.zip" -d "$t/actual"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16986928021/zip" > "$t/prior.zip"
+          echo "567161c9779ff67dad084410f4f0f39de7e9b3a2f840601d57eaaab5ef78570b  $t/prior.zip" | sha256sum -c
+          unzip -q "$t/prior.zip" -d "$t/prior"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16987627705/zip" > "$t/old-pages.zip"
+          echo "b4def14d6ebdacd1b293217dc65e59e7b6cab3d63f6ce6afa5e00c505b05d0ec  $t/old-pages.zip" | sha256sum -c
+          unzip -p "$t/old-pages.zip" artifact.tar | tar -xf - -C "$t/old-pages"
+          python3 - "$t" <<'PY'
+          import hashlib,json,sys,tarfile,urllib.request
+          from pathlib import Path
+          root=Path(sys.argv[1]);candidate=root/'actual';p=root/'pages'
+          sha=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
+          proof=json.loads((candidate/'actual/actual-proof.json').read_text());assert proof['status']=='ACTUAL_DATA_PASS' and proof['cities']==23 and proof['source_run']==50232528363 and proof['pinned_site']=='b7cef78c66cb3df8c5a28acf42dd22324fa1c684'
+          assert (candidate/'actual-tests.txt').read_text().startswith('ACTUAL_23_CITY_RECORDS_PASS') and 'ACTUAL_BROWSER_CASES_PASS 24' in (candidate/'browser.txt').read_text()
+          assert sha(candidate/'preview-pages.tar.gz')==(candidate/'preview-pages.sha256').read_text().split()[0]
+          with tarfile.open(candidate/'preview-pages.tar.gz') as t:
+           assert all(m.isfile() or m.isdir() for m in t.getmembers())
+           assert all((p/m.name).resolve().is_relative_to(p.resolve()) for m in t.getmembers())
+           t.extractall(p,filter='data')
+          inventory=lambda root:{str(f.relative_to(root)):sha(f) for f in root.rglob('*') if f.is_file()}
+          old,new=inventory(root/'old-pages'),inventory(p);assert set(old)==set(new)
+          changed={k:v for k,v in new.items() if old[k]!=v};expected=dict((f,h) for h,f in (line.split('  ',1) for line in (candidate/'changed.txt').read_text().splitlines()))
+          assert changed==expected and len(changed)==8 and all(f.startswith('review-ask-2026-12-14/') for f in changed)
+          # Check current live preview matches its previous accepted package before overwrite.
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          for f in changed:
+           with urllib.request.urlopen(base+f+'?verify=20261218-previous',timeout=50) as r:
+            assert hashlib.sha256(r.read()).hexdigest()==old[f],f
+          modules=('worker.mjs','core.mjs','interpreter.mjs','calendar.mjs','journal.mjs','attempts.mjs')
+          assert {m for m in modules if sha(root/'prior/worker'/m)!=sha(candidate/'worker'/m)}=={'worker.mjs','core.mjs','calendar.mjs'}
+          w=json.loads((candidate/'actual/record-witnesses.json').read_text())['kyiv']['shortest']
+          print('KYIV_SHORTEST_WITNESS_SECONDS',w['duration_seconds'],'TIES',w['tie_count'])
+          (root/'proof'/'changed.txt').write_text((candidate/'changed.txt').read_text())
+          (root/'proof'/'preview.json').write_text(json.dumps({'status':'PREVIEW_EXACT_CANDIDATE_PASS','changed':len(changed),'unchanged':len(old)-len(changed),'source_proof':17210865023,'source_run':50232528363,'production_mutation':False}))
+          print('PREVIEW_EXACT_AND_BASELINE_PASS',len(changed),len(old)-len(changed))
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+          retention-days: 30
+      - name: Promote only exact tested modules to existing test Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 docs/test-previews/ask-episode-extrema-20261218/runtime.py "$RUNNER_TEMP/actual/worker" "$RUNNER_TEMP/prior/worker" "$RUNNER_TEMP/proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: episode-preview-deployment-proof
+          path: ${{ runner.temp }}/proof
+          retention-days: 30
+  deploy:
+    needs: build
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}review-ask-2026-12-14/
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode-preview-deployment-proof
+          path: ${{ runner.temp }}/proof
+      - name: Verify published bytes and security boundary
+        run: |
+          set -euo pipefail
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          while read -r hash file; do
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --max-time 50 "$base$file?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live-file" && printf '%s  %s\n' "$hash" "$RUNNER_TEMP/live-file" | sha256sum -c -; then break; fi
+              test "$attempt" -lt 5
+              sleep 2
+            done
+            echo "EPISODE_PREVIEW_LIVE_BYTE_PASS $file"
+          done < "$RUNNER_TEMP/proof/changed.txt"
+          python3 - <<'PY'
+          import json,urllib.request,urllib.error
+          base='https://olegbalakin-cmyk.github.io/kyiv-air-alerts-grafana/'
+          for path in ('ask/','en/ask/','review-2026-12-04/','review-ask-2026-12-14/','review-ask-2026-12-14/en/'):
+           with urllib.request.urlopen(base+path,timeout=30) as r:assert r.status==200
+          with urllib.request.urlopen(base+'review-ask-2026-12-14/ask-inline-config.json',timeout=30) as r:c=json.load(r)
+          assert 'air-alerts-ask-journal-preview' in c['endpoint'] and c['origin']=='https://olegbalakin-cmyk.github.io'
+          req=urllib.request.Request(c['endpoint'],data=json.dumps({'question':'Якою була найкоротша тривога в Києві?','notice':'journal-v1'}).encode(),headers={'Origin':c['origin'],'Content-Type':'application/json'},method='POST')
+          try:
+           urllib.request.urlopen(req,timeout=30);raise AssertionError('unprotected request unexpectedly allowed')
+          except urllib.error.HTTPError as e:
+           assert e.code in (400,403,429),e.code
+           result=json.loads(e.read());assert 'plan' not in result
+          print('PREVIEW_UNAUTHENTICATED_REQUEST_REJECTED')
+          PY
