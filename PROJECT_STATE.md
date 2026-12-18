@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-12-18. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-EPISODE-RECORDS-PREVIEW-2026-12-18**.
+Latest accepted transition: **ASK-EPISODE-RECORDS-RELEASE-PREFLIGHT-2026-12-18**.
 
 ## Working instructions
 
@@ -14,7 +14,7 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-PREVIEW-2026-12-18**.
 
 ## Current tracks and open release gates
 
-- **Ask episode records PREVIEW:** actual shortest/longest/first/last completed episodes over verified history, bilingual; PR #308 draft, Pages and test Worker only; protected positive pending, final negative postcheck inconclusive. Preview uses frozen Dec18 snapshot (banner stale Dec14). Canonical C6 reader integration not active.
+- **Ask episode records PREVIEW:** actual shortest/longest/first/last completed episodes over verified history, bilingual; PR #308 draft, Pages and test Worker only; owner reports preview works; final automated negative postcheck inconclusive. Preview uses frozen Dec18 snapshot (banner stale Dec14). C6 PR #310 tested, unmerged; production bundle preflight PASS.
 
 - **Daily forecast tooltip TEST PASS, not LIVE:** per-day integer counts and localized full-day duration labels; raw chart values and weekly/monthly/quarterly tooltips unchanged. Candidate and proof below; owner GO required before any release.
 
@@ -35,7 +35,7 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-PREVIEW-2026-12-18**.
 
 ## Concrete next tasks
 
-- Ask episode records: correct preview banner, finish protected positive/negative smoke, then separate owner GO for active reader integration and production release; no release authorized now.
+- Ask episode records: owner site GO received; separate explicit C6 integration approval pending. Merge #310 only after GO, verify normal C6 publication, then guarded site/Worker release.
 
 - Daily forecast tooltip: await owner production GO; port only the verified frontend diff onto the then-current site-prod and recheck the release guards. No deployment authorized by this test.
 
@@ -53,6 +53,9 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-PREVIEW-2026-12-18**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-EPISODE-RECORDS-RELEASE-PREFLIGHT-2026-12-18
+- PR #310 `db48fc25`, #50262617622 PASS, proof #17211317363; actual 23-city repeat and fail-closed data isolation, five binding tests. Release preflight `b9487e0b` #50263562652 PASS, artifact #17211033544 SHA256 7686092edc592f9e6959e82bf988d9d479bcd45c3c3fe2df3316d44dd635e59b; 5/1007 changed/unchanged, 184 answers, 24 browsers, 284 regressions, 46-page monthly simulation. C6 explicit approval pending; no live changes.
+
 ## ASK-EPISODE-RECORDS-PREVIEW-2026-12-18
 - PR #308 `4fdd425d`, #50259915905 SUCCESS, actual proof #17210865023 SHA256 596456b0dd25f81ab9e4a816b7cc96387ffa78d844f27f9d90524c3153891366. C6 #50232528363 readback #17200045992, site-prod@b7cef78c: 23 cities, 37,457 intervals, 37,367 complete-day starts; 184 actual answers, 24 mocked-security Chromium cases, 284 prior records PASS. WIP@9c2b67f8 #50260216468 Pages deployed, 8/8 live bytes and test Worker readback PASS; final negative HTTP non-JSON parse FAILED, proof #17210352822. Browser shows actual Dec18 generation; positive manual Turnstile pending. Candidate reader not active; no production mutation.
 
