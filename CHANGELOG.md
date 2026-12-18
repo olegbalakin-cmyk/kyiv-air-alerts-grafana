@@ -34,6 +34,10 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 
 <!-- coordination:history:start -->
 
+### HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18 — DRAFT, not live
+- #312 `306e3bc9` on site-prod; Dec4 #47411888953 / artifact 15884938314 and upstream Vadimkin@816173c4 prove wrong merged rows; Dec18 actual C2 #50288800607 / artifact 17224149370: 27 conflicts in 15 cities, 37,507→37,536 intervals, 652.545 excess hours. 11 tests, 23-city aggregation and Ask summary offline PASS. Full isolated pipeline/readback & owner GO pending; production, Neon, source and schedule unchanged.
+
+
 ### ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18
 - Owner GO; #50310385303 SUCCESS, proof #17230894808 SHA256 3e3e6db85106e08ea4c30920bd3b6044413b9fe59c2d592e5336398baa1402d0; site-prod@26b69066e7fac91068dc84d002b915202d1e0658, Netlify 6b253cb9efd978af1b4d3d60 READY/published/locked. C6 #50288800607 published 23-city records. 184 answers, 24 Ask browser cases, 28 chart cases, 56 assets/50 pages and UK/EN live smoke PASS; prior/new Worker protection, code readback, settings unchanged; monthly 28-blob pin simulation PASS. No Neon, source collection or schedule changes. Human positive Turnstile pending.
 
