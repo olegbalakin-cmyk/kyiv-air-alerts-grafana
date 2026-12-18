@@ -14,7 +14,7 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 
 ## Current tracks and open release gates
 
-- **Historical gap repair DRAFT #312:** 27 November conflicts in 15 cities traced to resumed Vadimkin CSV export; 23-city offline replay PASS, no live correction yet. Preserve static seam and physical Neon evidence. Isolated C2/full C6 readback required before release.
+- **Historical gap repair #312 + #314 MERGED, publication PENDING:** 27 November conflicts in 15 cities traced to resumed Vadimkin CSV export; full 23-city offline C2/C6 replay PASS. Owner GO for routine Git-only publication; no static archive deploy.
 
 - **Ask episode records LIVE:** shortest/longest/first/last completed episodes, UK/EN; C6 #50288800607 published; Worker/site release #50310385303 PASS.
 
@@ -37,7 +37,7 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 
 ## Concrete next tasks
 
-- Historical gap repair #312: isolated source-bound C2 no writer/publish; verify exact corrected intervals and full C6 projection / forecast / Ask / archives; owner-gated live activation after PASS. No routine Netlify deploy.
+- Historical gap repair #312/#314: owner `c6_run_now=true` on main (all other inputs false) or next scheduled cycle; verify writer/readback, exact corrected intervals, all-city C6 and live site. Do not deploy static archives or Netlify; preserve physical Neon evidence.
 
 - Ask episode records: LIVE; positive human Turnstile retest and next routine C6 proof pending.
 
@@ -57,6 +57,9 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## HISTORICAL-GAP-REPAIR-MERGED-PUBLISH-PENDING-2026-12-18
+- Owner approved #312/#314 and normal C6 Git-only publish, excluding static archive deployment. #314 merged `main@32fd3c7380d90f1aa53582a8e24b2cd11306d528` after #50335557450/#50335557547/#50335557453 SUCCESS; #312 merged `site-prod@b3e3fea81eeeaa3d7a80211d337e19395d6cbd9e`. Exact C6 bridge pin verified. Manual dispatch not yet confirmed; live correction NOT VERIFIED. Netlify 6b253cb9efd978af1b4d3d60 locked. No direct Neon edit, source/schedule change or Netlify deployment.
+
 ## HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18
 - Draft #312 `306e3bc950f0236be791625c797c6be5a7b9f738`; actual Dec4 run #47411888953 (artifact 15884938314), Vadimkin@816173c4 CSV, Dec18 C2 #50288800607 artifact 17224149370 and C6 17225985890. 27 conflicts/15 cities, 37,507→37,536 intervals, 652.545 excess hours; 11 tests and 23-city aggregation/Ask summary offline PASS. Proof in PR docs/official-history-gap-20261218. Full isolated C2/C6 and actual publication pending; no production, Neon, source or schedule change.
 
