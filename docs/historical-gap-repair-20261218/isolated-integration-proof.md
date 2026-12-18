@@ -1,0 +1,15 @@
+# Historical-gap isolated integration verification — 2026-12-18
+
+**PASS — offline only; no new physical Neon readback, no C2 writer, no network collection, no publication.**
+
+- PR #312 immutable head 306e3bc950f0236be791625c797c6be5a7b9f738.
+- Actual C2 #50288800607 artifact 17224149370; actual C6 artifact 17225985890, verified every manifest SHA256 and used accepted projection_lineage.json, exact read_at 2026-12-18T12:16:16.206629Z.
+- Actual reader 82a7cc775ed2f2a6fd0134440db709690f0c04d1; adapter archive with pinned production builders, site source from #312 (no network calls; imports of HTTP libraries stubbed to raise if invoked).
+- Baseline regenerated 23-city C6 analytics and verified Episode Records parity: 37,507 intervals, 13,480 days, 461 months, 37,367 verified starts. Corrected corpus: 37,536 intervals, 13,480 days, 461 months, 37,396 verified starts. 27 gaps split exactly; unaffected cities' dashboard/derived/episode records equal baseline; non-November monthly rows equal baseline. Actual corrected November: Uzhhorod 5 / 6.066 h; Ternopil 27 / 31.886 h; Chernivtsi 21 / 23.943 h.
+- Actual production Ask JS #312 blob 1cdf25d047be9343211829845e0520750018d9e0: 184 bilingual episode answer checks, 46 November totals, PASS. Unpublished candidate rejected by actual authorization validation; test-only in-memory release-shaped clone used for positive cases; no authorization written into files.
+- Production app.js blob 1380cd404b0e7130b7875482180e4635e47bc4e3: 115 cases, 23 cities × daily/monthly/calendar-week/rolling30/rolling90; finite bounds, daily count localization PASS. This is a function-level check, not browser rendering.
+- Pinned archive builder offline: 415 months, 830 bilingual monthly pages, 984 sitemap URLs, all 46 November pages match corrected dashboard counts and exact seconds. Existing monthly scheduler returns NO_CHANGE if target month already exists; the static archive must be refreshed separately or at next approved monthly deploy. Dynamic data and Ask do not require Netlify.
+- Candidate dashboard sha256 e47b82c8b9ffa56a8c1d08c72718966223d86630d4941a40a2d61118e95e1681; candidate derived sha256 96d2ef441d4dd69fe5afdea91ae08fd37b0c18c38633e8b1a8118a9b09e29785; static index sha256 824d21e68250069b7953bfc2fd388a01cf824df3e28dcc9535517b866e7bc71a.
+- Found actual release blocker: production pin rejects #312 with DST_UTC_BRIDGE_BLOB_MISMATCH. Candidate compatibility patch accepts only exact bridge 7b1ce80613a697b9d0caff6e639f32580aad130b AND exact guard 02f0d991e09b49d872c955d571aebfe3e2eb8371; validates dependency inside generator before import. Old live bridge produces byte-identical reader. Missing/tampered guard or modified bridge rejected. No main merge or production activation.
+
+Remaining: isolated *physical* C2 preparation/writer/readback is not performed because no writes allowed; deploy/release requires separate owner GO, coordinated merge of compatibility first, #312 second, normal guarded C2/C6 selection and readback (physical old rows preserved). Static archive update separately owner-gated. No schedule changes.

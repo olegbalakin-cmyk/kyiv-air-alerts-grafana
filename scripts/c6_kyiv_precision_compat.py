@@ -198,10 +198,21 @@ def kyiv_precision_current_view(selected, canonical_closed, bundle, snap, git_ro
 '''
 
 
-def patch_reader(raw, parser_raw, bridge_raw, collector_raw):
+# Exact reviewed historical gap repair (Draft PR #312); transitive guard
+# dependency must match too. Existing accepted site-prod remains unchanged.
+GAP_BRIDGE_BLOB = "7b1ce80613a697b9d0caff6e639f32580aad130b"
+GAP_GUARD_BLOB = "02f0d991e09b49d872c955d571aebfe3e2eb8371"
+
+
+def patch_reader(raw, parser_raw, bridge_raw, collector_raw, gap_guard_raw=None):
     if git_blob(collector_raw) not in (OLD_COLLECTOR_BLOB,EVIDENCE_COLLECTOR_BLOB):
         raise ValueError("KYIV_COLLECTOR_PIN_MISMATCH")
-    text=patched_bytes(raw,parser_raw,bridge_raw).decode()
+    gap_repair = git_blob(bridge_raw) == GAP_BRIDGE_BLOB
+    if gap_repair and (gap_guard_raw is None or git_blob(gap_guard_raw) != GAP_GUARD_BLOB):
+        raise ValueError("OFFICIAL_HISTORY_GAP_GUARD_PIN_MISMATCH")
+    # Preserve legacy generator byte proof exactly. The successor bridge was
+    # verified explicitly above, and is added only after the old hash passes.
+    text=patched_bytes(raw,parser_raw,None if gap_repair else bridge_raw).decode()
     old='            C6_WEEKDAY_HEATMAP_BLOBS.get(path) == (expected, actual))'
     new=('            C6_WEEKDAY_HEATMAP_BLOBS.get(path) == (expected, actual) or\n'
          '            (path == "scripts/update_data.py" and expected == "cebc2b455fb08ee16e03b9e4fcdb17aa2d9d6833" and actual == "'+COLLECTOR_BLOB+'"))')
@@ -217,6 +228,14 @@ def patch_reader(raw, parser_raw, bridge_raw, collector_raw):
     # successor is added. The ordinary old collector stays compatible.
     replace_once(new, new[:-1]+' or\n'+
          '            (path == "scripts/update_data.py" and expected == "cebc2b455fb08ee16e03b9e4fcdb17aa2d9d6833" and actual == "'+EVIDENCE_COLLECTOR_BLOB+'"))')
+    if gap_repair:
+        old_pred = '            (path == "scripts/update_data.py" and expected == "cebc2b455fb08ee16e03b9e4fcdb17aa2d9d6833" and actual == "'+EVIDENCE_COLLECTOR_BLOB+'"))'
+        replace_once(old_pred, old_pred[:-1]+' or\n'+
+            '            (path == "scripts/apply_ukrainealarm_bridge.py" and expected == "8b95c4b508b9a473240889603f593e399cf8815d" and actual == "'+GAP_BRIDGE_BLOB+'"))')
+        replace_once("    bundle_bytes = (ASSETS/'frozen_october_382_198_bundle.json').read_bytes()",
+            "    guard = args.site/'scripts/official_history_gap_guard.py'\n"
+            "    require(guard.is_file() and blob(guard.read_bytes()) == '"+GAP_GUARD_BLOB+"', 'BLOCKED_GENERATOR_INPUT:GAP_GUARD_BLOB_DRIFT')\n"
+            "    bundle_bytes = (ASSETS/'frozen_october_382_198_bundle.json').read_bytes()")
     # Preserve original historical proof unchanged. Current display membership is
     # a separate field; only exact verified current rows may replace the 14.
     anchor="def frozen_b2_display_selection(snap, canonical_closed, bundle, b2):"
@@ -248,8 +267,11 @@ def main():
     for name in ("generator","site-parser","site-bridge","site-collector"):
         p.add_argument("--"+name,type=Path,required=True)
     args=p.parse_args()
+    bridge_raw=args.site_bridge.read_bytes()
+    guard=args.site_bridge.with_name("official_history_gap_guard.py")
     result=patch_reader(args.generator.read_bytes(),args.site_parser.read_bytes(),
-                        args.site_bridge.read_bytes(),args.site_collector.read_bytes())
+                        bridge_raw,args.site_collector.read_bytes(),
+                        guard.read_bytes() if git_blob(bridge_raw)==GAP_BRIDGE_BLOB and guard.is_file() else None)
     # Use the exact validated reader above; this additive calculation cannot block
     # the established data pipeline when the episode contract is unavailable.
     if __package__:
