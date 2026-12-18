@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-17. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **UI-DAILY-FORECAST-TOOLTIP-TEST-PASS-2026-12-17**.
+**Date:** 2026-12-18. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest accepted transition: **ASK-EPISODE-RECORDS-PREVIEW-2026-12-18**.
 
 ## Working instructions
 
@@ -13,6 +13,8 @@ Latest accepted transition: **UI-DAILY-FORECAST-TOOLTIP-TEST-PASS-2026-12-17**.
 6. Never load entire historical archives, large JSON/SQL dumps or full Actions logs into Work context. Search an exact checkpoint ID and read bounded lines. Save reproducible work promptly; recover interrupted commits before new research.
 
 ## Current tracks and open release gates
+
+- **Ask episode records PREVIEW:** actual shortest/longest/first/last completed episodes over verified history, bilingual; PR #308 draft, Pages and test Worker only; protected positive pending, final negative postcheck inconclusive. Preview uses frozen Dec18 snapshot (banner stale Dec14). Canonical C6 reader integration not active.
 
 - **Daily forecast tooltip TEST PASS, not LIVE:** per-day integer counts and localized full-day duration labels; raw chart values and weekly/monthly/quarterly tooltips unchanged. Candidate and proof below; owner GO required before any release.
 
@@ -33,6 +35,8 @@ Latest accepted transition: **UI-DAILY-FORECAST-TOOLTIP-TEST-PASS-2026-12-17**.
 
 ## Concrete next tasks
 
+- Ask episode records: correct preview banner, finish protected positive/negative smoke, then separate owner GO for active reader integration and production release; no release authorized now.
+
 - Daily forecast tooltip: await owner production GO; port only the verified frontend diff onto the then-current site-prod and recheck the release guards. No deployment authorized by this test.
 
 - Recheck Bing after recrawl. Monthly pin refreshed for 28 blobs in PR #300. Test new wording before widening support.
@@ -49,6 +53,9 @@ Latest accepted transition: **UI-DAILY-FORECAST-TOOLTIP-TEST-PASS-2026-12-17**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-EPISODE-RECORDS-PREVIEW-2026-12-18
+- PR #308 `4fdd425d`, #50259915905 SUCCESS, actual proof #17210865023 SHA256 596456b0dd25f81ab9e4a816b7cc96387ffa78d844f27f9d90524c3153891366. C6 #50232528363 readback #17200045992, site-prod@b7cef78c: 23 cities, 37,457 intervals, 37,367 complete-day starts; 184 actual answers, 24 mocked-security Chromium cases, 284 prior records PASS. WIP@9c2b67f8 #50260216468 Pages deployed, 8/8 live bytes and test Worker readback PASS; final negative HTTP non-JSON parse FAILED, proof #17210352822. Browser shows actual Dec18 generation; positive manual Turnstile pending. Candidate reader not active; no production mutation.
+
 ## UI-DAILY-FORECAST-TOOLTIP-TEST-PASS-2026-12-17
 - Candidate `fix/daily-forecast-tooltip-20261217@a6b0c96e`, Actions #50091275052 SUCCESS; proof #17134460706 SHA256 2802556f20c6a9d327c3d94235eec274c323fabb6d5c44ce1026f5ff0e41fc06. 20 Node tests + completion-model regression, 28 actual Chromium chart cases (UK desktop/EN mobile; Kyiv/Kharkiv, including open-alert cap) PASS. Daily labels/counts rounded for display only, raw series and non-daily tooltip exact parity. First #50090677359 failed on missing generated English route; test-only bilingual build corrected. No site-prod, Netlify, Neon, data or scheduled changes by this track. Owner GO required for production release.
 

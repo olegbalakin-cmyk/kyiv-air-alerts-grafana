@@ -33,6 +33,9 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+
+### ASK-EPISODE-RECORDS-PREVIEW-2026-12-18 — test only, protected smoke incomplete
+- PR #308 `4fdd425d`, #50259915905 SUCCESS, proof #17210865023; actual C6 #50232528363/readback #17200045992, site-prod@b7cef78c; 23 cities, 37,457 intervals, 184 answers, 24 mocked-security Chromium, 284 regression checks PASS. WIP@9c2b67f8 #50260216468 deployed Pages and preview Worker, 8/8 live bytes PASS, proof #17210352822; final negative HTTP JSON parse failed, human Turnstile positive pending. Preview static Dec18 data, banner stale Dec14; generator candidate inactive. No production changes.
 ### UI-DAILY-FORECAST-TOOLTIP-TEST-PASS-2026-12-17
 - Candidate `fix/daily-forecast-tooltip-20261217@a6b0c96e`, Actions #50091275052 SUCCESS; proof #17134460706 SHA256 2802556f20c6a9d327c3d94235eec274c323fabb6d5c44ce1026f5ff0e41fc06. 20 Node tests + completion-model regression, 28 actual Chromium chart cases (UK desktop/EN mobile; Kyiv/Kharkiv, including open-alert cap) PASS. Daily labels/counts rounded for display only, raw series and non-daily tooltip exact parity. First #50090677359 failed on missing generated English route; test-only bilingual build corrected. No site-prod, Netlify, Neon, data or scheduled changes by this track. Owner GO required for production release.
 
