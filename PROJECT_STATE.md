@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-12-18. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18**.
+Latest accepted transition: **ASK-EPISODE-RECORDS-C6-PUBLISHED-2026-12-18**.
 
 ## Working instructions
 
@@ -14,9 +14,9 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18**.
 
 ## Current tracks and open release gates
 
-- **Ask episode records PREVIEW:** actual shortest/longest/first/last completed episodes over verified history, bilingual; PR #308 draft, Pages/test Worker; owner preview PASS, automated negative postcheck inconclusive; frozen Dec18 data. C6 #310 merged `main@2eefd29a`; actual C6 publication pending; preflight PASS.
+- **Ask episode records PREVIEW:** shortest/longest/first/last completed episodes, UK/EN; #308 draft preview PASS by owner, negative automated check inconclusive; frozen Dec18. C6 #310 merged; actual C6 #50288800607 published; preflight PASS; Worker/site pending.
 
-- **Daily forecast tooltip TEST PASS, not LIVE:** per-day integer counts and localized full-day duration labels; raw chart values and weekly/monthly/quarterly tooltips unchanged. Proof below; owner GO required.
+- **Daily forecast tooltip TEST PASS, not LIVE:** per-day integer counts and localized full-day duration labels; raw chart values and weekly/monthly/quarterly tooltips unchanged. Owner GO required.
 
 - **Ask LIVE** on locked Netlify 6b228df0d752650278727dc5. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
 
@@ -35,14 +35,14 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18**.
 
 ## Concrete next tasks
 
-- Ask episode records: owner GO for C6/Worker/site received. Verify actual post-merge C6 publication, then Worker and one guarded Netlify deploy.
+- Ask episode records: owner GO for C6/Worker/site received. C6 publication PASS. Rebind exact candidate to current site-prod, then Worker and one guarded Netlify deploy.
 
 - Daily forecast tooltip: await owner production GO; port only the verified frontend diff onto the then-current site-prod and recheck the release guards. No deployment authorized by this test.
 
 - Recheck Bing after recrawl. Monthly pin refreshed for 28 blobs in PR #300. Test new wording before widening support.
 
-0. Verify next real C6 run with the new Sevastopol parser: all 23 receipts, writer/readback, Git-only publish and zero Netlify. Do not mark physical proof PASS before evidence.
-1. Verify actual Netlify `c6-backup` scheduled invocation and, once both age gates permit, one owner-actor `c6_run_now` C2→Neon→Git-only publish. Production Netlify must remain locked; GitHub cron remains active but unreliable. Verify next physical 23-city C2→Git cycles after UI-race fix PR #221: writer, 21/21 continuity, reader, Git-only publication and zero Netlify. Data/non-UI drift blocks publication; collect anew next cycle or owner `c6_run_now`. Keep stabilization OPEN.
+0. Verify next real C6 run with the new Sevastopol parser: all 23 receipts, writer/readback, Git-only publish and zero Netlify. 
+1. Verify actual Netlify `c6-backup` scheduled invocation and, once both age gates permit, one owner-actor `c6_run_now` C2→Neon→Git-only publish. Production Netlify must remain locked; GitHub cron remains active but unreliable. Verify next physical 23-city C2→Git cycles after UI-race fix PR #221: writer, 21/21 continuity, reader, Git-only publication and zero Netlify. Data/non-UI drift blocks publication; collect anew next cycle or owner `c6_run_now`. Stabilization OPEN.
 2. Monitor Active23 current-day rows after subsequent Git-only cycles, including URL rollover, 23-city parity, stale unclosed cap, clear behavior and trend; no regular Netlify deploys.
 3. DST: no further activation/promotion. Preserve the source UTC fix and exact C2 canonical selector; in the next **scheduled** 23-city proof, verify the same eight witnesses and that three stale UIDs remain absent from calculations. Do not delete physical Neon evidence or enable the superseded research selector in PR #182.
 4. UI/SEO: preserve 415-month archive, Ask runtime and monthly frontend pin; verify next physical monthly addition and no routine Netlify deployments.
@@ -53,6 +53,9 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-EPISODE-RECORDS-C6-PUBLISHED-2026-12-18
+- #50288800607 PASS; 23 cities, 37507 intervals, 13480 days, 461 months; artifact #17225985890; site-prod@d5517f57 Git-only, zero Netlify. Worker/UI pending.
+
 ## ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18
 - Owner GO; #310 merged `2eefd29a`; main docs CI #50276721529 PASS. Actual C6 pending; Worker/Netlify unchanged.
 

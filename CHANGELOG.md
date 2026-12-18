@@ -34,6 +34,9 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 
 <!-- coordination:history:start -->
 
+### ASK-EPISODE-RECORDS-C6-PUBLISHED-2026-12-18
+- #50288800607 SUCCESS, `C6_EPISODE_RECORDS_PASS` (23 cities, 37507 intervals, 13480 days, 461 months); #17225985890; site-prod@d5517f57 Git-only, zero Netlify. Worker/site release pending.
+
 ### ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18 — production release pending
 - Explicit owner GO. #310 squash merged `main@2eefd29a735e4896b99ed839bebc5113f9ea1bcb`; #50276721529 docs CI PASS. Last C6 #50232528363 precedes merge; physical publication with new records not verified. Worker and Netlify unchanged; await actual normal C6, then one guarded release. No Neon, source or schedule changes.
 
