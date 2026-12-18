@@ -140,7 +140,7 @@ def build_pages(template: str) -> tuple[str, str]:
 
 
 import json
-version="20261216-hybrid2"
+version="20261218-episode-records1"
 descs=['Статистика повітряних тривог у 23 містах України. Порівнюйте кількість і тривалість тривог за днями, тижнями, місяцями та роками.', 'Explore air alert statistics for 23 Ukrainian cities. Compare alert counts and time under alert by day, week, month and year.']
 base='https://ukraine-air-alerts.netlify.app/'
 def seo(s,i):

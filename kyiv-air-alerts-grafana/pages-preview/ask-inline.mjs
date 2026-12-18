@@ -1,6 +1,6 @@
 /* Protected, user-facing Ask Data. One request per submission, no saved answers. */
-import {detectedCities,CITIES,dayNum,iso,fromDashboard,validatePlan,execute,formatResult,formatSource,formatDataError,kyivDate,guardClearOrdinal,formatClarification,makeClarificationContext,resolveClarificationInput} from './ask-inline-core.mjs?v=20261216-hybrid1';
-import {fitOpenPeriods} from './ask-inline-calendar.mjs?v=20261216-hybrid1';
+import {detectedCities,CITIES,dayNum,iso,fromDashboard,validatePlan,execute,formatResult,formatSource,formatDataError,kyivDate,guardClearOrdinal,formatClarification,makeClarificationContext,resolveClarificationInput} from './ask-inline-core.mjs?v=20261218-episode-records1';
+import {fitOpenPeriods,episodeExtremumPlan} from './ask-inline-calendar.mjs?v=20261218-episode-records1';
 const root=document.getElementById('askInline');if(!root)throw Error('missing ask panel');
 const q=id=>root.querySelector('#'+id),input=q('askInlineQuestion'),button=q('askInlineSubmit'),status=q('askInlineStatus'),result=q('askInlineResult'),answer=q('askInlineAnswer'),source=q('askInlineSource'),challenge=q('askInlineChallenge'),form=q('askInlineForm');
 const uk=document.documentElement.lang!=='en',lang=uk?'uk':'en';
@@ -109,12 +109,12 @@ async function submit(){
    if(hybrid.field){showClarification({op:'clarify',field:hybrid.field},question,context.rounds,idx);return}
    resetClarification();last=hybrid.text;answer.textContent=last;source.textContent=hybrid.status==='answered'?formatSource(idx.meta.generated_at,lang):'';result.hidden=false;q('askInlineCopy').disabled=false;status.textContent='';report(activeReceipt,hybrid.status,last,idx,true);return
   }
-  const decoded=validatePlan(response.plan);
+  const decoded=validatePlan(episodeExtremumPlan(question,asOf)??response.plan);
   if(decoded.op==='clarify'){showClarification(decoded,question,context.rounds,idx);return}
   resetClarification();
   const plan=guardClearOrdinal(decoded,question),effective=validatePlan(fitOpenPeriods(plan,question,asOf,idx));
   let derived=null;
-  if(effective.op==='longest_alert'){
+  if(['longest_alert','shortest_alert','first_alert','last_alert'].includes(effective.op)){
    status.textContent=T.data;
    const url=new URL('site_derived.json',cfg.dataUrl);
    try{const d=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)});if(!d.ok)throw Error('data');derived=await d.json()}catch{throw Error('data')}

@@ -1,5 +1,5 @@
 // Relative dates are calculated independently of the LLM, in Europe/Kyiv calendar days.
-import {dayNum,iso,normalizeQueryHints,OPS,validatePlan,detectedCities,metricHint} from './ask-inline-core.mjs?v=20261216-hybrid1';
+import {dayNum,iso,normalizeQueryHints,OPS,validatePlan,detectedCities,metricHint} from './ask-inline-core.mjs?v=20261218-episode-records1';
 function range(from,to){return {from,to}}
 function fullRange(from,to){return dayNum(from)<=dayNum(to)?range(from,to):null}
 function monthStart(y,m){return String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-01'}
@@ -130,7 +130,29 @@ function bareRankMonth(q,asOf){
  const to=end>=asOf?iso(dayNum(asOf)-1):end;
  return fullRange(from,to);
 }
+// Narrow all-history single-episode extrema, not daily totals or interval-filtered queries.
+const EPISODE_SHORTEST=/(?:найкоротш\p{L}*\s+(?:повітрян\p{L}*\s+)?тривог\p{L}*|самая\s+короткая\s+(?:воздушная\s+)?тревога|(?:shortest|briefest)\s+(?:single\s+)?(?:air[- ]raid\s+)?alert\b(?![- ]free)|najkrótsz\p{L}*\s+alarm\p{L}*|nejkratš\p{L}*\s+(?:leteck\p{L}*\s+)?poplach\p{L}*|kürzest\p{L}*\s+luftalarm\p{L}*|alerte\s+(?:aérienne\s+)?la\s+plus\s+courte|alerta\s+(?:aérea\s+)?más\s+corta)/iu;
+const EPISODE_LONGEST=/(?:найдовш\p{L}*\s+(?:повітрян\p{L}*\s+)?тривог\p{L}*|самая\s+длинная\s+(?:воздушная\s+)?тревога|longest\s+(?:single\s+)?(?:air[- ]raid\s+)?alert\b(?![- ]free)|najdłuższ\p{L}*\s+alarm\p{L}*|nejdelš\p{L}*\s+(?:leteck\p{L}*\s+)?poplach\p{L}*|längst\p{L}*\s+luftalarm\p{L}*|alerte\s+(?:aérienne\s+)?la\s+plus\s+longue|alerta\s+(?:aérea\s+)?más\s+larga)/iu;
+const EPISODE_FIRST=/(?:перш(?:а|ої|у|ою)\s+(?:повітрян\p{L}*\s+)?тривог(?:а|и|у|ою)|перв(?:ая|ой|ую)\s+(?:воздушн\p{L}*\s+)?тревог(?:а|и|у|ой)|\bfirst\s+(?:single\s+)?(?:air[- ]raid\s+)?alert\b(?![- ]free)|pierwsz\p{L}*\s+alarm\p{L}*|první\s+(?:leteck\p{L}*\s+)?poplach\p{L}*|erst\p{L}*\s+luftalarm\p{L}*|première\s+alerte(?:\s+aérienne)?|primera\s+alerta(?:\s+aérea)?)/iu;
+const EPISODE_LAST=/(?:останн(?:я|ьої|ю|ьою)\s+(?:повітрян\p{L}*\s+)?тривог(?:а|и|у|ою)|востаннє\s+(?:була\s+|почалася\s+|лунала\s+)?(?:повітрян\p{L}*\s+)?тривога|последн(?:яя|ей|юю)\s+(?:воздушн\p{L}*\s+)?тревог(?:а|и|у|ой)|\b(?:last|latest|most recent)\s+(?:single\s+)?(?:air[- ]raid\s+)?alert\b(?![- ]free)|ostatni\p{L}*\s+alarm\p{L}*|poslední\s+(?:leteck\p{L}*\s+)?poplach\p{L}*|letzt\p{L}*\s+luftalarm\p{L}*|dernière\s+alerte(?:\s+aérienne)?|última\s+alerta(?:\s+aérea)?)/iu;
+export function episodeExtremumPlan(question,asOf){
+ const q=String(question||'').normalize('NFC').replace(/\[clarification: city\]/giu,' ');
+ const intents=[['shortest_alert',EPISODE_SHORTEST],['longest_alert',EPISODE_LONGEST],['first_alert',EPISODE_FIRST],['last_alert',EPISODE_LAST]].filter(([,re])=>re.test(q));
+ if(!intents.length)return null;
+ if(intents.length!==1||(/(?:найкоротш|shortest|briefest)/iu.test(q)&&/(?:найдовш|longest)/iu.test(q))||/(?:перш\p{L}*\s+(?:та|і|й)\s+останн|first\s+and\s+last)/iu.test(q)||NONHISTORICAL.test(q)||COMPARE_INTENT.test(q)||GEO_RANK.test(q)||CLEAR_INTENT.test(q)||WEEKDAY_QUESTION.test(q))return {op:'unsupported'};
+ // Strip ONLY the recognized single-episode phrase before looking for date
+ // conditions ("last alert" is not the same as "last month").
+ const [op,re]=intents[0];
+ const t=q.replace(re,' ').replace(FULL_HISTORY,' ').replace(/since\s+(?:the\s+)?records?\s+began|since\s+(?:the\s+)?start\s+of\s+(?:the\s+)?observations|за\s+всю\s+доступну\s+історію/giu,' ');
+ if(PERIOD_CUE.test(normalizeQueryHints(t))||calendarPeriods(t,asOf).length||/\b(?:except|only|excluding|during|night|days|weekends|second|third|top|under|over|before|after)\b|(?:крім|тільки|лише|за винятком|вночі|вдень|вихідн|друг[ауі]|треть[ауі]|област)/iu.test(t))return {op:'unsupported'};
+ const cities=detectedCities(q);
+ if(!cities.length)return {op:'clarify',field:'city'};
+ if(cities.length!==1)return {op:'unsupported'};
+ return {op,city:cities[0]};
+}
+
 export function guardClarification(p,question,asOf){
+ const episode=episodeExtremumPlan(question,asOf);if(episode)return validatePlan(episode);
  if(!p||typeof p!=='object'||Array.isArray(p)||!OPS.includes(p.op))return p;
  if(p.op==='clarify'||p.op==='unsupported')validatePlan(p);
  // Preserve existing strict future-date and unsupported-domain behavior.

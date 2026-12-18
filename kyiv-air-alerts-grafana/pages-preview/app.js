@@ -716,6 +716,19 @@ function $(id) { return document.getElementById(id); }
 function fmt(v, digits = 1) {
   return v === null || v === undefined || Number.isNaN(Number(v)) ? "—" : Number(v).toFixed(digits);
 }
+// Display-only count formatting: the completion model and plotted data retain full precision.
+function formatDailyForecastCount(value) {
+  const count = Math.round(value);
+  const last = count % 10, lastTwo = count % 100;
+  const ukNoun = lastTwo >= 11 && lastTwo <= 14 ? "тривог" :
+    last === 1 ? "тривога" : last >= 2 && last <= 4 ? "тривоги" : "тривог";
+  return tr(`${count} ${ukNoun}`, `${count} ${count === 1 ? "alert" : "alerts"}`);
+}
+function cityIntensityForecastHoursLabel(period) {
+  return period === "daily28"
+    ? tr("Прогноз загальної тривалості за добу: ", "Forecast total duration for the day: ")
+    : tr("Прогноз середнього за повний період: ", "Forecast full-period daily mean: ");
+}
 function formatDurationMinutes(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return "—";
@@ -3126,7 +3139,7 @@ function renderCity() {
     },
     {
       type: "line",
-      label: tr("Тривог / день","Alerts / day"),
+      label: period === "daily28" ? tr("Тривог","Alerts") : tr("Тривог / день","Alerts / day"),
       data: countRows.map(r => r.alerts_per_day),
       yAxisID: "yAlerts",
       borderColor: COLORS[1],
@@ -3148,8 +3161,8 @@ function renderCity() {
     // The alert-frequency forecast remains a separate hollow green diamond.
     intensityDatasets.push({
       type:"line",_isCompletion:true,
-      label:tr("Прогноз за весь період · тривоги / день",
-               "Full-period forecast · alerts/day"),
+      label:period === "daily28" ? tr("Прогноз до кінця доби","Forecast by end of day") :
+        tr("Прогноз за весь період · тривоги / день","Full-period forecast · alerts/day"),
       data:rows.map((_,j)=>j===i?completion.expectedAlerts/completion.days:null),
       yAxisID:"yAlerts",borderColor:"#b8ffc5",
       pointStyle:"rectRot",pointRadius:7,pointHoverRadius:9,
@@ -3161,7 +3174,7 @@ function renderCity() {
   if (period === "daily28" && explosion?.strict_daily) {
     intensityDatasets.push({
       type: "line",
-      label: tr("З повідомленням про вибухи / день","With reported explosions / day"),
+      label: tr("З повідомленням про вибухи","With reported explosions"),
       data: rows.map(row => (
         isPartialPeriod(row) && !Object.prototype.hasOwnProperty.call(explosion.strict_daily, row.date)
           ? null
@@ -3284,8 +3297,7 @@ function renderCity() {
                     formatDurationHours(o.combinedHours)
                 ];
                 if(Number.isFinite(active23Forecast))
-                  lines.push(tr("Прогноз середнього за повний період: ",
-                    "Forecast full-period daily mean: ")+formatDurationHours(active23Forecast));
+                  lines.push(cityIntensityForecastHoursLabel(period)+formatDurationHours(active23Forecast));
                 return lines;
               }
               if (completion && context.dataIndex===rows.length-1) {
@@ -3299,18 +3311,19 @@ function renderCity() {
                     : tr("Прогноз дорівнює факту: ","Forecast equals actual: ");
                   return [
                     `${context.dataset.label}: ${formatDurationHours(actual)}`,
-                    tr("Прогноз середнього за повний період: ","Forecast full-period daily mean: ")+
-                      formatDurationHours(forecast),
+                    cityIntensityForecastHoursLabel(period)+formatDurationHours(forecast),
                     relation+formatDurationHours(delta)
                   ];
                 }
                 if(context.dataset._isCompletion)
-                  return tr("Прогноз повного періоду: ","Full-period forecast: ")+
-                    fmt(context.parsed.y,2)+tr(" тривог/день"," alerts/day");
+                   return period === "daily28"
+                     ? tr("Прогноз до кінця доби: ","Forecast by end of day: ")+formatDailyForecastCount(context.parsed.y)
+                     : tr("Прогноз повного періоду: ","Full-period forecast: ")+
+                       fmt(context.parsed.y,2)+tr(" тривог/день"," alerts/day");
               }
               if(context.dataset.yAxisID==="yHours")
                 return `${context.dataset.label}: ${formatDurationHours(context.parsed.y)}`;
-              return `${context.dataset.label}: ${fmt(context.parsed.y,2)}`;
+              return `${context.dataset.label}: ${fmt(context.parsed.y,period === "daily28" && context.dataset.yAxisID === "yAlerts" ? 0 : 2)}`;
             },
             footer(items) {
               const i = items?.[0]?.dataIndex ?? -1;
@@ -3407,7 +3420,7 @@ function renderCity() {
           beginAtZero: true,
           ticks: { color: TEXT },
           grid: { drawOnChartArea: false },
-          title: { display: true, text: tr("Тривог / день","Alerts / day"), color: TEXT }
+          title: { display: true, text: period === "daily28" ? tr("Тривог","Alerts") : tr("Тривог / день","Alerts / day"), color: TEXT }
         }
       }
     }
