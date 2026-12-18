@@ -2,7 +2,7 @@
 import copy,json,sys,ast,hashlib
 from pathlib import Path
 from collections import defaultdict
-from scripts.c6_episode_records import refresh_episode_records
+from scripts.c6_episode_records import refresh_episode_records,dt,day
 p, reader, prev=map(Path,sys.argv[1:4])
 read=lambda f:json.loads(f.read_text())
 manifest=read(p/'sha256_manifest.json')
@@ -31,7 +31,10 @@ saved=copy.deepcopy(derived)
 assert refresh_episode_records(idx,derived,bycity)
 assert derived==saved
 # Missing source data => preserve all existing fields and omit stale new records.
-bad=copy.deepcopy(bycity); bad['kyiv'].pop()
+bad=copy.deepcopy(bycity)
+city=idx['cities']['kyiv']
+witness=next(i for i,(a,b) in enumerate(bad['kyiv']) if city['start']<=day(dt(a)).isoformat()<=city['end'])
+bad['kyiv'].pop(witness)
 assert not refresh_episode_records(idx,derived,bad)
 assert derived==original
 print('ACTUAL_INTEGRATION_REPEAT_AND_FAIL_CLOSED_PASS',len(idx['cities']))
