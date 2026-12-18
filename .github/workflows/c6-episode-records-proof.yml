@@ -1,0 +1,56 @@
+name: C6 episode records integration offline production gate
+on:
+  push:
+    branches: [fix/c6-episode-records-20261218]
+    paths: ['.github/workflows/c6-episode-records-proof.yml']
+  pull_request:
+    branches: [main]
+    paths: ['scripts/c6_episode_records.py', 'scripts/c6_kyiv_precision_compat.py', 'tests/check_episode_records_actual.py', '.github/workflows/c6-episode-records-proof.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82a7cc775ed2f2a6fd0134440db709690f0c04d1
+          path: reader
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/checkout@v4
+        with:
+          ref: b7cef78c66cb3df8c5a28acf42dd22324fa1c684
+          path: site
+          persist-credentials: false
+          sparse-checkout: kyiv-air-alerts-grafana/scripts
+      - name: Pinned actual C6 and tested episode evidence, no database calls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir c6 accepted proof
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17200045992/zip" > c6.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17210865023/zip" > accepted.zip
+          sha256sum -c <<'HASH'
+          110d1b591c962b7e65818e1e3db1b12527e67a347b95cc843c70a403d79536d3  c6.zip
+          596456b0dd25f81ab9e4a816b7cc96387ffa78d844f27f9d90524c3153891366  accepted.zip
+          HASH
+          unzip -q c6.zip -d c6
+          unzip -q accepted.zip -d accepted
+          p=site/kyiv-air-alerts-grafana/scripts
+          python scripts/c6_kyiv_precision_compat.py --generator reader/scripts/neon_json_shadow_generator.py --site-parser "$p/add_sevastopol_exact.py" --site-bridge "$p/apply_ukrainealarm_bridge.py" --site-collector "$p/update_data.py" | tee proof/reader.txt
+          cmp scripts/c6_episode_records.py reader/scripts/c6_episode_records.py
+          PYTHONPATH=. python tests/check_episode_records_actual.py c6/c6-live-proof reader/scripts/neon_json_shadow_generator.py accepted/actual/site_derived.json | tee proof/actual.txt
+          python -m unittest discover -s tests -p test_c6_neon_release_binding.py -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c6-episode-records-integration-proof
+          path: proof/
+          retention-days: 30

@@ -250,8 +250,21 @@ def main():
     args=p.parse_args()
     result=patch_reader(args.generator.read_bytes(),args.site_parser.read_bytes(),
                         args.site_bridge.read_bytes(),args.site_collector.read_bytes())
+    # Use the exact validated reader above; this additive calculation cannot block
+    # the established data pipeline when the episode contract is unavailable.
+    if __package__:
+        from .c6_episode_records import patch_generator
+    else:
+        from c6_episode_records import patch_generator
+    result = patch_generator(result)
+    helper = Path(__file__).with_name("c6_episode_records.py")
+    target = args.generator.with_name(helper.name)
+    if target.exists():
+        raise ValueError("EPISODE_HELPER_TARGET_EXISTS")
+    target.write_bytes(helper.read_bytes())
     args.generator.write_bytes(result)
     print("KYIV_PRECISION_EXACT_READER_PIN_PASS sha256="+hashlib.sha256(result).hexdigest())
 
 if __name__=="__main__":
     main()
+
