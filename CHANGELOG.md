@@ -33,6 +33,9 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### HISTORICAL-GAP-REPAIR-MERGED-PUBLISH-PENDING-2026-12-18 — code merged, not live
+- Owner GO; #314 main@32fd3c73 and #312 site-prod@b3e3fea8 merged; exact bridge pin verified, CI PASS. Routine C6 Git-only publication and live verification pending; no Netlify/static archive deploy.
+
 
 ### HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18 — DRAFT, not live
 - #312 `306e3bc9` on site-prod; Dec4 #47411888953 / artifact 15884938314 and upstream Vadimkin@816173c4 prove wrong merged rows; Dec18 actual C2 #50288800607 / artifact 17224149370: 27 conflicts in 15 cities, 37,507→37,536 intervals, 652.545 excess hours. 11 tests, 23-city aggregation and Ask summary offline PASS. Full isolated pipeline/readback & owner GO pending; production, Neon, source and schedule unchanged.
