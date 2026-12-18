@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-12-18. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-EPISODE-RECORDS-C6-PUBLISHED-2026-12-18**.
+Latest accepted transition: **ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18**.
 
 ## Working instructions
 
@@ -14,11 +14,11 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-C6-PUBLISHED-2026-12-18**.
 
 ## Current tracks and open release gates
 
-- **Ask episode records PREVIEW:** shortest/longest/first/last completed episodes, UK/EN; #308 draft preview PASS by owner, negative automated check inconclusive; frozen Dec18. C6 #310 merged; actual C6 #50288800607 published; preflight PASS; Worker/site pending.
+- **Ask episode records LIVE:** shortest/longest/first/last completed episodes, UK/EN; C6 #50288800607 published; Worker/site release #50310385303 PASS.
 
-- **Daily forecast tooltip TEST PASS, not LIVE:** per-day integer counts and localized full-day duration labels; raw chart values and weekly/monthly/quarterly tooltips unchanged. Owner GO required.
+- **Daily forecast tooltip LIVE:** integer daily counts and localized duration labels; raw values and longer-period means unchanged, #50310385303 PASS.
 
-- **Ask LIVE** on locked Netlify 6b228df0d752650278727dc5. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
+- **Ask LIVE** on locked Netlify 6b253cb9efd978af1b4d3d60. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -35,9 +35,9 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-C6-PUBLISHED-2026-12-18**.
 
 ## Concrete next tasks
 
-- Ask episode records: owner GO for C6/Worker/site received. C6 publication PASS. Rebind exact candidate to current site-prod, then Worker and one guarded Netlify deploy.
+- Ask episode records: LIVE; positive human Turnstile retest and next routine C6 proof pending.
 
-- Daily forecast tooltip: await owner production GO; port only the verified frontend diff onto the then-current site-prod and recheck the release guards. No deployment authorized by this test.
+- Daily forecast tooltip: LIVE; monitor daily integer display and retain raw precision.
 
 - Recheck Bing after recrawl. Monthly pin refreshed for 28 blobs in PR #300. Test new wording before widening support.
 
@@ -53,6 +53,9 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-C6-PUBLISHED-2026-12-18**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18
+- Owner GO; #50310385303 SUCCESS, proof #17230894808 SHA256 3e3e6db85106e08ea4c30920bd3b6044413b9fe59c2d592e5336398baa1402d0; site-prod@26b69066e7fac91068dc84d002b915202d1e0658, Netlify 6b253cb9efd978af1b4d3d60 READY/published/locked. C6 #50288800607 published 23-city records. 184 answers, 24 Ask browser cases, 28 chart cases, 56 assets/50 pages and UK/EN live smoke PASS; prior/new Worker protection, code readback, settings unchanged; monthly 28-blob pin simulation PASS. No Neon, source collection or schedule changes. Human positive Turnstile pending.
+
 ## ASK-EPISODE-RECORDS-C6-PUBLISHED-2026-12-18
 - #50288800607 PASS; 23 cities, 37507 intervals, 13480 days, 461 months; artifact #17225985890; site-prod@d5517f57 Git-only, zero Netlify. Worker/UI pending.
 
