@@ -1,0 +1,51 @@
+name: Record accepted combined production release
+on:
+  push:
+    branches: [release/ask-episode-records-20261218]
+    paths: ['.github/workflows/ask-episode-records-documentation.yml']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  docs:
+    if: github.actor == 'olegbalakin-cmyk' && github.run_attempt == 1 && github.event.head_commit.message == 'Record accepted Ask and forecast production release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/ask-episode-release-20261218
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: docs/ask-c6-physical-publish-20261218
+          path: docs-branch
+          fetch-depth: 0
+      - name: Confirm accepted deployment and archive evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/50310385303" --jq .conclusion | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17230894808/zip" > release-proof.zip
+          echo '3e3e6db85106e08ea4c30920bd3b6044413b9fe59c2d592e5336398baa1402d0  release-proof.zip' | sha256sum -c
+          unzip -q release-proof.zip -d release-proof
+          cd docs-branch
+          test "$(git rev-parse HEAD)" = 731b4817a348b9e594a65291fc98a503f761a4ba
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = 71a939dfa9aed1fcd50ad19fe0ed04b4ad13fc9c
+          git fetch origin site-prod
+          git merge-base --is-ancestor 26b69066e7fac91068dc84d002b915202d1e0658 FETCH_HEAD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 ../docs/ask-episode-release-20261218/accepted.py
+          git add PROJECT_STATE.md CHANGELOG.md ops/seo_monthly_frontend_pin.json
+          git commit -m "Record accepted Ask and integer forecast release"
+          python3 scripts/coordination_docs.py archive --dry-run --date 2026-12-18
+          python3 scripts/coordination_docs.py archive --source-ref "$(git rev-parse HEAD)" --date 2026-12-18
+          python3 scripts/coordination_docs.py check
+          python3 scripts/coordination_docs.py verify --base-ref origin/main
+          python3 -m unittest discover -s tests -p 'test_coordination_docs.py' -v
+          git add PROJECT_STATE.md CHANGELOG.md docs/coordination-archive
+          git commit -m "Archive previous coordination checkpoints exactly"
+          git push origin HEAD:refs/heads/docs/ask-c6-physical-publish-20261218
+          gh workflow run coordination-docs.yml --ref docs/ask-c6-physical-publish-20261218
