@@ -34,6 +34,9 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 
 <!-- coordination:history:start -->
 
+### ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18 — production release pending
+- Explicit owner GO. #310 squash merged `main@2eefd29a735e4896b99ed839bebc5113f9ea1bcb`; #50276721529 docs CI PASS. Last C6 #50232528363 precedes merge; physical publication with new records not verified. Worker and Netlify unchanged; await actual normal C6, then one guarded release. No Neon, source or schedule changes.
+
 ### ASK-EPISODE-RECORDS-RELEASE-PREFLIGHT-2026-12-18 — not LIVE
 - Owner reports test works; site GO. C6 integration PR #310 `db48fc25` #50262617622 PASS #17211317363. Exact production bundle preflight #50263562652 PASS #17211033544: 5 changed, 1007 unchanged, actual 23-city repeat/fail-closed, 184 answers, 24 browsers, 284 regression, 46-page monthly simulation. Separate C6 owner approval pending; no live mutation.
 
