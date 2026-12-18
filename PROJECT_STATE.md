@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-12-18. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18**.
+Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18**. Latest accepted production transition: **ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18**.
 
 ## Working instructions
 
@@ -13,6 +13,8 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18
 6. Never load entire historical archives, large JSON/SQL dumps or full Actions logs into Work context. Search an exact checkpoint ID and read bounded lines. Save reproducible work promptly; recover interrupted commits before new research.
 
 ## Current tracks and open release gates
+
+- **Historical gap repair DRAFT #312:** 27 November conflicts in 15 cities traced to resumed Vadimkin CSV export; 23-city offline replay PASS, no live correction yet. Preserve static seam and physical Neon evidence. Isolated C2/full C6 readback required before release.
 
 - **Ask episode records LIVE:** shortest/longest/first/last completed episodes, UK/EN; C6 #50288800607 published; Worker/site release #50310385303 PASS.
 
@@ -35,6 +37,8 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18
 
 ## Concrete next tasks
 
+- Historical gap repair #312: isolated source-bound C2 no writer/publish; verify exact corrected intervals and full C6 projection / forecast / Ask / archives; owner-gated live activation after PASS. No routine Netlify deploy.
+
 - Ask episode records: LIVE; positive human Turnstile retest and next routine C6 proof pending.
 
 - Daily forecast tooltip: LIVE; monitor daily integer display and retain raw precision.
@@ -53,6 +57,9 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18
+- Draft #312 `306e3bc950f0236be791625c797c6be5a7b9f738`; actual Dec4 run #47411888953 (artifact 15884938314), Vadimkin@816173c4 CSV, Dec18 C2 #50288800607 artifact 17224149370 and C6 17225985890. 27 conflicts/15 cities, 37,507→37,536 intervals, 652.545 excess hours; 11 tests and 23-city aggregation/Ask summary offline PASS. Proof in PR docs/official-history-gap-20261218. Full isolated C2/C6 and actual publication pending; no production, Neon, source or schedule change.
+
 ## ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18
 - Owner GO; #50310385303 SUCCESS, proof #17230894808 SHA256 3e3e6db85106e08ea4c30920bd3b6044413b9fe59c2d592e5336398baa1402d0; site-prod@26b69066e7fac91068dc84d002b915202d1e0658, Netlify 6b253cb9efd978af1b4d3d60 READY/published/locked. C6 #50288800607 published 23-city records. 184 answers, 24 Ask browser cases, 28 chart cases, 56 assets/50 pages and UK/EN live smoke PASS; prior/new Worker protection, code readback, settings unchanged; monthly 28-blob pin simulation PASS. No Neon, source collection or schedule changes. Human positive Turnstile pending.
 
