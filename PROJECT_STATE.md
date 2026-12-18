@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
 **Date:** 2026-12-18. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest accepted transition: **ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18**.
+Latest accepted transition: **ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18**.
 
 ## Working instructions
 
@@ -14,11 +14,11 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18**.
 
 ## Current tracks and open release gates
 
-- **Ask episode records PREVIEW:** actual shortest/longest/first/last completed episodes over verified history, bilingual; PR #308 draft, Pages/test Worker; owner preview PASS, automated negative postcheck inconclusive; frozen Dec18 data. C6 #310 merged `main@2eefd29a`; actual C6 publication pending; preflight PASS.
+- **Ask episode records LIVE:** shortest/longest/first/last completed episodes, UK/EN; C6 #50288800607 published; Worker/site release #50310385303 PASS.
 
-- **Daily forecast tooltip TEST PASS, not LIVE:** per-day integer counts and localized full-day duration labels; raw chart values and weekly/monthly/quarterly tooltips unchanged. Proof below; owner GO required.
+- **Daily forecast tooltip LIVE:** integer daily counts and localized duration labels; raw values and longer-period means unchanged, #50310385303 PASS.
 
-- **Ask LIVE** on locked Netlify 6b228df0d752650278727dc5. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
+- **Ask LIVE** on locked Netlify 6b253cb9efd978af1b4d3d60. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -35,14 +35,14 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18**.
 
 ## Concrete next tasks
 
-- Ask episode records: owner GO for C6/Worker/site received. Verify actual post-merge C6 publication, then Worker and one guarded Netlify deploy.
+- Ask episode records: LIVE; positive human Turnstile retest and next routine C6 proof pending.
 
-- Daily forecast tooltip: await owner production GO; port only the verified frontend diff onto the then-current site-prod and recheck the release guards. No deployment authorized by this test.
+- Daily forecast tooltip: LIVE; monitor daily integer display and retain raw precision.
 
 - Recheck Bing after recrawl. Monthly pin refreshed for 28 blobs in PR #300. Test new wording before widening support.
 
-0. Verify next real C6 run with the new Sevastopol parser: all 23 receipts, writer/readback, Git-only publish and zero Netlify. Do not mark physical proof PASS before evidence.
-1. Verify actual Netlify `c6-backup` scheduled invocation and, once both age gates permit, one owner-actor `c6_run_now` C2→Neon→Git-only publish. Production Netlify must remain locked; GitHub cron remains active but unreliable. Verify next physical 23-city C2→Git cycles after UI-race fix PR #221: writer, 21/21 continuity, reader, Git-only publication and zero Netlify. Data/non-UI drift blocks publication; collect anew next cycle or owner `c6_run_now`. Keep stabilization OPEN.
+0. Verify next real C6 run with the new Sevastopol parser: all 23 receipts, writer/readback, Git-only publish and zero Netlify. 
+1. Verify actual Netlify `c6-backup` scheduled invocation and, once both age gates permit, one owner-actor `c6_run_now` C2→Neon→Git-only publish. Production Netlify must remain locked; GitHub cron remains active but unreliable. Verify next physical 23-city C2→Git cycles after UI-race fix PR #221: writer, 21/21 continuity, reader, Git-only publication and zero Netlify. Data/non-UI drift blocks publication; collect anew next cycle or owner `c6_run_now`. Stabilization OPEN.
 2. Monitor Active23 current-day rows after subsequent Git-only cycles, including URL rollover, 23-city parity, stale unclosed cap, clear behavior and trend; no regular Netlify deploys.
 3. DST: no further activation/promotion. Preserve the source UTC fix and exact C2 canonical selector; in the next **scheduled** 23-city proof, verify the same eight witnesses and that three stale UIDs remain absent from calculations. Do not delete physical Neon evidence or enable the superseded research selector in PR #182.
 4. UI/SEO: preserve 415-month archive, Ask runtime and monthly frontend pin; verify next physical monthly addition and no routine Netlify deployments.
@@ -53,24 +53,8 @@ Latest accepted transition: **ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18**.
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
-## ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18
-- Owner GO; #310 merged `2eefd29a`; main docs CI #50276721529 PASS. Actual C6 pending; Worker/Netlify unchanged.
-
-## ASK-EPISODE-RECORDS-RELEASE-PREFLIGHT-2026-12-18
-- PR #310 `db48fc25`, #50262617622 PASS, proof #17211317363; actual 23-city repeat and fail-closed data isolation, five binding tests. Release preflight `b9487e0b` #50263562652 PASS, artifact #17211033544 SHA256 7686092edc592f9e6959e82bf988d9d479bcd45c3c3fe2df3316d44dd635e59b; 5/1007 changed/unchanged, 184 answers, 24 browsers, 284 regressions, 46-page monthly simulation. C6 explicit approval pending; no live changes.
-
-## ASK-EPISODE-RECORDS-PREVIEW-2026-12-18
-- PR #308 `4fdd425d`, #50259915905 SUCCESS, actual proof #17210865023 SHA256 596456b0dd25f81ab9e4a816b7cc96387ffa78d844f27f9d90524c3153891366. C6 #50232528363 readback #17200045992, site-prod@b7cef78c: 23 cities, 37,457 intervals, 37,367 complete-day starts; 184 actual answers, 24 mocked-security Chromium cases, 284 prior records PASS. WIP@9c2b67f8 #50260216468 Pages deployed, 8/8 live bytes and test Worker readback PASS; final negative HTTP non-JSON parse FAILED, proof #17210352822. Browser shows actual Dec18 generation; positive manual Turnstile pending. Candidate reader not active; no production mutation.
-
-## UI-DAILY-FORECAST-TOOLTIP-TEST-PASS-2026-12-17
-- Candidate `fix/daily-forecast-tooltip-20261217@a6b0c96e`, Actions #50091275052 SUCCESS; proof #17134460706 SHA256 2802556f20c6a9d327c3d94235eec274c323fabb6d5c44ce1026f5ff0e41fc06. 20 Node tests + completion-model regression, 28 actual Chromium chart cases (UK desktop/EN mobile; Kyiv/Kharkiv, including open-alert cap) PASS. Daily labels/counts rounded for display only, raw series and non-daily tooltip exact parity. First #50090677359 failed on missing generated English route; test-only bilingual build corrected. No site-prod, Netlify, Neon, data or scheduled changes by this track. Owner GO required for production release.
-
-## ASK-EXAMPLES-LIVE-2026-12-16
-- Owner GO. 33370ab7 #49819635801 PASS, proof #17008444506 SHA256 60cdb9061c49cb1f9e2beaaa6cfabdec68137ec62ab5a5790006a20a6ebbb59d. Production Worker only. Exact UK/EN examples use validated plans after rate and challenge checks, journal retained. Expanded 23-city rank recognition. 20 simulated UI submissions, four edited ranks, protection before/after, code readback and settings checks PASS. Positive human retest pending. Netlify, data and monthly pin unchanged.
-
-## ASK-HYBRID-LIVE-2026-12-16
-- Owner GO. site-prod@61ff2931, #49803187630 published, #49804128802 PASS, Netlify 6b228df0d752650278727dc5 READY+locked. Records, guarded day/month calculations and UK/EN SEO. Proof #17003392519 SHA256 3dd254feffcffad932570b37423caee08cee3b4f40f60cab5e238eb5028927ed.
-
+## ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18
+- Owner GO; #50310385303 SUCCESS, proof #17230894808 SHA256 3e3e6db85106e08ea4c30920bd3b6044413b9fe59c2d592e5336398baa1402d0; site-prod@26b69066e7fac91068dc84d002b915202d1e0658, Netlify 6b253cb9efd978af1b4d3d60 READY/published/locked. C6 #50288800607 published 23-city records. 184 answers, 24 Ask browser cases, 28 chart cases, 56 assets/50 pages and UK/EN live smoke PASS; prior/new Worker protection, code readback, settings unchanged; monthly 28-blob pin simulation PASS. No Neon, source collection or schedule changes. Human positive Turnstile pending.
 
 <!-- coordination:history:end -->
 
