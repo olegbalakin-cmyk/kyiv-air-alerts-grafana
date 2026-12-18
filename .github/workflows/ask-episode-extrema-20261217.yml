@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Verify actual C6 lineage and exact previous Worker; no publication
+      - name: Verify actual C6 lineage and exact previous Worker; guard alert-free time
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
