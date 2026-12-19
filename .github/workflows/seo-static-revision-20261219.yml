@@ -1,0 +1,47 @@
+name: Owner-approved November historical archive revision (one shot)
+on:
+  push:
+    branches: [release/seo-static-revision-20261219]
+    paths:
+      - '.github/workflows/seo-static-revision-20261219.yml'
+permissions:
+  contents: read
+concurrency:
+  group: netlify-production-site
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/release/seo-static-revision-20261219' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 16ebec332d9eb31df160e036a585dbe77116f898
+          path: production-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Unit gates for existing monthly policy (no deployment)
+        run: python3 -m unittest discover -s tests -p 'test_seo_monthly_*.py' -v
+      - name: Re-export verified generation and test full static archive
+        run: python3 ops/seo_static_revision_20261219.py prepare --source production-source --proof revision-proof
+      - name: Publish once after full preflight and relock
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: python3 ops/seo_static_revision_20261219.py publish --source production-source --proof revision-proof
+      - name: Retain release proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-static-revision-proof-${{ github.run_id }}
+          path: revision-proof/
+          if-no-files-found: warn
+          retention-days: 30
