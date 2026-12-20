@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-18. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18**. Latest accepted production transition: **HISTORICAL-GAP-REPAIR-LIVE-2026-12-18**.
+**Date:** 2026-12-20. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18**. Latest accepted production transition: **STATIC-ARCHIVE-HISTORICAL-REVISION-LIVE-2026-12-20**.
 
 ## Working instructions
 
@@ -14,13 +14,13 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 
 ## Current tracks and open release gates
 
-- **Historical gap repair LIVE:** #312/#314; manual C6 #50339076703 corrected 27 conflicts in 15 cities (652.544 excess hours); Neon readback and Git-only publish PASS, live November table 23 cities. Static archive deployment deferred.
+- **Historical gap repair LIVE:** #312/#314; manual C6 #50339076703 corrected 27 conflicts in 15 cities (652.544 excess hours); Neon readback and Git-only publish PASS, live November table 23 cities. Static archive refreshed 2026-12-20.
 
 - **Ask episode records LIVE:** shortest/longest/first/last completed episodes, UK/EN; C6 #50288800607 published; Worker/site release #50310385303 PASS.
 
 - **Daily forecast tooltip LIVE:** integer daily counts and localized duration labels; raw values and longer-period means unchanged, #50310385303 PASS.
 
-- **Ask LIVE** on locked Netlify 6b253cb9efd978af1b4d3d60. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
+- **Ask LIVE** on locked Netlify 6b27aaeff8e95d66e7f2214c. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -37,7 +37,7 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 
 ## Concrete next tasks
 
-- Historical gap repair: monitor next scheduled cycle for recurrence; static archive refresh requires separate owner GO. Preserve physical Neon evidence.
+- Historical gap repair: monitor next scheduled cycle for recurrence; static archive refresh LIVE. Preserve physical Neon evidence.
 
 - Ask episode records: LIVE; positive human Turnstile retest and next routine C6 proof pending.
 
@@ -57,6 +57,9 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## STATIC-ARCHIVE-HISTORICAL-REVISION-LIVE-2026-12-20
+- #50612173540 SUCCESS, artifact 17360770814 (verified SHA256); site-prod@0d94a253, C6 #50584338815. 23/23 exact witnesses, 15 November revisions, 652.545h removed; no other month/URL changes. 415 months, 830 month/46 city pages built, 28 assets/96 live HTML PASS. Netlify 6b27aaeff8e95d66e7f2214c READY/published/locked; one deploy. Frontend, C6, Neon, Worker and schedule unchanged.
+
 ## HISTORICAL-GAP-REPAIR-LIVE-2026-12-18
 - Owner manual C6 #50339076703 SUCCESS; input site-prod@b3e3fea8/main@88ee7a2e; 27 conflicts/15 cities, 652.544h; 21/21 continuity, 23 receipts, NEON_SUCCEEDED, C6 readback 37,556 intervals/13,480 days/461 months. Proof artifacts 17248375838/17247013763; GIT_ONLY_PUBLISHED `0262988f1f40a8b3023afec15ea189e4b0470dae`. Live generated 19:01:21 Kyiv; November table 23 rows, Uzhhorod 5/6h04m, Ternopil 27/31h53m, Chernivtsi 21/23h56m. Netlify 6b253cb9efd978af1b4d3d60 READY/locked, zero deploys. Static archive unchanged.
 
