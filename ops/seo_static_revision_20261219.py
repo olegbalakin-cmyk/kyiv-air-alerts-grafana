@@ -20,14 +20,39 @@ import seo_monthly_publish as p
 
 BASE_DEPLOY = "6b253cb9efd978af1b4d3d60"
 BASE_BLOB = "fc2951c35000f70858361a25236fd5904f6d42c5"
-SOURCE_COMMIT = "16ebec332d9eb31df160e036a585dbe77116f898"
+SOURCE_COMMIT = "0d94a2535d3713da974144ea630127499795cf8f"
 TARGET = "2026-11"
 EXPECTED_MONTHS = 415
 EXPECTED_URLS = 984
 BRANCH = "refs/heads/release/seo-static-revision-20261219"
-WITNESSES = {"uzhhorod": (5, 6 * 3600 + 4 * 60),
-             "ternopil": (27, 31 * 3600 + 53 * 60),
-             "chernivtsi": (21, 23 * 3600 + 56 * 60)}
+# Independent 23-city corrected totals from immutable PR #312 proof.json,
+# 306e3bc950f0236be791625c797c6be5a7b9f738. Hours rounded to 6 decimal places.
+WITNESSES_HOURS = {
+    "cherkasy": (230, 232.055923),
+    "chernihiv": (197, 567.553835),
+    "chernivtsi": (21, 23.943313),
+    "dnipro": (425, 345.863099),
+    "ivano_frankivsk": (23, 25.330610),
+    "kharkiv": (305, 389.261541),
+    "kherson": (110, 58.248894),
+    "khmelnytskyi": (106, 90.146358),
+    "kropyvnytskyi": (255, 257.601001),
+    "kyiv": (192, 138.190278),
+    "lutsk": (54, 38.762134),
+    "lviv": (18, 17.838308),
+    "mykolaiv": (389, 268.760000),
+    "odesa": (216, 90.337429),
+    "poltava": (273, 380.158453),
+    "rivne": (97, 92.314044),
+    "sevastopol": (35, 18.215556),
+    "sumy": (245, 472.835256),
+    "ternopil": (27, 31.885885),
+    "uzhhorod": (5, 6.065644),
+    "vinnytsia": (182, 138.859874),
+    "zaporizhzhia": (192, 589.779422),
+    "zhytomyr": (174, 172.991110),
+}
+EXPECTED_REVISED_CITIES = {"cherkasy", "chernihiv", "chernivtsi", "dnipro", "kharkiv", "kherson", "kropyvnytskyi", "lutsk", "lviv", "mykolaiv", "odesa", "ternopil", "uzhhorod", "vinnytsia", "zhytomyr"}
 
 
 def head(source):
@@ -93,12 +118,19 @@ def prepare(source, proof):
                                   "count": record["count"], "previous_seconds": before["seconds"],
                                   "seconds": record["seconds"]})
     (proof / "revision-diff.json").write_text(json.dumps(revisions, indent=2, sort_keys=True) + "\n")
-    m.require(len(revisions) > 0 and all(r["month"] == TARGET for r in revisions),
-              "NO_REVISION_OR_UNAPPROVED_NON_NOVEMBER_REVISION")
-    for city, (count, seconds) in WITNESSES.items():
+    m.require(len(revisions) == len(EXPECTED_REVISED_CITIES) and
+              {r["city"] for r in revisions} == EXPECTED_REVISED_CITIES and
+              all(r["month"] == TARGET for r in revisions),
+              "UNAPPROVED_REVISION_SCOPE")
+    witnesses = []
+    for city, (count, hours) in WITNESSES_HOURS.items():
         record = new[city][TARGET]
-        m.require(record["count"] == count and abs(record["seconds"] - seconds) <= 30.01,
-                  "CORRECTION_WITNESS_MISMATCH:" + city)
+        witnesses.append({"city": city, "expected_count": count, "actual_count": record["count"],
+                          "expected_seconds": hours * 3600, "actual_seconds": record["seconds"],
+                          "match": record["count"] == count and abs(record["seconds"] - hours * 3600) <= .01})
+    (proof / "correction-witnesses.json").write_text(json.dumps(witnesses, indent=2, sort_keys=True) + "\n")
+    m.require(len(witnesses) == 23 and all(r["match"] for r in witnesses),
+              "EXACT_CORRECTION_WITNESS_MISMATCH:" + ",".join(r["city"] for r in witnesses if not r["match"]))
     raw = (json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
     report = {"schema": "owner-approved-static-archive-revision-v1",
               "target_month": TARGET, "site_prod_commit": SOURCE_COMMIT,
