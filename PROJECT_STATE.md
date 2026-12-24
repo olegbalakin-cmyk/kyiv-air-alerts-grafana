@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-20. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18**. Latest accepted production transition: **STATIC-ARCHIVE-HISTORICAL-REVISION-LIVE-2026-12-20**.
+**Date:** 2026-12-24. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18**. Latest accepted production transition: **DAILY28-COMPARISON-LIVE-2026-12-24**.
 
 ## Working instructions
 
@@ -20,7 +20,7 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 
 - **Daily forecast tooltip LIVE:** integer daily counts and localized duration labels; raw values and longer-period means unchanged, #50310385303 PASS.
 
-- **Ask LIVE** on locked Netlify 6b27aaeff8e95d66e7f2214c. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
+- **Ask LIVE** on locked Netlify 6b2d36b6811862f7a643440c. Multilingual questions, UK/EN answers, random examples with model-free exact matches, full-history weekday means, 23-city ranking and contextual city/metric/period prompts. In-memory context lasts 10 minutes with up to three follow-ups. Protected positive production dialogue/feedback, physical 90-day purge and next actual monthly update pending.
 
 - **Late-month KPI fix LIVE:** included in December combined PR #275; #269 superseded. Five older monthly histories retain aggregate precision and no daily maximum outside index coverage.
 - **Historical production cutover/C3:** PR #78 accepted GLOBAL_CUTOVER=YES for historical JSON; owner-gated Netlify #43496568449 and Git #43497605769 SUCCESS, 23-city KPI/CSV/browser PASS. Not active-alert live status.
@@ -57,6 +57,10 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
+## DAILY28-COMPARISON-LIVE-2026-12-24
+- #318 site-prod@53dd1cd5, #51612232950 PASS proof 17778114007. Daily totals UK/EN, locked 6b2d36b6811862f7a643440c.
+
+
 ## STATIC-ARCHIVE-HISTORICAL-REVISION-LIVE-2026-12-20
 - #50612173540 SUCCESS, artifact 17360770814 (verified SHA256); site-prod@0d94a253, C6 #50584338815. 23/23 exact witnesses, 15 November revisions, 652.545h removed; no other month/URL changes. 415 months, 830 month/46 city pages built, 28 assets/96 live HTML PASS. Netlify 6b27aaeff8e95d66e7f2214c READY/published/locked; one deploy. Frontend, C6, Neon, Worker and schedule unchanged.
 

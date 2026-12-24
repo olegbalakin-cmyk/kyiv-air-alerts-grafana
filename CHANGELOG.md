@@ -33,6 +33,10 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### DAILY28-COMPARISON-LIVE-2026-12-24
+- Owner GO. PR #318 site-prod@53dd1cd5b4a13061fd10f7cadf4c6a40f194daec. Release @0e1f4d41 #51612232950 PASS, proof 17778114007 SHA256 99ddc27c0b62f8d9b3336b9bd0df977759454a44bdd5c932093912410f567c72. Chrome UK/EN Kyiv, Dnipro, Lviv: zero + 28 dates, totals match daily chart. Only app.js and two HTML entries changed. Netlify 6b2d36b6811862f7a643440c ready/published/locked, 28 assets and 50 routes verified. No changes to archive data, C6, Worker or Neon.
+
+
 ### STATIC-ARCHIVE-HISTORICAL-REVISION-LIVE-2026-12-20
 - Owner GO; #50612173540 SUCCESS, proof 17360770814; C6 #50584338815 site-prod@0d94a253. 23 exact witnesses, 15 corrected November city-months, 415 verified months, 984 unchanged URLs. 28 assets/96 live HTML PASS; Netlify 6b27aaeff8e95d66e7f2214c READY/published/locked; one deploy, no C6/Neon/Worker/schedule changes.
 
