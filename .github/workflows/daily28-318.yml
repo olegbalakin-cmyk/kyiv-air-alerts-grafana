@@ -1,0 +1,137 @@
+name: Publish approved comparison fix 318
+on:
+  push:
+    branches: [release/daily28-318-20261224]
+    paths: ['.github/workflows/daily28-318.yml']
+permissions:
+  contents: read
+concurrency:
+  group: netlify-production-site
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/release/daily28-318-20261224'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0d94a2535d3713da974144ea630127499795cf8f
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 53dd1cd5b4a13061fd10f7cadf4c6a40f194daec
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify previous release and limit changes to PR 318
+        run: |
+          mkdir proof
+          cat > gate.py <<'PY'
+          import sys,os,subprocess,json,tomllib,shutil
+          from pathlib import Path
+          sys.path.insert(0,'ops')
+          import seo_monthly_publish as p
+          import seo_monthly_archive as m
+          base=Path('baseline')
+          out=base/'_site'
+          prefix=Path('kyiv-air-alerts-grafana')
+          ui=prefix/'pages-preview'
+          old='6b27aaeff8e95d66e7f2214c'
+          report={'target_month':'2026-11','target_city_totals':list(json.loads(Path('candidate/kyiv-air-alerts-grafana/data/dashboard_data.json').read_bytes())['cities'])}
+          def inventory():
+              return {str(f.relative_to(out)):p.digest(f.read_bytes()) for f in out.rglob('*') if f.is_file()}
+          if sys.argv[1]=='build':
+              raw=p.public_get(m.SITE,m.INDEX)
+              assert m.blob(raw)=='37d3550b14204489e74178d774fcac322450230b'
+              (base/m.INDEX).write_bytes(raw)
+              cmd=tomllib.loads((base/'netlify.toml').read_text())['build']['command']
+              subprocess.run(['bash','-eo','pipefail','-c',cmd],cwd=base,check=True)
+              assert p.verify_live(out,report)['status']=='PASS'
+              before=inventory()
+              assert len(before)>984
+              for name,sha in [('app.js','e9864a3552979a3588eb28f40d3e907ef7943d5c'),('index.html','dc71ff58f043e56f307e9be31a31f9441276bdb6')]:
+                  f=Path('candidate')/ui/name
+                  assert m.blob(f.read_bytes())==sha
+                  shutil.copyfile(f,base/ui/name)
+              shutil.copyfile(base/ui/'app.js',out/'app.js')
+              subprocess.run(['python3',str(prefix/'scripts/build_bilingual_html.py'),'--source',str(ui/'index.html'),'--output-dir','_site'],cwd=base,check=True)
+              after=inventory()
+              changed=sorted(k for k in after if before.get(k)!=after[k])
+              print('BUNDLE DIFF',changed)
+              assert before.keys()==after.keys() and changed==['app.js','en/index.html','index.html']
+              Path('proof/bundle.json').write_text(json.dumps(after))
+          else:
+              assert inventory()==json.loads(Path('proof/bundle.json').read_text())
+              assert subprocess.check_output(['git','ls-remote','origin','refs/heads/site-prod'],text=True).split()[0]=='53dd1cd5b4a13061fd10f7cadf4c6a40f194daec'
+              pub=m.load_module(base/prefix/'scripts/one_shot_locked_netlify_deploy.py','publisher')
+              token=os.environ['NETLIFY_AUTH_TOKEN']
+              assert pub.verify_published_locked(token,old)
+              req=pub.request
+              def guard(tok,path,method='GET'):
+                  if path.endswith('/unlock'):
+                      assert path=='/deploys/'+old+'/unlock' and pub.verify_published_locked(tok,old)
+                  return req(tok,path,method)
+              pub.request=guard
+              root=Path.cwd()
+              try:
+                  os.chdir(base)
+                  deployed=pub.release(subprocess.run,token,root/'proof/deploy.json')
+              finally:
+                  os.chdir(root)
+              assert pub.verify_published_locked(token,deployed)
+              print('READY LOCKED',deployed,flush=True)
+              live=p.verify_live(out,report)
+              live.update(deploy=deployed,locked=True)
+              Path('proof/live.json').write_text(json.dumps(live))
+              print(live)
+          PY
+          python3 gate.py build
+      - name: Chrome comparison with real Chart.js
+        run: |
+          npm install --no-save --prefix /tmp/test318 playwright-core@1.55.0 chart.js@4.4.7
+          python3 -m http.server 8318 --directory baseline/_site &
+          cat > /tmp/test318/check.cjs <<'JS'
+          const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('fs');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+            const results=[];
+            for(const lang of ['', 'en/']){
+              const page=await b.newPage();
+              page.on('pageerror',e=>console.log(e.message));
+              await page.route('**/chart.umd.min.js',r=>r.fulfill({path:'/tmp/test318/node_modules/chart.js/dist/chart.umd.js',contentType:'application/javascript'}));
+              await page.route('https://raw.githubusercontent.com/**/data/**',r=>{
+                const f='candidate/kyiv-air-alerts-grafana/data/'+new URL(r.request().url()).pathname.split('/data/').pop();
+                return fs.existsSync(f)?r.fulfill({path:f,headers:{'access-control-allow-origin':'*'}}):r.abort()
+              });
+              await page.goto('http://localhost:8318/'+lang+'?a=kyiv&b=dnipro&c=lviv&compare=daily28',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>window.Chart?.getChart('compareCumulativeHoursChart')?.data.datasets.length===3);
+              const res=await page.evaluate(()=>{
+                const c=Chart.getChart('compareCumulativeHoursChart'),d=Chart.getChart('compareHoursChart');
+                return c.data.datasets.map((ds,i)=>({n:ds.data.length,total:ds.data.at(-1),sum:d.data.datasets[i].data.reduce((a,v)=>a+v,0),width:c.width}))
+              });
+              console.log(lang,res);
+              assert(res.every(x=>x.n===29 && x.width>0 && Math.abs(x.total-x.sum)<0.00001));
+              results.push(res);
+              await page.locator('#compareCumulativeHoursChart').screenshot({path:'proof/'+(lang?'en':'uk')+'.png'});
+            }
+            fs.writeFileSync('proof/browser.json',JSON.stringify(results));
+            await b.close()
+          })().catch(e=>{console.error(e);process.exit(1)})
+          JS
+          node /tmp/test318/check.cjs
+      - name: Publish once and verify lock and live bytes
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: python3 gate.py publish
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: daily28-proof
+          path: proof/
