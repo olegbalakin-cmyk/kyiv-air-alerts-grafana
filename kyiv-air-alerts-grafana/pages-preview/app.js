@@ -627,8 +627,8 @@ const TOUR_STEPS = [
     selector:".comparison-controls",
     titleUk:"Порівнюйте міста",
     titleEn:"Compare cities",
-    textUk:"Оберіть два або три міста. Графік накопичення показує, як сумарні години під тривогою зростають помісячно від нуля.",
-    textEn:"Choose two or three cities. Cumulative hours show how total time under alert grows month by month from zero."
+    textUk:"Оберіть два або три міста. Графік накопичення показує, як сумарні години під тривогою зростають за днями в режимі «Останні 28 днів» або за повними місяцями в інших режимах.",
+    textEn:"Choose two or three cities. Cumulative hours show how total time under alert grows by day for the last 28 days and by complete month for other intervals."
   },
   {
     selector:"#allCitiesSection",
@@ -1035,7 +1035,7 @@ function exportChartCsv(chartId) {
   const visible = visibleChartDatasets(chart);
   if (!labels.length || !visible.length) return;
 
-  const headers = [config.labelHeader || "period"];
+  const headers = [chartId === "compareCumulativeHoursChart" && $("comparePeriod").value === "daily28" ? "date" : config.labelHeader || "period"];
   const columnBuilders = [];
 
   for (const { dataset } of visible) {
@@ -3901,38 +3901,87 @@ function buildCumulativeMonthlyHours(keys, cities, from, to) {
   return out;
 }
 
+function buildCumulativeDailyHours(keys, cities, from, to) {
+  const out = { dates: [], totals: keys.map(() => []), additions: keys.map(() => []),
+    rows: keys.map(() => [null]), blockedBy: null, partial: null };
+  if (!keys.length || !from || !to || addIsoDays(from, 0) !== from || addIsoDays(to, 0) !== to) return out;
+  const maps = keys.map(key => {
+    const map = new Map();
+    for (const row of cities[key]?.daily28 || []) {
+      map.set(row.date, map.has(row.date) ? null : row);
+    }
+    return map;
+  });
+  for (let date = from; date <= to; date = addIsoDays(date, 1)) {
+    const rows = maps.map(map => map.get(date));
+    const partial = rows.find(isPartialPeriod);
+    if (rows.some(row => !Number.isFinite(row?.total_alert_duration_hours) || row.total_alert_duration_hours < 0)
+        || (partial && (date !== to || rows.some(row => !isPartialPeriod(row))))) {
+      out.blockedBy = date;
+      break;
+    }
+    if (partial) out.partial = partial;
+    out.dates.push(date);
+    rows.forEach((row, i) => {
+      const hours = row.total_alert_duration_hours;
+      const sum = out.totals[i];
+      sum.push((sum.at(-1) ?? 0) + hours);
+      out.additions[i].push(hours);
+      out.rows[i].push(row);
+    });
+  }
+  return out;
+}
+
 function renderCumulativeComparison(keys) {
   const from = $("compareDateFrom")?.value || "";
   const to = $("compareDateTo")?.value || "";
-  const result = buildCumulativeMonthlyHours(keys, state.data.cities || {}, from, to);
+  const daily = $("comparePeriod").value === "daily28";
+  const build = daily ? buildCumulativeDailyHours : buildCumulativeMonthlyHours;
+  const result = build(keys, state.data.cities || {}, from, to);
+  const periods = daily ? result.dates : result.months;
   const chartId = "compareCumulativeHoursChart";
   const note = $("compareCumulativeNote");
-  if (!result.months.length) {
+  const unit = daily ? tr("за днями", "by day") : tr("за місяцями", "by month");
+  $(chartId).setAttribute("aria-label", tr("Накопичений час під тривогою ", "Cumulative time under alert ") + unit);
+  setCardCopy(chartId, "Накопичений час під тривогою", "Cumulative time under alert",
+    daily ? "Для кожного міста підсумовуємо час під тривогою за днями від початку вибраного періоду." : "Для кожного міста підсумовуємо час під тривогою за місяцями.",
+    daily ? "Each day adds its time under alert to a running total starting at zero." : "Each month adds its time under alert to the running total for each city.");
+  if (daily) {
+    note.textContent = result.blockedBy
+      ? tr(`За ${result.blockedBy} бракує даних для порівняння. Накопичення зупинено.`,
+           `Missing comparison data for ${result.blockedBy}. Accumulation stopped.`)
+      : !periods.length ? tr("Немає спільних днів.", "No shared days.")
+      : result.partial ? tr("Останній день неповний. ", "The last day is incomplete. ") + partialPeriodFooter(result.partial) : "";
+  } else if (!periods.length) {
     note.textContent = tr(
       "У вибраному діапазоні немає спільних завершених календарних місяців із відомим часом тривог.",
       "No shared complete calendar months with known alert hours in this date range."
     );
+  } else {
+    const first = result.months[0];
+    const last = result.months[result.months.length - 1];
+    const lastDay = String(new Date(Date.UTC(Number(last.slice(0, 4)), Number(last.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0");
+    note.textContent = tr(
+      `Накопичення з ${first}-01 до ${last}-${lastDay}. Враховано лише спільні повні місяці; неповні крайні місяці пропущено. Місячні години відновлені зі середнього часу на добу — можливі невеликі похибки округлення. Перемикач «Інтервал» керує іншими графіками.`,
+      `Accumulation from ${first}-01 to ${last}-${lastDay}. Shared complete months only; partial boundary months are excluded. Monthly hours are reconstructed from the daily average, so minor rounding differences are possible. The Interval selector controls other charts.`
+    ) + (result.blockedBy
+      ? tr(` Ряд зупинено перед ${result.blockedBy} через прогалину або неповні дані.`,
+           ` The series stops before ${result.blockedBy} due to a missing or incomplete month.`)
+      : "");
+  }
+  if (!periods.length) {
     setChart(chartId, [], [], tr("Години", "Hours"));
     return;
   }
-  const first = result.months[0];
-  const last = result.months[result.months.length - 1];
-  const lastDay = String(new Date(Date.UTC(Number(last.slice(0, 4)), Number(last.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0");
-  note.textContent = tr(
-    `Накопичення з ${first}-01 до ${last}-${lastDay}. Враховано лише спільні повні місяці; неповні крайні місяці пропущено. Місячні години відновлені зі середнього часу на добу — можливі невеликі похибки округлення. Перемикач «Інтервал» керує іншими графіками.`,
-    `Accumulation from ${first}-01 to ${last}-${lastDay}. Shared complete months only; partial boundary months are excluded. Monthly hours are reconstructed from the daily average, so minor rounding differences are possible. The Interval selector controls other charts.`
-  ) + (result.blockedBy
-    ? tr(` Ряд зупинено перед ${result.blockedBy} через прогалину або неповні дані.`,
-         ` The series stops before ${result.blockedBy} due to a missing or incomplete month.`)
-    : "");
-  const labels = [tr("Початок", "Start"), ...result.months];
+  const labels = [tr("Початок", "Start"), ...periods];
   const datasets = keys.map((key, index) => {
     const ds = seriesDataset(
       labelFor(key), [0, ...result.totals[index]],
-      COLORS[index % COLORS.length], sourceType(key) === "raion_proxy"
+      COLORS[index % COLORS.length], sourceType(key) === "raion_proxy", daily ? result.rows[index] : null
     );
-    ds._monthlyAdded = [0, ...result.additions[index]];
-    ds.pointRadius = 2;
+    ds._periodAdded = [0, ...result.additions[index]];
+    ds.pointRadius = daily ? result.rows[index].map(row => isPartialPeriod(row) ? 4 : 2) : 2;
     ds.pointHoverRadius = 4;
     ds.spanGaps = false;
     return ds;
@@ -3945,7 +3994,12 @@ function renderCumulativeComparison(keys) {
         callbacks: {
           label(ctx) {
             const total = ctx.parsed.y;
-            const delta = ctx.dataset._monthlyAdded?.[ctx.dataIndex] ?? 0;
+            if (daily) {
+              const delta = ctx.dataset._periodAdded[ctx.dataIndex];
+              const added = ctx.dataIndex ? tr(` (+${formatDurationHours(delta)} за добу)`, ` (+${formatDurationHours(delta)} that day)`) : "";
+              return ctx.dataset.label + ": " + formatDurationHours(total) + added;
+            }
+            const delta = ctx.dataset._periodAdded?.[ctx.dataIndex] ?? 0;
             return tr(
               `${ctx.dataset.label}: ${fmt(total, 1)} год (+${fmt(delta, 1)} год за місяць)`,
               `${ctx.dataset.label}: ${fmt(total, 1)} h (+${fmt(delta, 1)} h this month)`
