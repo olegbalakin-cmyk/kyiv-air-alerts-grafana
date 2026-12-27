@@ -1,0 +1,80 @@
+name: Ask episode extrema isolated proof
+on:
+  push:
+    branches: [fix/ask-episode-extrema-20261217]
+    paths: ['.github/workflows/ask-episode-extrema-20261217.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b7cef78c66cb3df8c5a28acf42dd22324fa1c684
+          path: pinned
+          sparse-checkout: |
+            kyiv-air-alerts-grafana/data
+            kyiv-air-alerts-grafana/pages-preview
+            kyiv-air-alerts-grafana/scripts
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82a7cc775ed2f2a6fd0134440db709690f0c04d1
+          path: reader
+          sparse-checkout: scripts/neon_json_shadow_generator.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify actual C6 lineage and exact previous Worker; guard alert-free time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          c=docs/ask-episode-extrema-20261217
+          p=pinned/kyiv-air-alerts-grafana
+          mkdir proof old c6
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17008444506/zip" > old.zip
+          echo "60cdb9061c49cb1f9e2beaaa6cfabdec68137ec62ab5a5790006a20a6ebbb59d  old.zip" | sha256sum -c
+          unzip -q old.zip -d old
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17200045992/zip" > c6.zip
+          echo "110d1b591c962b7e65818e1e3db1b12527e67a347b95cc843c70a403d79536d3  c6.zip" | sha256sum -c
+          unzip -q c6.zip -d c6
+          cmp "$c/baseline-core.mjs" "$p/pages-preview/ask-inline-core.mjs"
+          python3 "$c/build_actual.py" c6 "$p" proof/actual | tee proof/actual-summary.txt
+          python3 "$c/reader_candidate.py" reader/scripts/neon_json_shadow_generator.py "$c/episode_records.py" proof/generator
+          node "$c/fixture-tests.mjs" "$c/baseline-core.mjs" | tee proof/synthetic.json
+          python3 "$c/producer_candidate.py" "$p/scripts/build_time_of_day_heatmap.py" proof/producer.py
+          python3 "$c/producer-tests.py" proof/producer.py | tee proof/producer-test.txt
+          node "$c/pinned-data-tests.mjs" "$p/data/dashboard_data.json" "$p/data/site_derived.json" | tee proof/pinned-data.txt
+          node "$c/actual-tests.mjs" "$p/data/dashboard_data.json" "$p/data/site_derived.json" proof/actual/site_derived.json | tee proof/actual-tests.txt
+          python3 "$c/worker_candidate.py" old/new "$c" proof/worker
+          node "$c/worker-tests.mjs" proof/worker/worker.mjs | tee proof/worker.txt
+          node old/new/records.test.mjs "$p/data/dashboard_data.json" | tee proof/records-before.txt
+          node proof/worker/records.test.mjs "$p/data/dashboard_data.json" | tee proof/records-after.txt
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16987627705/zip" > pages.zip
+          echo "b4def14d6ebdacd1b293217dc65e59e7b6cab3d63f6ce6afa5e00c505b05d0ec  pages.zip" | sha256sum -c
+          mkdir -p web/kyiv-air-alerts-grafana
+          unzip -p pages.zip artifact.tar | tar -xf - -C web/kyiv-air-alerts-grafana
+          pages=web/kyiv-air-alerts-grafana
+          python3 "$c/prepare_preview.py" "$pages" "$c" "$p" proof/actual proof
+          npm install --no-audit --no-fund playwright@1.58.2
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory web >/tmp/episode-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          node "$c/actual-browser.mjs" "$pages/review-ask-2026-12-14" proof/worker/worker.mjs proof | tee proof/browser.txt
+          # Package exactly this tested preview directory, including unchanged routes.
+          tar -czf proof/preview-pages.tar.gz -C "$pages" .
+          sha256sum proof/preview-pages.tar.gz > proof/preview-pages.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ask-episode-extrema-actual-proof
+          path: proof/
+          retention-days: 30
