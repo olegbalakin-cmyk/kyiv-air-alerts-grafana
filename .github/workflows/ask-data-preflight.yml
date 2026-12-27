@@ -1,0 +1,42 @@
+name: Ask data isolated read-only preflight
+on:
+  push:
+    branches: [research/ask-data-mvp-20261214]
+    paths:
+      - .github/workflows/ask-data-preflight.yml
+      - research/ask-data-mvp/preflight.py
+permissions:
+  contents: read
+concurrency:
+  group: ask-data-readonly-preflight
+  cancel-in-progress: false
+jobs:
+  offline:
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/research/ask-data-mvp-20261214' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Node syntax and immutable archive parity
+        run: |
+          set -euo pipefail
+          for f in research/ask-data-mvp/*.mjs; do node --check "$f"; done
+          curl --fail --silent --show-error --max-time 40 'https://raw.githubusercontent.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/32db3eacac791c0dff3ad53170b613552e45dda3/historical-daily-kpi.json' -o "$RUNNER_TEMP/ask-history.json"
+          test "$(git hash-object "$RUNNER_TEMP/ask-history.json")" = '5a88388445f0bb6c6ed58cb3972ca1b6bc577bc0'
+          node research/ask-data-mvp/test.mjs "$RUNNER_TEMP/ask-history.json"
+  cloudflare-read-only:
+    needs: offline
+    if: github.repository == 'olegbalakin-cmyk/kyiv-air-alerts-grafana' && github.ref == 'refs/heads/research/ask-data-mvp-20261214' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Cloudflare API access (GET only; no inference or deploy)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 research/ask-data-mvp/preflight.py

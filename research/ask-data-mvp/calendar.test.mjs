@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';import {calendarPeriods,calendarPlanGuard} from './calendar.mjs';
+const date=(q,asOf)=>calendarPeriods(q,asOf)[0]?.period;
+assert.deepEqual(date('last month','2026-01-01'),{from:'2025-12-01',to:'2025-12-31'});
+assert.deepEqual(date('last month','2024-03-03'),{from:'2024-02-01',to:'2024-02-29'});
+assert.deepEqual(date('минулого тижня','2026-12-14'),{from:'2026-12-07',to:'2026-12-13'});
+assert.deepEqual(date('учора','2026-01-01'),{from:'2025-12-31',to:'2025-12-31'});
+assert.deepEqual(date('this year through yesterday','2026-12-14'),{from:'2026-01-01',to:'2026-12-13'});
+assert.equal(date('this month','2026-01-01'),null);
+const p={op:'total',city:'mykolaiv',metric:'seconds',from:'2026-11-01',to:'2026-11-30'};
+assert.equal(calendarPlanGuard(p,'How much time last month?','2026-12-14'),p);
+assert.throws(()=>calendarPlanGuard({...p,from:'2024-04-01',to:'2024-04-30'},'How much time last month?','2026-12-14'),/relative_date_mismatch/);
+assert.throws(()=>calendarPlanGuard({...p,op:'compare',other_from:'2026-10-01',other_to:'2026-10-31'},'Compare Kyiv and Lviv last month','2026-12-14'),/relative_date_mismatch/);
+assert.equal(calendarPlanGuard({op:'unsupported'},'last month','2026-12-14').op,'unsupported');
+console.log('10 deterministic calendar assertions PASS');
