@@ -235,6 +235,9 @@ def apply_missing_start_correction(c: dict, current: dict[int, dict],
         raise ValueError("invalid missing-start correction evidence")
     real_pairs = [p for k, p in current.items() if k != key and p.get("end_id") == eid]
     if real_pairs:
+        if key in current and any(history_capture.utc(p["start"]) != start or
+                                  history_capture.utc(p["end"]) != end for p in real_pairs):
+            raise ValueError("primary pair changed accepted correction; review required")
         current.pop(key, None)
         return False
     matching = [a for a in anomalies if a.get("type") == "orphan_end" and a.get("end_id") == eid]
