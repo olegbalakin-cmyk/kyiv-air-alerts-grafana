@@ -8,6 +8,7 @@ import json
 import math
 import re
 import sys
+import time as time_module
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
@@ -30,6 +31,11 @@ OFFICIAL_JSON_URL = (
     "statystyka-povitrianykh-tryvoh-u-misti-kyievi/"
     "resource/5e4fb8a8-f0c8-4a12-885f-192d1f0dba75/data/download"
 )
+MUNICIPAL_FILE_URL = (
+    "https://data.kyivcity.gov.ua/dataset/bb0f27d3-00e2-414a-9d6e-a8b6633f8a2a/"
+    "resource/5e4fb8a8-f0c8-4a12-885f-192d1f0dba75/download/airalerts.json"
+)
+MUNICIPAL_DOWNLOAD_URLS = (OFFICIAL_JSON_URL, MUNICIPAL_FILE_URL)
 LIVE_HISTORY_URL = "https://kyiv.digital/storage/air-alert/stats.html"
 TZ = ZoneInfo("Europe/Kyiv")
 UTC = timezone.utc
@@ -170,9 +176,10 @@ def reconcile_municipal(committed: list[Alert], official: list[Alert]) -> list[A
     return validate(official + [a for a in committed if bucket(a)[0] > bucket(official[-1])[0]])
 
 
-def fetch_municipal_snapshot(session: requests.Session) -> bytes:
+def fetch_municipal_snapshot(session: requests.Session, url: str = OFFICIAL_JSON_URL) -> bytes:
     """Bounded HTTPS-only download; never log signed redirect URLs."""
-    url = OFFICIAL_JSON_URL
+    if url not in MUNICIPAL_DOWNLOAD_URLS:
+        raise ValueError("unexpected municipal download URL")
     for _ in range(4):
         p = urlsplit(url)
         if (p.scheme != "https" or p.hostname not in
@@ -198,49 +205,53 @@ def fetch_municipal_snapshot(session: requests.Session) -> bytes:
     raise ValueError("municipal redirect limit")
 
 
+def validate_municipal_snapshot(payload, committed: list[Alert]) -> list[Alert]:
+    if not isinstance(payload, list) or not payload:
+        raise ValueError("invalid municipal snapshot")
+    if any(not isinstance(r, dict) or r.get("CATUTTC") != "UA80000000000093317" or r.get("type") != "Повітряна тривога" or not isinstance(r.get("uid"), str) for r in payload):
+        raise ValueError("invalid municipal scope")
+    if any(not r["uid"].isdigit() or any(
+        not isinstance(r.get(k), str) or not re.fullmatch(
+            r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?", r[k])
+        for k in ("dateTimeStart", "dateTimeEnd")) for r in payload):
+        raise ValueError("invalid municipal timestamp or UID")
+    if len({r["uid"] for r in payload}) != len(payload):
+        raise ValueError("duplicate municipal UID")
+    official = parse_official(payload)
+    if len(official) != len(payload):
+        raise ValueError("municipal parser lost rows")
+    result = reconcile_municipal(committed, official)
+    return result
+
+
 def load_historical_base(
     session: requests.Session, fallback_path: Path | None = None,
     *, municipal_evidence: dict | None = None
 ) -> tuple[list[Alert], str, str | None]:
     fallback_path = fallback_path or (DATA_DIR / "alerts_combined.json")
     committed = parse_committed_alerts(json.loads(fallback_path.read_text(encoding="utf-8")))
-    try:
-        # Keep existing caller/test interface; the production path records bounded raw bytes.
-        if municipal_evidence is None:
-            response = session.get(OFFICIAL_JSON_URL, timeout=30)
-            response.raise_for_status()
-            payload = response.json()
-            raw = None
-        else:
-            raw = fetch_municipal_snapshot(session)
-            payload = json.loads(raw)
-        if not isinstance(payload, list) or not payload:
-            raise ValueError("invalid municipal snapshot")
-        if any(not isinstance(r, dict) or r.get("CATUTTC") != "UA80000000000093317" or r.get("type") != "Повітряна тривога" or not isinstance(r.get("uid"), str) for r in payload):
-            raise ValueError("invalid municipal scope")
-        if any(not r["uid"].isdigit() or any(
-            not isinstance(r.get(k), str) or not re.fullmatch(
-                r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?", r[k])
-            for k in ("dateTimeStart", "dateTimeEnd")) for r in payload):
-            raise ValueError("invalid municipal timestamp or UID")
-        if len({r["uid"] for r in payload}) != len(payload):
-            raise ValueError("duplicate municipal UID")
-        official = parse_official(payload)
-        if len(official) != len(payload):
-            raise ValueError("municipal parser lost rows")
-        result = reconcile_municipal(committed, official)
-        if municipal_evidence is not None:
-            municipal_evidence.update(raw=raw, baseline_sha256=hashlib.sha256(fallback_path.read_bytes()).hexdigest())
-        return result, "municipal_open_data", None
-    except (requests.RequestException, ValueError) as exc:
-        status = getattr(getattr(exc, "response", None), "status_code", None)
-        detail = f"HTTP {status}" if status is not None else type(exc).__name__
-        warning = f"WARNING: Kyiv municipal historical source unavailable or unverified ({detail}); retaining {len(committed)} committed alerts"
-        print(warning, file=sys.stderr)
-        return committed, "committed_alerts_combined_fallback", warning
-
-
-LIVE_DT_RE = re.compile(r"(?P<hm>\d{2}:\d{2})\s+(?P<d>\d{2}\.\d{2}\.\d{2})(?!\d)")
+    errors = []
+    # Both entry points are official routes for the same immutable resource ID.
+    # Each response must independently pass the existing scope and history guards.
+    for attempt in range(2):
+        for url in MUNICIPAL_DOWNLOAD_URLS:
+            try:
+                raw = fetch_municipal_snapshot(session, url)
+                result = validate_municipal_snapshot(json.loads(raw), committed)
+                if municipal_evidence is not None:
+                    municipal_evidence.update(
+                        raw=raw, download_url=url,
+                        baseline_sha256=hashlib.sha256(fallback_path.read_bytes()).hexdigest())
+                return result, "municipal_open_data", None
+            except (requests.RequestException, ValueError) as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                errors.append(f"HTTP {status}" if status is not None else type(exc).__name__)
+        if attempt == 0:
+            time_module.sleep(2)
+    detail = ", ".join(errors)
+    warning = f"WARNING: Kyiv municipal historical source unavailable or unverified ({detail}); retaining {len(committed)} committed alerts"
+    print(warning, file=sys.stderr)
+    return committed, "committed_alerts_combined_fallback", warning
 
 
 def _kind_from_text(text: str) -> str | None:
@@ -670,6 +681,7 @@ def main() -> None:
         receipt = {
             "schema": "kyiv-municipal-precision-v1",
             "source_url": OFFICIAL_JSON_URL,
+            "download_url": municipal_evidence["download_url"],
             "source_sha256": hashlib.sha256(raw).hexdigest(),
             "source_bytes": len(raw),
             "baseline_sha256": municipal_evidence["baseline_sha256"],
