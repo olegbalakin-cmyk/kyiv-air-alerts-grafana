@@ -336,5 +336,46 @@ class SevastopolBoundaryFetchTests(unittest.TestCase):
         self.assertEqual([a["type"] for a in sev.pair_recent(messages)[1]], ["orphan_end"])
 
 
+class MissingStartCorrectionTests(unittest.TestCase):
+    def setUp(self):
+        self.c = [c for c in sev.load_corrections() if c.get("kind") == "missing_start"][0]
+        end = datetime.fromisoformat(self.c["end"])
+        msg = {"id": self.c["end_id"], "at": end, "text": "Отбой воздушной тревоги"}
+        self.a = {"type": "orphan_end", "end_id": msg["id"], "end": sev.msg_diag(msg)}
+
+    def test_only_exact_reviewed_end_resolves(self):
+        other = {**self.a, "end_id": self.a["end_id"]+1}
+        current = {}
+        with patch.object(sev, "load_corrections", return_value=[self.c]):
+            applied, unresolved = sev.apply_corrections(current, [self.a, other])
+        self.assertEqual(applied, [self.c])
+        self.assertEqual(unresolved, [other])
+        pair = current[-self.a["end_id"]]
+        self.assertEqual(pair["end_id"], self.a["end_id"])
+        self.assertEqual(pair["correction"]["start_precision"], "minute")
+        self.assertEqual(pair["end"], self.c["end"])
+        self.assertEqual(len(current), 1)
+
+    def test_uncaptured_end_never_added(self):
+        current = {}
+        with patch.object(sev, "load_corrections", return_value=[self.c]):
+            _, unresolved = sev.apply_corrections(current, [])
+        self.assertEqual(current, {})
+        self.assertEqual(unresolved, [])
+
+    def test_mismatching_primary_end_and_overlap_block(self):
+        changed = {**self.a, "end": {**self.a["end"],"at":"2026-12-27T18:34:00+00:00"}}
+        with self.assertRaisesRegex(ValueError, "end mismatch"):
+            sev.apply_missing_start_correction(self.c, {}, [changed])
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            sev.apply_missing_start_correction(self.c, {123: {"start":self.c["start"], "end":self.c["end"]}}, [self.a])
+
+    def test_reappearing_primary_pair_is_not_duplicated(self):
+        eid = self.c["end_id"]
+        current = {123:{"end_id":eid,"start":self.c["start"],"end":self.c["end"]}}
+        self.assertFalse(sev.apply_missing_start_correction(self.c,current,[]))
+        self.assertEqual(list(current),[123])
+
+
 if __name__ == "__main__":
     unittest.main()
