@@ -59,6 +59,25 @@ class GateTests(unittest.TestCase):
             g.validate(**args)
     def test_exact_upgrade(self):
         self.assertEqual(g.validate(**self.args())["upgraded"],1)
+    def test_new_multi_url_collector_exact_precision(self):
+        a=self.args()
+        a["collector_blob"]=g.MULTI_URL_COLLECTOR_BLOB
+        a["receipt"]["collector_blob"]=g.MULTI_URL_COLLECTOR_BLOB
+        for url in (g.SOURCE_URL,g.ALTERNATE_SOURCE_URL):
+            a["receipt"]["download_url"]=url
+            self.assertEqual(g.validate(**a)["upgraded"],1)
+        a["receipt"]["download_url"]="https://invalid.example/source"
+        self.check(a,"RECEIPT_DOWNLOAD_URL")
+        del a["receipt"]["download_url"]
+        self.check(a,"RECEIPT_DOWNLOAD_URL")
+        a["receipt"]["collector_blob"]=g.NEW_COLLECTOR
+        self.check(a,"RECEIPT_IDENTITY")
+
+    def test_new_multi_url_collector_fallback_preserves_history(self):
+        a=self.args(new=self.old)
+        a.update(collector_blob=g.MULTI_URL_COLLECTOR_BLOB,receipt=None,raw=None,lineage=None)
+        self.assertFalse(g.validate(**a)["precision_verified"])
+
     def test_unchanged_and_fallback(self):
         a=self.args(new=self.old)
         a.update(receipt=None,raw=None,lineage=None)
