@@ -88,6 +88,17 @@ class MunicipalFallbackRegressionTest(unittest.TestCase):
         self.assertEqual(len(output["daily28"]), 28)
         json.dumps(output)
 
+    def test_live_html_parser_after_municipal_fallback(self):
+        html = """<ul>
+          <li>15:00 25.09.26 Відбій тривоги</li>
+          <li>14:00 25.09.26 Повітряна тривога</li>
+        </ul>"""
+        alerts, events = u.parse_live_history(html)
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(len(events), 2)
+        self.assertEqual(alerts[0].start, datetime(2026, 9, 25, 14, tzinfo=u.TZ))
+        self.assertEqual(alerts[0].end, datetime(2026, 9, 25, 15, tzinfo=u.TZ))
+
     def test_secondary_download_and_validation_after_404(self):
         committed = [{"start":"2026-09-23T10:00:00+03:00","end":"2026-09-23T11:00:00+03:00","source":"official_json"}]
         source = [{"dateTimeStart":"2026-09-23T10:00:00","dateTimeEnd":"2026-09-23T11:00:00","type":"Повітряна тривога","uid":"1","CATUTTC":"UA80000000000093317"}]
