@@ -6,19 +6,19 @@
     "source_note": "City-level air-alert signals published by the occupation administration in Sevastopol; retained as descriptive source provenance only.",
     "initial_strict_audit_generated_at": "2026-09-16T19:11:29.918145+00:00",
     "initial_anomaly_count_excluded": 8,
-    "updated_at": "2026-12-27T15:49:10.809169+00:00",
-    "complete_pair_count": 606,
-    "latest_complete_end": "2026-12-20T01:12:22+00:00",
+    "updated_at": "2026-12-28T16:12:19.555348+00:00",
+    "complete_pair_count": 608,
+    "latest_complete_end": "2026-12-28T01:31:54+00:00",
     "recent_fetch": {
       "lookback_days": 21,
       "pages_requested": 21,
-      "messages_loaded": 161,
-      "earliest_loaded_at": "2026-12-05T18:03:17+00:00",
-      "latest_loaded_at": "2026-12-27T13:40:48+00:00"
+      "messages_loaded": 164,
+      "earliest_loaded_at": "2026-12-07T13:05:09+00:00",
+      "latest_loaded_at": "2026-12-28T15:55:34+00:00"
     },
     "recent_incomplete_or_anomalous_count": 0,
     "recent_anomalies": [],
-    "verified_corrections_applied": 2,
+    "verified_corrections_applied": 3,
     "verified_corrections": [
       {
         "start_id": 23887,
@@ -45,6 +45,21 @@
         "end_evidence_url": "https://mxstat.me/channel/%40stv92ru",
         "secondary_evidence_url": "https://t.me/sevinfo92/44936",
         "evidence_note": "Owner-approved secondary-source fallback for the missing 2026-11-04 Sevastopol Telegram all-clear: STV MAX index republishes Razvozhaev's explicit AIR all-clear at 20:56 (Moscow UTC+03 interpretation, minute precision), so corrected end is 17:56Z, NOT independently measured seconds or siren stop. The user-supplied Migalka Telegram export, message #191834 (2026-11-04 19:57:19 UTC+02, i.e. 17:57:19Z), explicitly reports Sevastopol AIR all-clear citing sevinfo92/44936, after the official start #25006 (17:14:45Z) and before #25008. Evidence raw HTML SHA-256 622b83d8b255a9a44a8b336084ae4644f054967f18ee832de42552bed73f9f43; primary Razvozhaev HTML SHA-256 b54f95f09813f50bbbe2df2785244a1fb07ff6520bbfd384e639b8cc720ee9ce has no Telegram end between #25007 and #25008. This one documented approximate minute-precision secondary-source correction must not alter the later #25008/#25009 pair."
+      },
+      {
+        "kind": "missing_start",
+        "end_id": 26014,
+        "start": "2026-12-27T18:10:00+00:00",
+        "end": "2026-12-27T18:33:48+00:00",
+        "start_precision": "minute",
+        "end_precision": "second",
+        "start_source": "sevastopol_alertsev_max_with_kp_corroboration",
+        "start_evidence_url": "https://max.ru/channel_alertsev/AaK4sts-Hmo",
+        "start_evidence_sha256": "c87a8c8e3d51bf56d8297e36ec8135bd7ad828dcd639960e7dbf5054e74fa6da",
+        "secondary_evidence_url": "https://t.me/sevastopol_kp/38934?embed=1",
+        "secondary_evidence_sha256": "6fe086cdaa815077986c975f4b35e0295e8ac8e4a461ab609818ab1fad73023e",
+        "end_url": "https://t.me/razvozhaev/26014",
+        "evidence_note": "Runner evidence: run 52317004020, artifact 18059465923 (SHA256 2d9838d711c1f28eace5790d5a7968e0093394bb4da5c60a434ae09f101a91dc). MAX alert post displayed 2026-12-27 21:10 local UTC+03, timestamp 21:10:59+03:00; KP direct corroborating announcement 18:11:17Z. These are reported alert-signal times, not independent siren timestamps. Use minute precision 18:10Z, retain authentic Telegram end 26014 at 18:33:48Z from run 52288413428 artifact 18047673912. Alternative primary page requests 52316715770 did not recover start. Never apply to a different orphan end."
       }
     ]
   },
@@ -5514,6 +5529,34 @@
       "duration_min": 12.233,
       "start_url": "https://t.me/razvozhaev/25882",
       "end_url": "https://t.me/razvozhaev/25883"
+    },
+    {
+      "start": "2026-12-27T18:10:00+00:00",
+      "end": "2026-12-27T18:33:48+00:00",
+      "start_id": -26014,
+      "end_id": 26014,
+      "duration_min": 23.8,
+      "start_url": "https://max.ru/channel_alertsev/AaK4sts-Hmo",
+      "end_url": "https://t.me/razvozhaev/26014",
+      "correction": {
+        "kind": "missing_start",
+        "start_source": "sevastopol_alertsev_max_with_kp_corroboration",
+        "start_precision": "minute",
+        "end_precision": "second",
+        "start_evidence_sha256": "c87a8c8e3d51bf56d8297e36ec8135bd7ad828dcd639960e7dbf5054e74fa6da",
+        "secondary_evidence_url": "https://t.me/sevastopol_kp/38934?embed=1",
+        "secondary_evidence_sha256": "6fe086cdaa815077986c975f4b35e0295e8ac8e4a461ab609818ab1fad73023e",
+        "evidence_note": "Runner evidence: run 52317004020, artifact 18059465923 (SHA256 2d9838d711c1f28eace5790d5a7968e0093394bb4da5c60a434ae09f101a91dc). MAX alert post displayed 2026-12-27 21:10 local UTC+03, timestamp 21:10:59+03:00; KP direct corroborating announcement 18:11:17Z. These are reported alert-signal times, not independent siren timestamps. Use minute precision 18:10Z, retain authentic Telegram end 26014 at 18:33:48Z from run 52288413428 artifact 18047673912. Alternative primary page requests 52316715770 did not recover start. Never apply to a different orphan end."
+      }
+    },
+    {
+      "start": "2026-12-28T00:27:10+00:00",
+      "end": "2026-12-28T01:31:54+00:00",
+      "start_id": 26016,
+      "end_id": 26017,
+      "duration_min": 64.733,
+      "start_url": "https://t.me/razvozhaev/26016",
+      "end_url": "https://t.me/razvozhaev/26017"
     }
   ]
 }
