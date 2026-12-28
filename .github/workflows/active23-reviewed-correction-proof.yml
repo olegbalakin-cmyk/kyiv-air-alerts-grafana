@@ -1,0 +1,44 @@
+name: Active23 reviewed correction replay
+on:
+  pull_request:
+    paths:
+      - 'scripts/active23_live_sidecar.py'
+      - '.github/workflows/active23-reviewed-correction-proof.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: site-prod
+          path: source-parser
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install beautifulsoup4 requests
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52329338369
+          name: c2-shadow-inputs-52329338369-1
+          path: replay
+      - run: |
+          cd replay
+          sha256sum -c c2-shadow-inputs.zip.sha256
+      - run: |
+          export ACTIVE23_SOURCE_PARSERS_PATH="$PWD/source-parser/kyiv-air-alerts-grafana/scripts"
+          python - <<'PY'
+          import hashlib
+          from datetime import datetime
+          from pathlib import Path
+          from scripts.active23_live_sidecar import build
+          blob = Path("replay/c2-shadow-inputs.zip").read_bytes()
+          result = build(blob, hashlib.sha256(blob).hexdigest(), 52329338369, 1, as_of=datetime.fromisoformat("2026-12-28T16:15:57+00:00"))
+          assert result["count_cities"] == 23
+          assert all(x["date"] == "2026-12-28" for x in result["cities"].values())
+          print("ACTIVE23_REPLAY_PASS", result["count_cities"])
+          PY
