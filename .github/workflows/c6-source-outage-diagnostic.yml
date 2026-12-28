@@ -37,6 +37,7 @@ jobs:
           sys.path.insert(0,"kyiv-air-alerts-grafana/scripts")
           import add_sevastopol_exact as sev
           import c2_history_capture as cap
+          import update_data as kyiv
           archive=Path("frozen-c2/c2-shadow-inputs.zip")
           assert hashlib.sha256(archive.read_bytes()).hexdigest()=="0102347f81e85df779a6ee4f8ad1f2c758a871557ab8496bfee33fe5f57e746f"
           assert Path(str(archive)+".sha256").read_text().split()[0]==hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -46,6 +47,11 @@ jobs:
           receipts=payload["historical_source_receipts"]
           assert len(receipts)==23
           assert [k for k,v in receipts.items() if not v["continuity_verified"]]==["sevastopol"]
+          kr=receipts["kyiv"]
+          assert cap.replay(kr)==kr["completed_air"]
+          parsed,events=kyiv.parse_live_history(base64.b64decode(kr["pages"][0]["body_base64"]).decode())
+          assert events and parsed
+          print("FROZEN_KYIV_LIVE_HTML_REPLAY_PASS",len(parsed),len(events))
           receipt=receipts["sevastopol"]
           found={m["id"]:m for page in receipt["pages"] for m in sev.parse_page(base64.b64decode(page["body_base64"]).decode())}
           recent,anomalies=sev.pair_recent(sorted(found.values(),key=lambda m:(m["at"],m["id"])))
@@ -65,9 +71,13 @@ jobs:
               assert not sev.capture_continuity_eligible(anomalies,receipt["pages"],checkpoint_path=c)
           print("FROZEN_C2_ORPHAN_REPLAY_PASS: one verified correction; 607 prior pairs unchanged; primary replay intact; 22 other cities unchanged")
           PY
+      - name: Smoke-test actual collector with public sources, no publication
+        run: |
+          cd kyiv-air-alerts-grafana
+          python scripts/update_data.py
       - uses: actions/checkout@v4
         with:
-          ref: 823026937589d775fddd603bd531d9aee0aaf739
+          ref: 05bf768c867518418c418feb47b950002c99b2a9
           path: integration
           persist-credentials: false
       - name: Test actual independent Kyiv precision and local publisher gate
