@@ -3,11 +3,12 @@ on:
   push:
     branches: [diagnostic/c6-source-outage-20261228]
     paths: ['.github/workflows/c6-source-outage-diagnostic.yml']
-permissions: {}
+permissions:
+  contents: read
 jobs:
   public-source-probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check both public JSON addresses twice, and missing Telegram IDs
         shell: bash
@@ -97,3 +98,48 @@ jobs:
                       hits.append({"has_alert_text":True,"has_dec27":bool(re.search(r"27[. /-]12|27\s+декабр",nearby,re.I))})
               print(json.dumps({"url":url,"matching_minute_and_alert":hits[:8]}))
           PY
+      - name: Checkout isolated candidate (no push credentials)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test isolated municipal fallback
+        run: |
+          cd kyiv-air-alerts-grafana
+          python -m pip install requests beautifulsoup4
+          python tests/test_update_fallback.py
+      - name: Check stable corroborating signal links
+        run: |
+          python3 - <<'PY'
+          import requests,re,hashlib,json
+          from bs4 import BeautifulSoup
+          from pathlib import Path
+          links=[
+            "https://max.ru/channel_alertsev/AaK4sts-Hmo",
+            "https://t.me/sevastopol_kp/38934?embed=1",
+            "https://rk-news.ru/society/2026/12/27/2166553.html",
+            "https://telemoon.app/channel/sevastopol_kp/posts",
+          ]
+          output=[]
+          for url in links:
+              try:
+                  r=requests.get(url,timeout=25)
+                  r.raise_for_status()
+                  soup=BeautifulSoup(r.content,"html.parser")
+                  text=" ".join(soup.stripped_strings)
+                  row={"url":url,"status":r.status_code,"sha256":hashlib.sha256(r.content).hexdigest(),"bytes":len(r.content),"alert_text":bool(re.search(r"воздушн\w*\s+тревог",text,re.I))}
+                  row["date_patterns"] = [x.group(0) for x in re.finditer(r"(?:27\s+декабря\s+2026|Dec 27, 2026|2026-12-27|27\.12\.2026)[, T·]*\s*(?:18:1[01]|21:1[015])(?:[:\d]*)",text,re.I)][:10]
+                  row["time_elements"]=[t.get("datetime") for t in soup.select("time[datetime]") if "2026-12-27" in t.get("datetime","")][:10]
+                  row["title"] = soup.title.get_text(strip=True) if soup.title else None
+                  output.append(row)
+                  print(json.dumps(row,ensure_ascii=False))
+              except requests.RequestException as exc: print(url,type(exc).__name__)
+          Path("source_evidence.json").write_text(json.dumps(output,ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corroborating-source-evidence
+          path: source_evidence.json
+          retention-days: 30
