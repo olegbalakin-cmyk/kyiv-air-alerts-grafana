@@ -38,7 +38,8 @@ jobs:
           import add_sevastopol_exact as sev
           import c2_history_capture as cap
           archive=Path("frozen-c2/c2-shadow-inputs.zip")
-          assert hashlib.sha256(archive.read_bytes()).hexdigest()=="69fb262f2c4d489b360b76d80b0826765fbc48154323edce22e1db51c4d0d6ca"
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=="0102347f81e85df779a6ee4f8ad1f2c758a871557ab8496bfee33fe5f57e746f"
+          assert Path(str(archive)+".sha256").read_text().split()[0]==hashlib.sha256(archive.read_bytes()).hexdigest()
           with zipfile.ZipFile(archive) as z:
               payload=json.loads(z.read("payload.json"))
               store=json.loads(z.read("site_data/sevastopol_events.json"))
