@@ -159,6 +159,23 @@ def sev_open(row, pages, raw, checked, stored):
     require(len(by_id) > 20, "SEV_INCOMPLETE_MESSAGES")
     messages = sorted(by_id.values(), key=lambda x: (x["at"], x["id"]))
     pairs, anomalies = pair_recent(messages)
+    # Replay same-run reviewed missing-start evidence against captured messages.
+    # Only suppress an exact orphan whose reconstructed pair matches C2.
+    corrections = stored.get("meta", {}).get("verified_corrections", [])
+    if any(c.get("kind") == "missing_start" for c in corrections):
+        from add_sevastopol_exact import apply_missing_start_correction
+        current = {p["start_id"]: p for p in pairs}
+        corrected = set()
+        for correction in corrections:
+            if correction.get("kind") != "missing_start":
+                continue
+            if apply_missing_start_correction(correction, current, anomalies):
+                eid = int(correction["end_id"])
+                require(any(p == current[-eid] for p in stored.get("pairs", [])),
+                        "SEV_CORRECTION_STORE_MISMATCH")
+                corrected.add(eid)
+        anomalies = [a for a in anomalies if not
+                     (a["type"] == "orphan_end" and a.get("end_id") in corrected)]
     open_rows = [a for a in anomalies if a["type"] == "open_start"]
     require(len(open_rows) <= 1, "SEV_MULTIPLE_UNCLOSED_STARTS")
     # Accepted source-continuity already accounts for historic missing ends.

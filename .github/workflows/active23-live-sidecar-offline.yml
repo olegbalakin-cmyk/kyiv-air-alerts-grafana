@@ -44,12 +44,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/active23-live-offline
-          gh run download 44680696823 -R "$GITHUB_REPOSITORY" \
-            -n c2-shadow-inputs-44680696823-1 -D /tmp/active23-live-offline
+          gh run download 52329338369 -R "$GITHUB_REPOSITORY" \
+            -n c2-shadow-inputs-52329338369-1 -D /tmp/active23-live-offline
           test -s /tmp/active23-live-offline/c2-shadow-inputs.zip
           mkdir -p /tmp/active23-live-six-file
-          gh run download 44680696823 -R "$GITHUB_REPOSITORY" \
-            -n c6-neon-git-preparation-44680696823-1 -D /tmp/active23-live-six-file
+          gh run download 52329338369 -R "$GITHUB_REPOSITORY" \
+            -n c6-neon-git-preparation-52329338369-1 -D /tmp/active23-live-six-file
           test -s /tmp/active23-live-six-file/c6-prepared/REPORT.json
           python - <<'PY'
           from pathlib import Path
