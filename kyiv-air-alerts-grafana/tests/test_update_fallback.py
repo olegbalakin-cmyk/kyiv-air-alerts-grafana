@@ -1,6 +1,7 @@
 from datetime import datetime
 import json
 from pathlib import Path
+from unittest.mock import patch
 import sys
 import tempfile
 import unittest
@@ -12,12 +13,13 @@ import update_data as u
 
 
 class Municipal404Session:
-    def get(self, url, timeout=None):
+    def get(self, url, **kwargs):
         response = requests.Response()
         response.status_code = 404
         response.reason = "Not Found"
         response.url = url
         response._content = b""
+        response._content_consumed = True
         return response
 
 
@@ -42,9 +44,10 @@ class MunicipalFallbackRegressionTest(unittest.TestCase):
                 json.dumps(committed_rows, ensure_ascii=False), encoding="utf-8"
             )
 
-            historical, mode, warning = u.load_historical_base(
-                Municipal404Session(), fallback_path
-            )
+            with patch.object(u.time_module, "sleep"):
+                historical, mode, warning = u.load_historical_base(
+                    Municipal404Session(), fallback_path
+                )
 
         self.assertEqual(mode, "committed_alerts_combined_fallback")
         self.assertIn("404", warning or "")
@@ -84,6 +87,66 @@ class MunicipalFallbackRegressionTest(unittest.TestCase):
         self.assertEqual(output["daily28"][-1]["date"], "2026-09-26")
         self.assertEqual(len(output["daily28"]), 28)
         json.dumps(output)
+
+    def test_secondary_download_and_validation_after_404(self):
+        committed = [{"start":"2026-09-23T10:00:00+03:00","end":"2026-09-23T11:00:00+03:00","source":"official_json"}]
+        source = [{"dateTimeStart":"2026-09-23T10:00:00","dateTimeEnd":"2026-09-23T11:00:00","type":"Повітряна тривога","uid":"1","CATUTTC":"UA80000000000093317"}]
+        raw = json.dumps(source).encode()
+        class Session:
+            def __init__(self): self.calls = []
+            def get(self, url, **kwargs):
+                self.calls.append(url)
+                r = requests.Response()
+                r.url = url
+                r._content_consumed = True
+                r._content = b""
+                if url == u.OFFICIAL_JSON_URL:
+                    r.status_code = 404
+                elif url == u.MUNICIPAL_FILE_URL:
+                    r.status_code = 302
+                    r.headers["Location"] = "https://minio.kyivcity.gov.ua/example.json"
+                else:
+                    r.status_code = 200
+                    r._content = raw
+                return r
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "combined.json"
+            f.write_text(json.dumps(committed))
+            evidence = {}
+            session = Session()
+            alerts, mode, warning = u.load_historical_base(session, f, municipal_evidence=evidence)
+            self.assertEqual(mode, "municipal_open_data")
+            self.assertIsNone(warning)
+            self.assertEqual(len(alerts), 1)
+            self.assertEqual(evidence["download_url"], u.MUNICIPAL_FILE_URL)
+            self.assertEqual(evidence["raw"], raw)
+            self.assertEqual(session.calls, [u.OFFICIAL_JSON_URL,u.MUNICIPAL_FILE_URL,"https://minio.kyivcity.gov.ua/example.json"])
+
+    def test_wrong_scope_and_redirect_fail_closed(self):
+        committed = [{"start":"2026-09-23T10:00:00+03:00","end":"2026-09-23T11:00:00+03:00","source":"official_json"}]
+        class Session:
+            def get(self, url, **kwargs):
+                r = requests.Response()
+                r.url = url
+                r._content_consumed = True
+                if url == u.OFFICIAL_JSON_URL:
+                    r.status_code = 200
+                    r._content = b"[]"
+                else:
+                    r.status_code = 302
+                    r._content = b""
+                    r.headers["Location"] = "https://untrusted.invalid/foo"
+                return r
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "combined.json"
+            f.write_text(json.dumps(committed))
+            evidence = {}
+            with patch.object(u.time_module, "sleep"):
+                alerts, mode, warning = u.load_historical_base(Session(), f, municipal_evidence=evidence)
+            self.assertEqual(mode, "committed_alerts_combined_fallback")
+            self.assertEqual(len(alerts), 1)
+            self.assertEqual(evidence, {})
+            self.assertIn("ValueError", warning)
 
 
 if __name__ == "__main__":
