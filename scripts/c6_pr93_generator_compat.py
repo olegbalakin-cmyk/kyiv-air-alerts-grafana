@@ -12,6 +12,7 @@ from pathlib import Path
 
 BASE_GENERATOR_GIT_BLOB = "34d8fa1dc0b25d0a88de2d6dcc73061cfe0771da"
 MERGED_PR93_PARSER_GIT_BLOB = "d31c5ac43ac9e76491ee38033f9a46838c5abfbb"
+SEVASTOPOL_REVIEWED_ORPHAN_PARSER_GIT_BLOB = "e1c73c3af800003d279414eacf614055cf4229dd"
 SEVASTOPOL_BOUNDARY_PARSER_GIT_BLOB = "22a0ca10664ec485db0780375ba4805c2296c674"
 MERGED_DST_UTC_BRIDGE_GIT_BLOB = "1e3860df58d229b566ff0383409dd7527ad25576"
 ANCHOR = """C6_SEVASTOPOL_CHECKPOINT_BLOBS = {
@@ -61,7 +62,8 @@ def patched_bytes(raw: bytes, parser_raw: bytes,
     if git_blob(raw) != BASE_GENERATOR_GIT_BLOB:
         raise PinBlocked("PINNED_GENERATOR_BLOB_MISMATCH")
     if git_blob(parser_raw) not in (MERGED_PR93_PARSER_GIT_BLOB,
-                                    SEVASTOPOL_BOUNDARY_PARSER_GIT_BLOB):
+                                    SEVASTOPOL_BOUNDARY_PARSER_GIT_BLOB,
+                                    SEVASTOPOL_REVIEWED_ORPHAN_PARSER_GIT_BLOB):
         raise PinBlocked("PR93_PARSER_BLOB_MISMATCH")
     if bridge_raw is not None and git_blob(bridge_raw) != MERGED_DST_UTC_BRIDGE_GIT_BLOB:
         raise PinBlocked("DST_UTC_BRIDGE_BLOB_MISMATCH")

@@ -16,6 +16,8 @@ else:
 
 COLLECTOR_BLOB = "349c410845b815f8da1799b7fb811531e772e986"
 OLD_COLLECTOR_BLOB = "45d4c3b656b91f927dc519cffdbd09f09ed00392"
+MULTI_URL_COLLECTOR_BLOB = "21df0c0a0cafd5a634b8162ac4823d6811a27c46"
+REVIEWED_ORPHAN_PARSER_BLOB = "e1c73c3af800003d279414eacf614055cf4229dd"
 EVIDENCE_COLLECTOR_BLOB = "1bbee82e2c15c011a3bb0f3ac7574bda551daa73"
 EXPECTED_POST_PIN_SHA256 = "b9621cdbb43dc98d1a8a8d6b33749de89a8b27121aab3149ad9caa8f1cd00582"
 SOURCE_SHA256 = "09cf3e7f4abecd8cdb50227b752c36bcd0007148e1be74d34ff3f8b5054c6239"
@@ -205,7 +207,7 @@ GAP_GUARD_BLOB = "02f0d991e09b49d872c955d571aebfe3e2eb8371"
 
 
 def patch_reader(raw, parser_raw, bridge_raw, collector_raw, gap_guard_raw=None):
-    if git_blob(collector_raw) not in (OLD_COLLECTOR_BLOB,EVIDENCE_COLLECTOR_BLOB):
+    if git_blob(collector_raw) not in (OLD_COLLECTOR_BLOB,EVIDENCE_COLLECTOR_BLOB,MULTI_URL_COLLECTOR_BLOB):
         raise ValueError("KYIV_COLLECTOR_PIN_MISMATCH")
     gap_repair = git_blob(bridge_raw) == GAP_BRIDGE_BLOB
     if gap_repair and (gap_guard_raw is None or git_blob(gap_guard_raw) != GAP_GUARD_BLOB):
@@ -236,6 +238,14 @@ def patch_reader(raw, parser_raw, bridge_raw, collector_raw, gap_guard_raw=None)
             "    guard = args.site/'scripts/official_history_gap_guard.py'\n"
             "    require(guard.is_file() and blob(guard.read_bytes()) == '"+GAP_GUARD_BLOB+"', 'BLOCKED_GENERATOR_INPUT:GAP_GUARD_BLOB_DRIFT')\n"
             "    bundle_bytes = (ASSETS/'frozen_october_382_198_bundle.json').read_bytes()")
+    if git_blob(collector_raw) == MULTI_URL_COLLECTOR_BLOB or git_blob(parser_raw) == REVIEWED_ORPHAN_PARSER_BLOB:
+        # Exact source-outage successor pins appended only after legacy hash proof.
+        old_pin = '            (path == "scripts/update_data.py" and expected == "cebc2b455fb08ee16e03b9e4fcdb17aa2d9d6833" and actual == "'+EVIDENCE_COLLECTOR_BLOB+'")'
+        if text.count(old_pin) != 1:
+            raise ValueError("SOURCE_OUTAGE_PIN_ANCHOR_MISMATCH")
+        text = text.replace(old_pin, old_pin+' or\n'+
+            '            (path == "scripts/update_data.py" and expected == "cebc2b455fb08ee16e03b9e4fcdb17aa2d9d6833" and actual == "'+MULTI_URL_COLLECTOR_BLOB+'") or\n'+
+            '            (path == "scripts/add_sevastopol_exact.py" and expected == "e4c091a677622eb28e504b0592a89e4d92d5fe02" and actual == "'+REVIEWED_ORPHAN_PARSER_BLOB+'")')
     # Preserve original historical proof unchanged. Current display membership is
     # a separate field; only exact verified current rows may replace the 14.
     anchor="def frozen_b2_display_selection(snap, canonical_closed, bundle, b2):"
