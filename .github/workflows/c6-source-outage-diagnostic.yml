@@ -1,0 +1,63 @@
+name: Isolated municipal and Sevastopol source diagnostics (read only)
+on:
+  push:
+    branches: [diagnostic/c6-source-outage-20261228]
+    paths: ['.github/workflows/c6-source-outage-diagnostic.yml']
+permissions: {}
+jobs:
+  public-source-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check both public JSON addresses twice, and missing Telegram IDs
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error, urllib.parse, json, hashlib, time, re
+          from html import unescape
+          from urllib.parse import urlsplit, urljoin
+          from datetime import datetime, timezone
+          urls = [
+              "https://data.kyivcity.gov.ua/dataset/statystyka-povitrianykh-tryvoh-u-misti-kyievi/resource/5e4fb8a8-f0c8-4a12-885f-192d1f0dba75/data/download",
+              "https://data.kyivcity.gov.ua/dataset/bb0f27d3-00e2-414a-9d6e-a8b6633f8a2a/resource/5e4fb8a8-f0c8-4a12-885f-192d1f0dba75/download/airalerts.json",
+          ]
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def safe(url):
+              p=urlsplit(url)
+              return p.scheme+"://"+p.netloc+p.path
+          def probe(url, headers, allowed):
+              for hop in range(4):
+                  p=urlsplit(url)
+                  if p.scheme!="https" or p.hostname not in allowed or p.username or p.password or p.port not in (None,443):
+                      print("unexpected redirect rejected"); return None
+                  try:
+                      r=opener.open(urllib.request.Request(url,headers=headers),timeout=25)
+                  except urllib.error.HTTPError as exc: r=exc
+                  except Exception as exc: print(type(exc).__name__); return None
+                  with r:
+                      location=r.headers.get("Location")
+                      print(json.dumps({"url":safe(url),"status":r.code,"headers":{k:r.headers.get(k) for k in ("Content-Type","Content-Length","Server","Date","Cache-Control","Age","Via","CF-Ray","Retry-After")},"redirect":safe(urljoin(url,location)) if location else None}))
+                      if r.code in (301,302,303,307,308) and location:
+                          url=urljoin(url,location); continue
+                      body=r.read(5_000_001)
+                      return body if r.code==200 and len(body)<=5_000_000 else None
+          for url in urls:
+              for attempt in range(2):
+                  print("municipal attempt",attempt+1)
+                  headers={"Accept":"application/json","User-Agent":"kyiv-air-alerts-grafana/1.0 (+public dashboard updater)"}
+                  raw=probe(url,headers,{"data.kyivcity.gov.ua","minio.kyivcity.gov.ua"})
+                  if raw:
+                      try:
+                          data=json.loads(raw)
+                          print(json.dumps({"bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"json_list":isinstance(data,list),"rows":len(data),"latest_end":max(r.get("dateTimeEnd","") for r in data) if isinstance(data,list) else None}))
+                      except (ValueError,TypeError,AttributeError): print("invalid JSON schema")
+                  if attempt==0: time.sleep(2)
+          for mid in range(26007,26011):
+              raw=probe(f"https://t.me/razvozhaev/{mid}?embed=1",{"Accept":"text/html","User-Agent":"kyiv-air-alerts-grafana/1.0 (+public dashboard updater)"},{"t.me"})
+              if raw:
+                  html=raw.decode("utf-8","replace")
+                  match=re.search(r'data-post="razvozhaev/'+str(mid)+r'"',html)
+                  print(json.dumps({"message_id":mid,"present":bool(match),"sha256":hashlib.sha256(raw).hexdigest(),"explicit_air_start":bool(match and re.search(r"Внимание всем[!,. ]+Воздушная тревога",unescape(html),re.I))}))
+          PY
