@@ -65,3 +65,11 @@ jobs:
               assert not sev.capture_continuity_eligible(anomalies,receipt["pages"],checkpoint_path=c)
           print("FROZEN_C2_ORPHAN_REPLAY_PASS: one verified correction; 607 prior pairs unchanged; primary replay intact; 22 other cities unchanged")
           PY
+      - uses: actions/checkout@v4
+        with:
+          ref: 823026937589d775fddd603bd531d9aee0aaf739
+          path: integration
+          persist-credentials: false
+      - name: Test actual independent Kyiv precision and local publisher gate
+        working-directory: integration
+        run: python -m unittest discover -s tests -p test_c6_kyiv_precision_release.py -v
