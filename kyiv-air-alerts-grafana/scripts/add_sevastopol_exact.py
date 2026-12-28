@@ -211,10 +211,75 @@ def load_corrections() -> list[dict]:
     return list(obj.get("corrections", []))
 
 
+def apply_missing_start_correction(c: dict, current: dict[int, dict],
+                                   anomalies: list[dict]) -> bool:
+    """Resolve only the named observed orphan using a reviewed, minute-precision signal.
+
+    Negative key is an internal correction identifier, NOT a Telegram message ID.
+    The actual end ID and exact timestamp must match raw captured Telegram history.
+    If the real start reappears, prefer the complete primary source pair.
+    """
+    eid = int(c["end_id"])
+    start = datetime.fromisoformat(c["start"]).astimezone(UTC)
+    end = datetime.fromisoformat(c["end"]).astimezone(UTC)
+    key = -eid
+    if not (eid > 0 and start < end and start.second == start.microsecond == 0
+            and c["start_precision"] == "minute" and c["end_precision"] == "second"
+            and c["end_url"] == f"https://t.me/{CHANNEL}/{eid}"
+            and c["start_evidence_url"].startswith("https://")
+            and c["secondary_evidence_url"].startswith("https://")
+            and c["start_evidence_url"] != c["secondary_evidence_url"]
+            and re.fullmatch(r"[0-9a-f]{64}", c["start_evidence_sha256"])
+            and re.fullmatch(r"[0-9a-f]{64}", c["secondary_evidence_sha256"])
+            and c["evidence_note"]):
+        raise ValueError("invalid missing-start correction evidence")
+    real_pairs = [p for k, p in current.items() if k != key and p.get("end_id") == eid]
+    if real_pairs:
+        if key in current and any(history_capture.utc(p["start"]) != start or
+                                  history_capture.utc(p["end"]) != end for p in real_pairs):
+            raise ValueError("primary pair changed accepted correction; review required")
+        current.pop(key, None)
+        return False
+    matching = [a for a in anomalies if a.get("type") == "orphan_end" and a.get("end_id") == eid]
+    if not matching:
+        # Old stored corrections persist when outside the moving lookback.
+        # Never add a correction whose actual primary end was not observed.
+        return False
+    if len(matching) != 1:
+        raise ValueError("ambiguous missing-start correction target")
+    observed = matching[0]["end"]
+    if not (observed["id"] == eid and history_capture.utc(observed["at"]) == end
+            and observed["url"] == c["end_url"] and strict_kind(observed["text"]) == "end"):
+        raise ValueError("missing-start correction end mismatch")
+    for k, p in current.items():
+        if k != key and max(start, history_capture.utc(p["start"])) < min(end, history_capture.utc(p["end"])):
+            raise ValueError("missing-start correction overlaps another alert")
+    current[key] = {
+        "start": start.isoformat(), "end": end.isoformat(), "start_id": key,
+        "end_id": eid, "duration_min": round((end-start).total_seconds()/60, 3),
+        "start_url": c["start_evidence_url"], "end_url": c["end_url"],
+        "correction": {
+            "kind": "missing_start", "start_source": c["start_source"],
+            "start_precision": "minute", "end_precision": "second",
+            "start_evidence_sha256": c["start_evidence_sha256"],
+            "secondary_evidence_url": c["secondary_evidence_url"],
+            "secondary_evidence_sha256": c["secondary_evidence_sha256"],
+            "evidence_note": c["evidence_note"],
+        },
+    }
+    return True
+
+
 def apply_corrections(current: dict[int, dict], recent_anomalies: list[dict]) -> tuple[list[dict], list[dict]]:
     applied = []
     corrected_start_ids = set()
+    corrected_end_ids = set()
     for c in load_corrections():
+        if c.get("kind") == "missing_start":
+            if apply_missing_start_correction(c, current, recent_anomalies):
+                corrected_end_ids.add(int(c["end_id"]))
+                applied.append(c)
+            continue
         sid = int(c["start_id"])
         start = datetime.fromisoformat(c["start"]).astimezone(UTC)
         end = datetime.fromisoformat(c["end"]).astimezone(UTC)
@@ -237,7 +302,9 @@ def apply_corrections(current: dict[int, dict], recent_anomalies: list[dict]) ->
         }
         corrected_start_ids.add(sid)
         applied.append(c)
-    unresolved = [a for a in recent_anomalies if int(a.get("start_id", -1)) not in corrected_start_ids]
+    unresolved = [a for a in recent_anomalies
+                  if not (a.get("start_id") in corrected_start_ids
+                          or (a.get("type") == "orphan_end" and a.get("end_id") in corrected_end_ids))]
     return applied, unresolved
 
 
