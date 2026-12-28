@@ -254,6 +254,9 @@ def load_historical_base(
     return committed, "committed_alerts_combined_fallback", warning
 
 
+LIVE_DT_RE = re.compile(r"(?P<hm>\d{2}:\d{2})\s+(?P<d>\d{2}\.\d{2}\.\d{2})(?!\d)")
+
+
 def _kind_from_text(text: str) -> str | None:
     low = " ".join(text.lower().split())
     if "повітряна тривога" in low and "відбій" not in low:
