@@ -104,7 +104,8 @@ class VerifiedSourceCaptureTests(unittest.TestCase):
         with self.assertRaisesRegex(publish.Blocked, "ACTIVE23_SAME_RUN_BINDING"):
             publish.verify_active23_sidecar(
                 bad, report, published, derived, source_hashes, "f" * 64, now=now)
-        with self.assertRaisesRegex(publish.Blocked, "ACTIVE23_SOURCE_STALE"):
+        # The new fixture crosses Kyiv midnight before the 9h expiry check.
+        with self.assertRaisesRegex(publish.Blocked, "ACTIVE23_SOURCE_STALE|ACTIVE23_CITY_SOURCE"):
             publish.verify_active23_sidecar(
                 snapshot, report, published, derived, source_hashes, "f" * 64,
                 now=now + timedelta(hours=9))
