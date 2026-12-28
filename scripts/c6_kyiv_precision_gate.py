@@ -9,10 +9,11 @@ from collections import defaultdict
 import hashlib
 import json
 import re
-from .c6_kyiv_precision_compat import REVIEWED
+from .c6_kyiv_precision_compat import REVIEWED, MULTI_URL_COLLECTOR_BLOB
 
 OLD_COLLECTOR = "45d4c3b656b91f927dc519cffdbd09f09ed00392"
 NEW_COLLECTOR = "1bbee82e2c15c011a3bb0f3ac7574bda551daa73"
+PRECISION_COLLECTORS = (NEW_COLLECTOR, MULTI_URL_COLLECTOR_BLOB)
 PREFIX = "kyiv-air-alerts-grafana/data/"
 COMBINED = PREFIX + "alerts_combined.json"
 RAW = PREFIX + "kyiv_municipal_source.json"
@@ -20,6 +21,8 @@ RECEIPT = PREFIX + "kyiv_municipal_precision_receipt.json"
 SOURCE_URL = ("https://data.kyivcity.gov.ua/dataset/"
               "statystyka-povitrianykh-tryvoh-u-misti-kyievi/"
               "resource/5e4fb8a8-f0c8-4a12-885f-192d1f0dba75/data/download")
+ALTERNATE_SOURCE_URL = ("https://data.kyivcity.gov.ua/dataset/bb0f27d3-00e2-414a-9d6e-a8b6633f8a2a/"
+                        "resource/5e4fb8a8-f0c8-4a12-885f-192d1f0dba75/download/airalerts.json")
 TZ = ZoneInfo("Europe/Kyiv")
 UTC = timezone.utc
 
@@ -66,10 +69,12 @@ def rows(raw):
     require(all(a[1]<=b[0] for a,b in zip(ordered,ordered[1:])),"OVERLAP")
     return result
 
-def validate_receipt(receipt, raw, before, same_run, report):
+def validate_receipt(receipt, raw, before, same_run, report, collector_blob=NEW_COLLECTOR):
     require(isinstance(receipt,dict) and receipt.get("schema")=="kyiv-municipal-precision-v1"
-            and receipt.get("source_url")==SOURCE_URL and receipt.get("collector_blob")==NEW_COLLECTOR,
+            and receipt.get("source_url")==SOURCE_URL and receipt.get("collector_blob")==collector_blob and collector_blob in PRECISION_COLLECTORS,
             "RECEIPT_IDENTITY")
+    if collector_blob == MULTI_URL_COLLECTOR_BLOB:
+        require(receipt.get("download_url") in (SOURCE_URL, ALTERNATE_SOURCE_URL), "RECEIPT_DOWNLOAD_URL")
     require(receipt.get("input_sha")==report["c2_input_sha"]
             and receipt.get("workflow_sha")==report["c2_workflow_sha"]
             and receipt.get("run_id")==str(report["c2_run_id"])
@@ -96,7 +101,7 @@ def validate_receipt(receipt, raw, before, same_run, report):
 
 def validate(before, same_run, final, *, collector_blob, report, receipt=None, raw=None, lineage=None):
     """Check complete membership, not just counts; only raw-backed exact successors."""
-    require(collector_blob in (OLD_COLLECTOR,NEW_COLLECTOR),"COLLECTOR_PIN")
+    require(collector_blob in (OLD_COLLECTOR,*PRECISION_COLLECTORS),"COLLECTOR_PIN")
     old=rows(before); c2=rows(same_run); new=rows(final)
     require(c2==new,"C2_FINAL_MEMBERSHIP_MISMATCH")
     by_bucket=defaultdict(list)
@@ -111,7 +116,7 @@ def validate(before, same_run, final, *, collector_blob, report, receipt=None, r
         if new.get(t)==source:
             selected.add(t)
             continue
-        require(collector_blob==NEW_COLLECTOR,"LEGACY_INTERVAL_LOSS")
+        require(collector_blob in PRECISION_COLLECTORS,"LEGACY_INTERVAL_LOSS")
         matches=by_bucket[bucket(t)]
         require(len(matches)==1 and new[matches[0]]=="official_json","MISSING_OR_AMBIGUOUS_SUCCESSOR")
         target=matches[0]
@@ -132,7 +137,7 @@ def validate(before, same_run, final, *, collector_blob, report, receipt=None, r
     if not exact_needed:
         return {"upgraded":0,"added":len(additions),"precision_verified":False}
     require(receipt is not None and raw is not None,"SAME_RUN_EVIDENCE_MISSING")
-    source=validate_receipt(receipt,raw,before,same_run,report)
+    source=validate_receipt(receipt,raw,before,same_run,report,collector_blob)
     require(all(local(t) in source for t,s in old.items() if s=="official_json"),"RAW_EXACT_PREFIX_LOST")
     witnesses={}
     for t in exact_needed:
@@ -182,7 +187,7 @@ def verify_files(checkout, delta, final_data, proof, hashes, report, collector_b
         require(bool(tokens(before)) and tokens(before)<=tokens(final)
                 and tokens(c2)<=tokens(final),"LEGACY_INTERVAL_LOSS")
         return {"precision_verified":False,"legacy":True}
-    require(collector_blob==NEW_COLLECTOR,"COLLECTOR_PIN")
+    require(collector_blob in PRECISION_COLLECTORS,"COLLECTOR_PIN")
     receipt=raw=None
     if RECEIPT in hashes:
         receipt=json.loads(same_run(RECEIPT))
