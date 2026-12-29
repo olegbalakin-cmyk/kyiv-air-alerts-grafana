@@ -1,0 +1,35 @@
+name: Sevastopol reserve source retrospective audit (read only)
+on:
+  pull_request:
+    paths:
+      - 'research/sevastopol_reserve_2026_12_29/**'
+      - '.github/workflows/sevastopol-reserve-source-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b1988dfc4ce9f092fde795c04c3be3fd4af8d391
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests beautifulsoup4
+      - run: |
+          python research/sevastopol_reserve_2026_12_29/audit.py \
+            --baseline baseline/kyiv-air-alerts-grafana/data/sevastopol_events.json \
+            --out audit-result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sev-reserve-retrospective
+          path: audit-result
+          retention-days: 30
