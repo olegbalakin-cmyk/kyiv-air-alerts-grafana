@@ -33,6 +33,9 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### C6-EXACT-RETRY-READER-MERGED-PHYSICAL-PENDING-2026-12-29
+- Owner GO; #325 merged `main@0f5589d43b53f885db193d1ac354dfc45f6cef84`, offline #52501180412/#52501180231/#52501180261/#52501180291/#52501180350 PASS. Incident #52437358751 artifacts 18111510837/18111446181: 38,657 episodes already persisted, null run ID, reader discarded prior exact-corpus commit. Local 8 tests incl. actual C2 bundle with synthetic readback PASS. Pinned-reader compatibility resolves real committed same-branch/corpus cutoff; exact membership and mutation gates retained. Owner `c6_run_now` #52501489612 started; physical readback, publication and exact no-op repeat proof PENDING. Last verified Active23 #52427863568 03:48 Kyiv, 23 cities. No Netlify deploy or writer change.
+
 ### DAILY28-COMPARISON-LIVE-2026-12-24
 - Owner GO. PR #318 site-prod@53dd1cd5b4a13061fd10f7cadf4c6a40f194daec. Release @0e1f4d41 #51612232950 PASS, proof 17778114007 SHA256 99ddc27c0b62f8d9b3336b9bd0df977759454a44bdd5c932093912410f567c72. Chrome UK/EN Kyiv, Dnipro, Lviv: zero + 28 dates, totals match daily chart. Only app.js and two HTML entries changed. Netlify 6b2d36b6811862f7a643440c ready/published/locked, 28 assets and 50 routes verified. No changes to archive data, C6, Worker or Neon.
 
@@ -47,22 +50,4 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Owner GO; #314 main@32fd3c73 and #312 site-prod@b3e3fea8 merged; exact bridge pin verified, CI PASS. Routine C6 Git-only publication and live verification pending; no Netlify/static archive deploy.
 
 
-### HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18 — DRAFT, not live
-- #312 `306e3bc9` on site-prod; Dec4 #47411888953 / artifact 15884938314 and upstream Vadimkin@816173c4 prove wrong merged rows; Dec18 actual C2 #50288800607 / artifact 17224149370: 27 conflicts in 15 cities, 37,507→37,536 intervals, 652.545 excess hours. 11 tests, 23-city aggregation and Ask summary offline PASS. Full isolated pipeline/readback & owner GO pending; production, Neon, source and schedule unchanged.
-
-
-### ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18
-- Owner GO; #50310385303 SUCCESS, proof #17230894808 SHA256 3e3e6db85106e08ea4c30920bd3b6044413b9fe59c2d592e5336398baa1402d0; site-prod@26b69066e7fac91068dc84d002b915202d1e0658, Netlify 6b253cb9efd978af1b4d3d60 READY/published/locked. C6 #50288800607 published 23-city records. 184 answers, 24 Ask browser cases, 28 chart cases, 56 assets/50 pages and UK/EN live smoke PASS; prior/new Worker protection, code readback, settings unchanged; monthly 28-blob pin simulation PASS. No Neon, source collection or schedule changes. Human positive Turnstile pending.
-
-### ASK-EPISODE-RECORDS-C6-PUBLISHED-2026-12-18
-- #50288800607 SUCCESS, `C6_EPISODE_RECORDS_PASS` (23 cities, 37507 intervals, 13480 days, 461 months); #17225985890; site-prod@d5517f57 Git-only, zero Netlify. Worker/site release pending.
-
-### ASK-EPISODE-RECORDS-C6-MERGED-2026-12-18 — production release pending
-- Explicit owner GO. #310 squash merged `main@2eefd29a735e4896b99ed839bebc5113f9ea1bcb`; #50276721529 docs CI PASS. Last C6 #50232528363 precedes merge; physical publication with new records not verified. Worker and Netlify unchanged; await actual normal C6, then one guarded release. No Neon, source or schedule changes.
-
-### ASK-EPISODE-RECORDS-RELEASE-PREFLIGHT-2026-12-18 — not LIVE
-- Owner reports test works; site GO. C6 integration PR #310 `db48fc25` #50262617622 PASS #17211317363. Exact production bundle preflight #50263562652 PASS #17211033544: 5 changed, 1007 unchanged, actual 23-city repeat/fail-closed, 184 answers, 24 browsers, 284 regression, 46-page monthly simulation. Separate C6 owner approval pending; no live mutation.
-
-### ASK-EPISODE-RECORDS-PREVIEW-2026-12-18 — test only, protected smoke incomplete
-- PR #308 `4fdd425d`, #50259915905 SUCCESS, proof #17210865023; actual C6 #50232528363/readback #17200045992, site-prod@b7cef78c; 23 cities, 37,457 intervals, 184 answers, 24 mocked-security Chromium, 284 regression checks PASS. WIP@9c2b67f8 #50260216468 deployed Pages and preview Worker, 8/8 live bytes PASS, proof #17210352822; final negative HTTP JSON parse failed, human Turnstile positive pending. Preview static Dec18 data, banner stale Dec14; generator candidate inactive. No production changes.
 <!-- coordination:history:end -->

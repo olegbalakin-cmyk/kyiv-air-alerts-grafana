@@ -1,7 +1,7 @@
 # Project State — current coordination snapshot
 
-**Date:** 2026-12-24. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
-Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18**. Latest accepted production transition: **DAILY28-COMPARISON-LIVE-2026-12-24**.
+**Date:** 2026-12-29. **Ask hybrid LIVE; Netlify locked.** `GLOBAL_CUTOVER=YES`; four-hour Git-only updates unchanged; `DST_EXTRA_CORRECTION=NOT_REQUIRED`, research selector disabled.
+Latest verified offline checkpoint: **C6-EXACT-RETRY-READER-MERGED-PHYSICAL-PENDING-2026-12-29**. Latest accepted production transition: **DAILY28-COMPARISON-LIVE-2026-12-24**.
 
 ## Working instructions
 
@@ -13,6 +13,8 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 6. Never load entire historical archives, large JSON/SQL dumps or full Actions logs into Work context. Search an exact checkpoint ID and read bounded lines. Save reproducible work promptly; recover interrupted commits before new research.
 
 ## Current tracks and open release gates
+
+- **C6 exact retry fix MERGED:** #325; physical C2/C6 #52501489612 pending. Preserve read-only exact membership and mutation gates; next no-op cycle must verify actual prior commit anchor. Last verified Active23 #52427863568, 29 Dec 03:48 Kyiv.
 
 - **Historical gap repair LIVE:** #312/#314; manual C6 #50339076703 corrected 27 conflicts in 15 cities (652.544 excess hours); Neon readback and Git-only publish PASS, live November table 23 cities. Static archive refreshed 2026-12-20.
 
@@ -57,24 +59,8 @@ Latest verified offline checkpoint: **HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12
 ## Latest accepted checkpoint — full text
 
 <!-- coordination:history:start -->
-## DAILY28-COMPARISON-LIVE-2026-12-24
-- #318 site-prod@53dd1cd5, #51612232950 PASS proof 17778114007. Daily totals UK/EN, locked 6b2d36b6811862f7a643440c.
-
-
-## STATIC-ARCHIVE-HISTORICAL-REVISION-LIVE-2026-12-20
-- #50612173540 SUCCESS, artifact 17360770814 (verified SHA256); site-prod@0d94a253, C6 #50584338815. 23/23 exact witnesses, 15 November revisions, 652.545h removed; no other month/URL changes. 415 months, 830 month/46 city pages built, 28 assets/96 live HTML PASS. Netlify 6b27aaeff8e95d66e7f2214c READY/published/locked; one deploy. Frontend, C6, Neon, Worker and schedule unchanged.
-
-## HISTORICAL-GAP-REPAIR-LIVE-2026-12-18
-- Owner manual C6 #50339076703 SUCCESS; input site-prod@b3e3fea8/main@88ee7a2e; 27 conflicts/15 cities, 652.544h; 21/21 continuity, 23 receipts, NEON_SUCCEEDED, C6 readback 37,556 intervals/13,480 days/461 months. Proof artifacts 17248375838/17247013763; GIT_ONLY_PUBLISHED `0262988f1f40a8b3023afec15ea189e4b0470dae`. Live generated 19:01:21 Kyiv; November table 23 rows, Uzhhorod 5/6h04m, Ternopil 27/31h53m, Chernivtsi 21/23h56m. Netlify 6b253cb9efd978af1b4d3d60 READY/locked, zero deploys. Static archive unchanged.
-
-## HISTORICAL-GAP-REPAIR-MERGED-PUBLISH-PENDING-2026-12-18
-- Owner approved #312/#314 and normal C6 Git-only publish, excluding static archive deployment. #314 merged `main@32fd3c7380d90f1aa53582a8e24b2cd11306d528` after #50335557450/#50335557547/#50335557453 SUCCESS; #312 merged `site-prod@b3e3fea81eeeaa3d7a80211d337e19395d6cbd9e`. Exact C6 bridge pin verified. Manual dispatch not yet confirmed; live correction NOT VERIFIED. Netlify 6b253cb9efd978af1b4d3d60 locked. No direct Neon edit, source/schedule change or Netlify deployment.
-
-## HISTORICAL-GAP-REPAIR-OFFLINE-PASS-2026-12-18
-- Draft #312 `306e3bc950f0236be791625c797c6be5a7b9f738`; actual Dec4 run #47411888953 (artifact 15884938314), Vadimkin@816173c4 CSV, Dec18 C2 #50288800607 artifact 17224149370 and C6 17225985890. 27 conflicts/15 cities, 37,507→37,536 intervals, 652.545 excess hours; 11 tests and 23-city aggregation/Ask summary offline PASS. Proof in PR docs/official-history-gap-20261218. Full isolated C2/C6 and actual publication pending; no production, Neon, source or schedule change.
-
-## ASK-EPISODE-RECORDS-DAILY-FORECAST-LIVE-2026-12-18
-- Owner GO; #50310385303 SUCCESS, proof #17230894808 SHA256 3e3e6db85106e08ea4c30920bd3b6044413b9fe59c2d592e5336398baa1402d0; site-prod@26b69066e7fac91068dc84d002b915202d1e0658, Netlify 6b253cb9efd978af1b4d3d60 READY/published/locked. C6 #50288800607 published 23-city records. 184 answers, 24 Ask browser cases, 28 chart cases, 56 assets/50 pages and UK/EN live smoke PASS; prior/new Worker protection, code readback, settings unchanged; monthly 28-blob pin simulation PASS. No Neon, source collection or schedule changes. Human positive Turnstile pending.
+## C6-EXACT-RETRY-READER-MERGED-PHYSICAL-PENDING-2026-12-29
+- Owner GO; #325 merged `main@0f5589d43b53f885db193d1ac354dfc45f6cef84`, offline #52501180412/#52501180231/#52501180261/#52501180291/#52501180350 PASS. Incident #52437358751 artifacts 18111510837/18111446181: 38,657 episodes already persisted, null run ID, reader discarded prior exact-corpus commit. Local 8 tests incl. actual C2 bundle with synthetic readback PASS. Pinned-reader compatibility resolves real committed same-branch/corpus cutoff; exact membership and mutation gates retained. Owner `c6_run_now` #52501489612 started; physical readback, publication and exact no-op repeat proof PENDING. Last verified Active23 #52427863568 03:48 Kyiv, 23 cities. No Netlify deploy or writer change.
 
 <!-- coordination:history:end -->
 
