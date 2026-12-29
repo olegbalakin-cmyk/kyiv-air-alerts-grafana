@@ -33,6 +33,9 @@ Newest first; current coordination lives in [PROJECT_STATE.md](PROJECT_STATE.md)
 - Chromium regression #44702699636 FAIL showed Nov19, missing snapshot and `site-derived.json` 404 despite static source PASS. PR #208 HEAD `3101a468` isolates complete Netlify draft bundle, Actions [#44703989283](https://github.com/olegbalakin-cmyk/kyiv-air-alerts-grafana/actions/runs/44703989283) SUCCESS: 27 browser cases, 23 cities, UA desktop/EN mobile, actual Nov20 axis tick/bar, trend on/off; proof artifact #14614097420 (screenshots/JSON), Netlify draft `6b0007017cdb6d8c97bdbc05` READY/unpublished. Production unchanged; frozen source is not live publisher.
 
 <!-- coordination:history:start -->
+### C6-EXACT-RETRY-READER-MERGED-PHYSICAL-PENDING-2026-12-29
+- Owner GO; #325 merged `main@0f5589d43b53f885db193d1ac354dfc45f6cef84`, offline #52501180412/#52501180231/#52501180261/#52501180291/#52501180350 PASS. Incident #52437358751 artifacts 18111510837/18111446181: 38,657 episodes already persisted, null run ID, reader discarded prior exact-corpus commit. Local 8 tests incl. actual C2 bundle with synthetic readback PASS. Pinned-reader compatibility resolves real committed same-branch/corpus cutoff; exact membership and mutation gates retained. Owner `c6_run_now` #52501489612 started; physical readback, publication and exact no-op repeat proof PENDING. Last verified Active23 #52427863568 03:48 Kyiv, 23 cities. No Netlify deploy or writer change.
+
 ### DAILY28-COMPARISON-LIVE-2026-12-24
 - Owner GO. PR #318 site-prod@53dd1cd5b4a13061fd10f7cadf4c6a40f194daec. Release @0e1f4d41 #51612232950 PASS, proof 17778114007 SHA256 99ddc27c0b62f8d9b3336b9bd0df977759454a44bdd5c932093912410f567c72. Chrome UK/EN Kyiv, Dnipro, Lviv: zero + 28 dates, totals match daily chart. Only app.js and two HTML entries changed. Netlify 6b2d36b6811862f7a643440c ready/published/locked, 28 assets and 50 routes verified. No changes to archive data, C6, Worker or Neon.
 
