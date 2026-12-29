@@ -159,6 +159,15 @@ def sev_open(row, pages, raw, checked, stored):
     require(len(by_id) > 20, "SEV_INCOMPLETE_MESSAGES")
     messages = sorted(by_id.values(), key=lambda x: (x["at"], x["id"]))
     pairs, anomalies = pair_recent(messages)
+    if "sevastopol_reserve" in row or "sevastopol_reserve_sha256" in row:
+        try:
+            from .sevastopol_reserve_integration import verify_extension, anomaly_key
+        except ImportError:
+            from sevastopol_reserve_integration import verify_extension, anomaly_key
+        import add_sevastopol_exact as primary
+        verified = verify_extension(primary,row,stored["pairs"],
+                                    read_at=datetime.now(timezone.utc),stored=stored["pairs"])
+        anomalies = [a for a in anomalies if anomaly_key(a) not in verified]
     # Replay same-run reviewed missing-start evidence against captured messages.
     # Only suppress an exact orphan whose reconstructed pair matches C2.
     corrections = stored.get("meta", {}).get("verified_corrections", [])
@@ -395,3 +404,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

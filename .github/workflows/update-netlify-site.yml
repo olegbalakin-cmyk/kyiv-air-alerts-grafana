@@ -257,7 +257,23 @@ jobs:
             --diagnostic "${RUNNER_TEMP}/ukrainealarm_bridge_fetch.json"
 
       - name: Add Sevastopol exact-city series
-        run: python scripts/add_sevastopol_exact.py
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/sev-reserve-code"
+          for name in sevastopol_reserve.py sevastopol_reserve_integration.py run_sevastopol_integrated.py; do
+            git show "${GITHUB_SHA}:scripts/${name}" > "${RUNNER_TEMP}/sev-reserve-code/${name}"
+          done
+          python "${RUNNER_TEMP}/sev-reserve-code/run_sevastopol_integrated.py" \
+            --site "$PWD" --output "${RUNNER_TEMP}/sev-reserve-proof.json"
+
+      - name: Upload conditional Sevastopol reserve proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sevastopol-reserve-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sev-reserve-proof.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Run multicity canonical DB shadow
         id: canonical_db
@@ -788,6 +804,8 @@ jobs:
             --site-bridge pinned-site/kyiv-air-alerts-grafana/scripts/apply_ukrainealarm_bridge.py \
             --site-collector pinned-site/kyiv-air-alerts-grafana/scripts/update_data.py
           cp -a same-run-inputs/site_data/. pinned-site/kyiv-air-alerts-grafana/data/
+      - name: Install exact additive reserve receipt verifier
+        run: python integration/scripts/c6_sevastopol_reserve_compat.py --reader reader
       - name: Install accepted read-only reader dependencies
         run: python -m pip install -r reader/research/neon_json_shadow_frontend_2026_10_31/offline_proof/requirements.lock.txt
       - name: Apply exact-retry compatibility to pinned read-only reader
@@ -829,6 +847,17 @@ jobs:
             --output c6-prepared/active23-source-capture.json
           test -s c6-prepared/active23-source-capture.json
           echo "ACTIVE23_SAME_RUN_SOURCE_AT_CAPTURE_PASS"
+      - name: Require Active23 replay when a reserve correction is present
+        env:
+          ACTIVE23_OUTCOME: ${{ steps.active23_capture.outcome }}
+        run: |
+          python - <<'PY'
+          import json, os, zipfile
+          with zipfile.ZipFile("existing-c2/c2-shadow-inputs.zip") as archive:
+              row=json.loads(archive.read("payload.json"))["historical_source_receipts"]["sevastopol"]
+          if "sevastopol_reserve" in row:
+              assert os.environ["ACTIVE23_OUTCOME"]=="success", "RESERVE_ACTIVE23_REPLAY_REQUIRED"
+          PY
       - name: Checkout Git delivery for local detached commit only
         uses: actions/checkout@v4
         with:
@@ -1257,3 +1286,4 @@ jobs:
             --final-zip "$root/final.zip" \
             ${WORK_N_EXTRA_ARGS[@]} \
             --repository "$GITHUB_REPOSITORY"
+
