@@ -16,7 +16,7 @@ SOURCES = {
     "stv92ru": ["воздушная тревога", "воздушной тревоги"],
 }
 USER_AGENT = "kyiv-air-alerts-grafana/1.0 (bounded historical source audit)"
-MAX_PER_QUERY = 55
+MAX_PER_QUERY = 180
 MATCH_SECONDS = 300
 
 def at(v):
@@ -63,7 +63,7 @@ def fetch_query(session, channel, query, cutoff, out):
     before = None
     status = "PAGE_CAP"
     for _ in range(MAX_PER_QUERY):
-        params = {"q":query}
+        params = {"q":query} if query else {}
         if before is not None: params["before"]=before
         try:
             r=session.get("https://t.me/s/"+channel, params=params, timeout=20)
@@ -140,7 +140,8 @@ def main():
     session=requests.Session();session.headers.update({"User-Agent":USER_AGENT,"Accept-Language":"ru,uk;q=0.8"})
     for channel,queries in SOURCES.items():
         byid={};runs=[]
-        for q in queries:
+        for q in [""]:
+            # Search-mode result ended prematurely; try the chronological public feed.
             rows,diag=fetch_query(session,channel,q,start-timedelta(days=1),args.out)
             byid.update({x["id"]:x for x in rows});runs.append(diag)
         selected=[]
@@ -151,7 +152,7 @@ def main():
         report["sources"][channel]={"query_runs":runs,"complete_window":all(x["status"]=="REACHED_CUTOFF" for x in runs),
                                     "metrics":metrics(pairs,selected)}
         (args.out/(channel+".json")).write_text(json.dumps([{**x,"at":x["at"].isoformat()} for x in sorted(selected,key=lambda x:x["at"])],ensure_ascii=False,indent=2))
-        print(channel,[(d["status"],len(d["pages"])) for d in runs],report["sources"][channel]["metrics"],flush=True)
+        print(channel,[(d["status"],len(d["pages"]),d["rows"],d["pages"][-1] if d["pages"] else None) for d in runs],report["sources"][channel]["metrics"],flush=True)
     report["sources"]["stv92ru_MAX"]={"complete_window":False,"status":"UNTESTED_MAX_ARCHIVE_FILTER; Telegram STV is distinct and never substitutes for MAX"}
     (args.out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
