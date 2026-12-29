@@ -36,6 +36,12 @@ def verified_capture_sources(payload, manifest, *, read_at):
     for key, row in receipts.items():
         source = INDEPENDENT.get(key, "ukrainealarm_region_history")
         continuous = contract.verify(row, city=key, source_key=source, run_identity=run, read_at=read_at)
+        if "sevastopol_reserve" in row or "sevastopol_reserve_sha256" in row:
+            require(key == "sevastopol" and continuous and "sevastopol_reserve" in row,
+                    "RESERVE_EXTENSION_WITHOUT_PRIMARY_CONTINUITY")
+            import add_sevastopol_exact as primary
+            from scripts.sevastopol_reserve_integration import verify_extension
+            verify_extension(primary,row,payload["cities"][key]["episodes"],read_at=read_at)
         sources[key] = {k: copy.deepcopy(v) for k, v in row.items() if k != "pages"}
         sources[key].update(continuity_verified=continuous, full_receipt_verified=continuous,
             capture_metadata_verified=True, clock="independent_source_response_capture")
@@ -210,3 +216,4 @@ def evaluate(binding, *, now, readback_proof):
 def require_ready(report):
     require(report["status"] == "FRESHNESS_READY_FOR_INTEGRATION" and
             report["fresh_cities"] == 23, "HISTORY_FRESHNESS_BLOCKED")
+
