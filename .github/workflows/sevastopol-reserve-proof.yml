@@ -2,13 +2,15 @@ name: Sevastopol reserve offline boundary proof
 on:
   pull_request:
     paths:
-      - 'scripts/sevastopol_reserve.py'
-      - 'scripts/run_sevastopol_reserve.py'
-      - 'tests/test_sevastopol_reserve.py'
-      - 'tests/test_run_sevastopol_reserve.py'
+      - 'scripts/*sevastopol*'
+      - 'scripts/c6_history_freshness.py'
+      - 'scripts/active23_live_sidecar.py'
+      - 'tests/test*sevastopol*'
       - '.github/workflows/sevastopol-reserve-proof.yml'
+      - '.github/workflows/update-netlify-site.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
   offline:
     runs-on: ubuntu-latest
@@ -16,16 +18,52 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b1988dfc4ce9f092fde795c04c3be3fd4af8d391
+          path: pinned-site
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82a7cc775ed2f2a6fd0134440db709690f0c04d1
+          path: reader
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: c2-shadow-inputs-52501489612-1
+          path: actual-c2
+          run-id: 52501489612
+          github-token: ${{ github.token }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run offline contingency and adapter tests
+      - name: Verify actual C2 archive and install existing parser dependencies
+        run: |
+          echo 'ffa9033f19ae04f1ea3ae02d5cf52128151fc4bf216bd8ac3f5397bb9ddb95cd  actual-c2/c2-shadow-inputs.zip' | sha256sum -c -
+          python -m pip install -r pinned-site/kyiv-air-alerts-grafana/requirements-db-phase1.txt
+      - name: Run existing and new offline contingency and integration tests
         env:
-          PYTHONPATH: scripts
+          PYTHONPATH: .:scripts:pinned-site/kyiv-air-alerts-grafana/scripts
+          RESERVE_REAL_C2_BUNDLE: actual-c2/c2-shadow-inputs.zip
         run: |
           set -o pipefail
           mkdir -p proof
-          python -m unittest discover -s tests -p 'test*sevastopol_reserve.py' -v 2>&1 | tee proof/results.txt
+          python -m unittest discover -s tests -p 'test*sevastopol_reserve*.py' -v 2>&1 | tee proof/results.txt
+      - name: Independently run exact pinned reader reserve verifier
+        env:
+          PYTHONPATH: reader:reader/scripts:pinned-site/kyiv-air-alerts-grafana/scripts
+          RESERVE_REAL_C2_BUNDLE: actual-c2/c2-shadow-inputs.zip
+          RESERVE_PINNED_READER: "1"
+        run: |
+          set -o pipefail
+          python scripts/c6_sevastopol_reserve_compat.py --reader reader
+          # Run from outside the integration repository root to avoid shadowing reader/scripts.
+          mkdir -p pinned-test
+          cp tests/test_sevastopol_reserve*.py pinned-test/
+          cd pinned-test
+          PYTHONPATH="../reader:../reader/scripts:../pinned-site/kyiv-air-alerts-grafana/scripts" \
+            RESERVE_REAL_C2_BUNDLE="../actual-c2/c2-shadow-inputs.zip" \
+            python -m unittest discover -s . -p 'test_sevastopol_reserve_integration.py' -v 2>&1 | tee ../proof/pinned-reader-results.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
