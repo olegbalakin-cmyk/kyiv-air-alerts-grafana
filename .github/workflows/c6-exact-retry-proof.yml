@@ -1,0 +1,27 @@
+name: C6 exact retry receipt proof
+on:
+  pull_request:
+    paths:
+      - 'scripts/c6_exact_retry_compat.py'
+      - 'tests/test_c6_exact_retry_compat.py'
+      - '.github/workflows/c6-exact-retry-proof.yml'
+      - '.github/workflows/update-netlify-site.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 82a7cc775ed2f2a6fd0134440db709690f0c04d1
+          path: pinned-reader
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          C6_PINNED_READER="$PWD/pinned-reader/scripts/neon_json_shadow.py" \
+          C6_PINNED_SELECTOR="$PWD/pinned-reader/scripts/c6_exact_canonical_selection.py" \
+          python -m unittest discover -s tests -p test_c6_exact_retry_compat.py -v
